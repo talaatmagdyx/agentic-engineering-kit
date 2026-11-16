@@ -61,6 +61,8 @@ agentic-engineering-kit/
 
 The docs package contains illustrative artifacts, not the entire implemented structure.
 
+`skills/` and `agents/` at the root follow the Claude Code plugin layout, so the same tree is both the portable core and the Claude delivery channel. A consumer pins one kit revision and receives it through a CI channel and a plugin channel (`docs/09`).
+
 ## Extension interfaces
 
 **Skill**: folder with standards-compliant `SKILL.md`; callable through client discovery; must declare triggers, inputs, outputs, constraints and evaluation fixture.

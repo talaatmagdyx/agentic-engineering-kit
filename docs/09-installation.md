@@ -29,32 +29,30 @@ A repository's grade is that of its weakest path group:
 
 On GitHub all three are protected by required human code-owner review. On Bitbucket Premium, workspace dynamic pipelines cover the pipeline definition and a required custom merge check covers the other two. Phase 10 proves each mechanism before a repository is declared enforced.
 
-## Recommended adoption modes
+## Adoption model
 
-1. **Pinned release + bootstrap** (preferred long-term): consume a signed versioned artifact or locked repository revision and render thin configuration files in the consumer.
-2. **Git submodule/subtree** (pilot fallback): works offline and pins commit but adds sync friction.
-3. **Copy templates** (small MVP only): requires provenance file and update-check script; do not silently overwrite consumer files.
-4. **Claude plugin** (later): ship platform adapter once manifests and compatibility tests are validated.
+The consumer records **one kit revision**, a full commit SHA, in `aek.yaml`. Two channels deliver that same revision.
+
+1. **CI channel, authoritative and agent-neutral:** the pipeline fetches the kit's gate definitions at the pinned SHA. The mechanism for each host is proven in Phase 10.
+2. **Claude channel:** a plugin delivered through a kit marketplace entry whose `sha` equals the same revision, declared in the consumer's committed `.claude/settings.json`. Plugin skills are namespaced, so they cannot collide with other commands.
+
+Other agents read the same `skills/` directories at the pinned revision.
+
+**Copied files.** The consumer's CI stub and settings file are copied from templates, so they sit outside both channels. Each copy carries the kit revision and a hash of its template. Templates are copied only where the target is absent; there is no merge tool.
+
+**Upgrade and rollback.** Set the new SHA in `aek.yaml` and in the marketplace entry. A copied file that still matches its recorded template hash is replaced with the template at the new revision; one the consumer has changed is reported and left for a human. `verify` fails when the two channels differ or a copied file has drifted.
+
+A git submodule remains a fallback for offline pilots. An `aek` command line beyond one `verify` entry point is deferred until two consumers need it.
 
 ## Consumer manifest (proposed, not implemented)
 
 ```yaml
-aek_version: "0.1.0"
+aek_revision: "<full 40-character commit SHA of the kit>"
 profile: python
-scm: bitbucket
-design_approval_required: true
-protected_paths:
-  - "infra/production/**"
-  - ".bitbucket-pipelines.yml"
-quality:
-  require_independent_review: true
-  simplify_after_implementation: true
-  max_review_rounds: 3
-  required: [lint, types, unit, integration, security, architecture]
-context7:
-  policy: version_sensitive_external_apis
-  fallback: official_pinned_docs
+adoption_grade: enforced   # declared by a human: enforced | advisory
 ```
+
+The manifest holds only what `verify` and CI read. Gate lists, review rounds and protected paths come from the pinned kit revision and from the host's configuration; they are not repeated here.
 
 ## Claude Code adapter
 
@@ -71,11 +69,11 @@ context7:
 ```text
 consumer-repo/
   AGENTS.md             # policy references and project-specific constraints
-  CLAUDE.md             # minimal Claude adapter
-  aek.yaml              # pinned kit version/profile
+  CLAUDE.md             # minimal Claude adapter; first line imports AGENTS.md
+  aek.yaml              # pinned kit revision, profile, adoption grade
   docs/architecture/    # approved project design and ADRs
-  .claude/              # installed adapter/skills (generated or linked)
-  .ci/ or host pipeline # independent enforcement owned by maintainers
+  .claude/settings.json # copied from the kit template: permissions, sandbox, marketplace entry
+  .ci/ or host pipeline # stub copied from the kit template; gates come from the pinned revision
 ```
 
 ## Setup verification checklist
@@ -91,4 +89,4 @@ consumer-repo/
 
 ## Upgrade/rollback
 
-Stage upgrades in a pilot repo; run golden tasks and security bypass fixtures; record migration notes and backward compatibility; pin a previous tag for rollback. Don't silently auto-upgrade plugins or rewrite consumer policy files.
+Stage upgrades in a pilot repo; run golden tasks and security bypass fixtures; record migration notes and backward compatibility; set the previous kit revision for rollback. Don't silently auto-upgrade plugins or rewrite consumer policy files.

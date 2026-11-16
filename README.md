@@ -55,9 +55,9 @@ Ticket → discovery (read-only) → verified design + ADR → HUMAN DESIGN APPR
 ## Quick start (once implemented)
 
 1. Audit toolchain and third-party skills; pin their revisions.
-2. Select a language profile and install AEK via a versioned package or template sync.
+2. Select a language profile and pin one kit revision by commit SHA (`docs/09`).
 3. Add `AGENTS.md`, `CLAUDE.md`, `aek.yaml`, and CI policies to your consumer repository.
-4. Run `aek doctor`, then `aek plan`, then `aek verify --profile python` when those commands are delivered.
+4. Run `verify` for your profile when it is delivered.
 5. Validate with a disposable pilot repository before relying on any automation.
 
-**Important:** Command names above are **proposed interfaces**, not implemented CLI commands in this documentation package.
+**Important:** `verify` is a **proposed interface**, not an implemented command in this documentation package.
