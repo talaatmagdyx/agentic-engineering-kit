@@ -37,3 +37,29 @@ Running arbitrary production deployments; replacing CI, Git, Jira, Bitbucket, Gi
 ## Constraints
 
 Default-deny secrets/production access; source licenses respected; portable core with thin adapters; fresh-context independent review; one modification owner per file/worktree; human approvals for sensitive actions; finite agent iteration budget.
+
+## Owner decisions (2026-11-16)
+
+Recorded from the project owner. They constrain every later phase.
+
+| Topic | Decision |
+|---|---|
+| Code hosts | Consumers use GitHub and Bitbucket Cloud; the kit supports both |
+| Bitbucket plan | Premium |
+| Kit repository | A private repository on a personal GitHub account, on the GitHub Free plan |
+| Claude plan | Any; the kit must work without managed settings |
+| Push model | The agent pushes under its own identity and the owner approves its pull requests |
+| Developer systems | macOS, Linux, Windows with WSL2, native Windows |
+| Native Windows | Open. Asked twice; to be decided later |
+| License and visibility | Apache-2.0, private for now |
+| How other teams' repositories receive the kit's CI gates | To be decided in Phase 10 |
+
+What follows from them:
+
+- **The kit's own repository is advisory grade** (`docs/09`). A private repository on GitHub Free has no branch protection, rulesets or code owners. It becomes protectable on GitHub Pro, in an organisation, or as a public repository, and even then a sole owner can switch the protection off.
+- **Every local control is L2** (`docs/07`), because no Claude plan can be assumed. Managed settings are optional hardening.
+- **The agent identity is a required build item.** GitHub's terms allow one free machine account per person, and a collaborator on a personal private repository gets write access only.
+- **The pilot runs on the owner's own repositories until Phase 10.** A private personal repository can share CI workflows only with the same owner's other private repositories, and Bitbucket imports pipeline definitions only inside one workspace, by branch or tag.
+- **Organisation-level required workflows are documented for GitHub Enterprise only.** Treat them as unavailable on GitHub Team.
+
+The sources for these facts are in `docs/phase-01/PHASE.md`.

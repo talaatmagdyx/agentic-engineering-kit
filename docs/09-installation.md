@@ -15,6 +15,18 @@ What a code host can enforce depends on its plan. Check this before adopting.
 | Author's own approval excluded | Yes | Yes | Yes | Yes |
 | Protect CI configuration from edits inside the pull request | Code-owner review; push rules | Also organisation-level required workflows | No | Workspace dynamic pipelines |
 
+Personal GitHub accounts:
+
+- **GitHub Free, private repository:** no protected branches, rulesets or code owners. Advisory grade.
+- **GitHub Pro, private repository:** all three are available. The single owner keeps full control and can switch protection off; bypass lists exist only for organisation repositories.
+- A collaborator on a personal private repository gets write access only, which suits a non-admin agent identity.
+
+Limits on the CI channel described under Adoption model:
+
+- A private repository on a personal account can share reusable workflows only with the same owner's other private repositories.
+- Bitbucket pipeline sharing is a Premium feature, works only inside one workspace, and pins to a branch or tag, not to a commit SHA.
+- The organisation-level required-workflows rule is documented for GitHub Enterprise only.
+
 Every repository declares one **adoption grade** in a code-owned file. A human declares it; the agent never writes it.
 
 - **Enforced:** the host blocks merges, protects all three path groups below, and no credential the agent can reach has admin or bypass rights.
