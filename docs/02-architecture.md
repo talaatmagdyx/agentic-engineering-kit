@@ -40,6 +40,30 @@ flowchart TD
 | CI adapter | Host-specific protected check | evidence + immutable commit SHA | signed/provider-managed check status |
 | Adoption manifest | Version pin and config | `aek.yaml` | resolved settings, provenance |
 
+These are responsibilities, not ten programs. In the MVP most are host features or plain files:
+
+| Component | MVP form |
+|---|---|
+| Project bootstrap | Pinned revision plus copied templates |
+| Skill registry | The `skills/` directory |
+| Adapter: Claude | Plugin manifest and agent files |
+| Context resolver | Context7 MCP plus one skill |
+| Task planner | A skill and a template |
+| Policy engine | CI configuration |
+| Verification runner | One `verify` entry point, extended per profile |
+| Review manager | Reviewer roles, a brief renderer, the findings schema |
+| CI adapter | One workflow template per host |
+| Adoption manifest | A minimal `aek.yaml`: revision, profile, adoption grade |
+
+The MVP builds only:
+
+- two JSON Schemas, for evidence and findings;
+- the `verify` entry point, whose checks include the lock file, the host version, template drift, the simplifier's scope and ledger consistency;
+- one skill lint and one reviewer-brief renderer;
+- CI templates for the chosen hosts;
+- a settings template with deny fixtures;
+- the plugin and marketplace manifests.
+
 ## Repository layout target
 
 ```text
