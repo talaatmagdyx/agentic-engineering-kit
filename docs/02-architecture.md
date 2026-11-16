@@ -103,13 +103,21 @@ The docs package contains illustrative artifacts, not the entire implemented str
 
 ## Architectural decision records
 
-- ADR-001: standalone repo and no application runtime dependency — accepted as provisional design.
-- ADR-002: portable skills standard, Claude-first adapter — proposed.
-- ADR-003: deterministic gate separation from model reviewers — proposed.
-- ADR-004: isolated worktrees with single-writer ownership — proposed.
-- ADR-005: pin external plugins/skills to audited revisions — proposed.
-- ADR-006: local-first MVP, no hosted orchestration — proposed.
-- ADR-007: SCM-specific write adapters; GitHub PR review plugin not presumed compatible with Bitbucket — proposed.
+ADR-001 to ADR-007 were checked against primary sources in Phase 00 (`docs/phase-00/RESEARCH.md`). ADR-008 to ADR-011 record the decisions that research led to; each has its own file in `docs/decisions/`.
+
+| ADR | Decision | Status | Phase 00 outcome |
+|---|---|---|---|
+| 001 | Standalone repo, no application runtime dependency | accepted as provisional design | Confirmed |
+| 002 | Portable skills standard, Claude-first adapter | proposed | Confirmed. The adapter is a plugin delivered at a pinned revision (ADR-009); the skill contract lives in the body |
+| 003 | Deterministic gates separate from model reviewers | proposed | Confirmed and strengthened: CI is the only source of `pass` (`docs/08`) |
+| 004 | Isolated worktrees, single-writer ownership | proposed | Confirmed with limits: a worktree starts from the default branch, shares saved approvals and is not a credential boundary |
+| 005 | Pin external plugins and skills to audited revisions | proposed | Confirmed. The mechanism is corrected in `docs/03`, Pinning rules |
+| 006 | Local-first MVP, no hosted orchestration | proposed | Confirmed. The tamper-resistant audit log moves post-MVP |
+| 007 | SCM-specific write adapters; the GitHub review plugin is not presumed compatible with Bitbucket | proposed | Confirmed. The review step is provider-neutral and host enforcement is graded (ADR-008) |
+| [008](decisions/ADR-008-enforcement-layers-and-adoption-grades.md) | Enforcement layers and adoption grades | proposed | New |
+| [009](decisions/ADR-009-pinned-revision-two-channels.md) | One pinned kit revision, two delivery channels | proposed | New |
+| [010](decisions/ADR-010-simplifier-engine.md) | The kit skill is the simplifier requirement | proposed | New |
+| [011](decisions/ADR-011-review-independence.md) | Review independence levels; human approval is the proof | proposed | New |
 
 ## Key failure model
 

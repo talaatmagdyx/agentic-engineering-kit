@@ -1,0 +1,25 @@
+# ADR-010: The kit skill is the simplifier requirement
+
+- **Status:** proposed. The owner chose option B of DC-07 on 2026-11-16.
+- **Date / owner / approver:** 2026-11-16 / project owner / project owner, pending the Phase 01 exit gate.
+- **Context and hard constraints:**
+  - The specification required the Anthropic `code-simplifier` plugin after every implementation change.
+  - That plugin is one subagent prompt that hard-codes JavaScript and React conventions, triggers itself "without requiring explicit requests", restricts no tools, and cannot be pinned through the official marketplace (`docs/phase-00/RESEARCH.md`, 7.1, 5.8).
+  - The kit must be language-agnostic, and simplification must run only after tests pass, on changed code.
+- **Decision drivers:** language neutrality; portability across agent hosts; nothing unpinned in the required path.
+- **Options considered:**
+  - A. The kit's `code-simplification` skill is both contract and engine.
+  - B. A, plus a host's bundled simplifier such as `/simplify` as an optional accelerator.
+  - C. The upstream plugin, invoked explicitly, pinned through a kit marketplace entry.
+  - D. A kit variant derived from the upstream file under Apache-2.0.
+  - Do nothing: keep the plugin as specified.
+- **Decision and why:** option B. The kit skill is the requirement on every agent host. A bundled simplifier may be used where it exists. The upstream plugin is not enabled. Doing nothing keeps a JavaScript-specific, self-triggering prompt in a Python-first kit; C keeps its prompt; D adds a fork to maintain.
+- **Positive consequences:** one portable definition of the step; nothing to install or pin for the required path; the step still runs after every implementation slice.
+- **Negative consequences and new risks:**
+  - A bundled simplifier is unpinned and changes with the host version, so evidence records that version.
+  - The quality of the step now depends on the kit skill's text, which needs its own evaluation fixtures.
+  - This departs from a requirement the specification stated by name.
+- **Data/contracts/migrations impact:** `docs/03`, `docs/08` and `docs/09` name the kit skill. The skill itself is completed in Phase 03.
+- **Failure and rollback plan:** the parity gate is the control: the deterministic step re-runs the tests, and a failing simplification is reverted. Reverting this ADR means choosing option C.
+- **Tests/evidence required:** simplifier run on a Python fixture (B08-1); scope check that excludes tests and untouched files (B08-2); a behaviour-changing simplification that the tests catch (B08-3).
+- **Revisit trigger:** the upstream plugin becomes language-neutral and pinnable; evaluation shows the kit skill underperforms.
