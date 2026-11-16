@@ -35,4 +35,4 @@ All 00–11 phases completed and independently verified; 12 provides beta pilot 
 
 ## Next release backlog (not MVP)
 
-Go/Ruby/TypeScript profiles, distributed task scheduling, Jira/Confluence adapters, review trend dashboards, multi-repo dependency awareness, policy server, signed provenance/SLSA-style evidence, remote secure execution, measured autonomous PR throughput. Each needs a separate ADR and risk review.
+Go/Ruby/TypeScript profiles, distributed task scheduling, Jira/Confluence adapters, review trend dashboards, multi-repo dependency awareness, policy server, tamper-resistant audit log, signed provenance/SLSA-style evidence, remote secure execution, measured autonomous PR throughput. Each needs a separate ADR and risk review.

@@ -57,7 +57,7 @@ Evidence for each statement is in `docs/phase-00/RESEARCH.md`, section 5.
 - Sensitive files, credentials and private databases are never passed into third-party tools by default.
 - Pin plugin/skill versions; review scripts and transitive dependencies; deny untrusted install scripts.
 - Restrict MCP endpoints and inspect their requested tool scopes; prefer account sign-in/OAuth where supported, never embedded API keys.
-- Record all privileged actions in a tamper-resistant host-side audit log, not only agent-written Markdown.
+- The authoritative record of privileged actions is the code host's and CI provider's own history: pull request timeline, approvals, pipeline runs. Local logs written by hooks are best effort and agent-editable. A tamper-resistant host-side audit log is post-MVP.
 
 ## Security exception process
 
