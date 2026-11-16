@@ -2,7 +2,7 @@
 
 ## Before install
 
-Confirm local Claude Code / selected agent version, approved platform (GitHub or Bitbucket), Git, supported runtime, permission model, chosen language profile and CI provider. Verify official installation instructions at use time; plugin commands and hook schemas can change. Evaluate all external code and licenses.
+Confirm local Claude Code / selected agent version, approved platform (GitHub or Bitbucket), Git, supported runtime, permission model, chosen language profile and CI provider. Verify official installation instructions at use time; plugin commands and hook schemas can change. Evaluate all external code and licenses. The Claude adapter requires Claude Code 2.1.324 or later.
 
 ## Recommended adoption modes
 
@@ -33,7 +33,7 @@ context7:
 
 ## Claude Code adapter
 
-- Root `CLAUDE.md` contains concise always-on rules and references, not an encyclopedia.
+- Root `CLAUDE.md` begins with the import `@AGENTS.md` and then holds concise always-on rules and references, not an encyclopedia. Without the import Claude Code reads `CLAUDE.md` alone and the policy in `AGENTS.md` is not loaded. Keep the file under 200 lines.
 - `.claude/skills/<name>/SKILL.md` holds targeted, progressively loaded reusable tasks.
 - `.claude/agents/<role>.md` defines bounded roles and prohibited actions.
 - `.claude/settings.json` configures the host's supported tool permissions and hooks **after checking the installed version's schema**.
