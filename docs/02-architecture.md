@@ -37,7 +37,7 @@ flowchart TD
 | Policy engine | Machine-checkable gate definitions | diff, metadata, evidence | pass/fail and reason codes |
 | Verification runner | Execute approved scripts | profile + allowlisted commands | structured evidence |
 | Review manager | New-context review/finding ledger | design, diff, tests | finding IDs and dispositions |
-| CI adapter | Host-specific protected check | evidence + immutable commit SHA | signed/provider-managed check status |
+| CI adapter | Host-specific protected check | evidence + immutable commit SHA | provider-managed check status |
 | Adoption manifest | Version pin and config | `aek.yaml` | resolved settings, provenance |
 
 These are responsibilities, not ten programs. In the MVP most are host features or plain files:
@@ -78,7 +78,8 @@ agentic-engineering-kit/
   adapters/{claude,codex,github,bitbucket}/
   policies/{permissions,architecture,security,quality}/
   schemas/{task,evidence,finding,manifest}.json
-  scripts/{bootstrap,doctor,verify,lint-skills}/
+  scripts/{verify,lint-skills}/
+  .claude-plugin/{plugin.json,marketplace.json}
   tests/{contracts,integration,fixtures,golden-tasks}/
   examples/{python-service,consumer-project}/
 ```
@@ -89,7 +90,7 @@ The docs package contains illustrative artifacts, not the entire implemented str
 
 ## Extension interfaces
 
-**Skill**: folder with standards-compliant `SKILL.md`; callable through client discovery. Frontmatter uses only the six keys the Agent Skills standard defines. Triggers, inputs, outputs, constraints and permissions are required headings in the body, and evaluation fixtures live in `evals/` beside `SKILL.md`.
+**Skill**: folder with standards-compliant `SKILL.md`; callable through client discovery. Frontmatter uses only the six keys the Agent Skills standard defines. The required body headings are listed in `docs/03`, and evaluation fixtures live in `evals/` beside `SKILL.md`.
 
 **Agent role**: bounded read/write tools and task purpose; no shared mutable workspace among parallel write agents.
 
@@ -103,7 +104,7 @@ The docs package contains illustrative artifacts, not the entire implemented str
 
 ## Architectural decision records
 
-ADR-001 to ADR-007 were checked against primary sources in Phase 00 (`docs/phase-00/RESEARCH.md`). ADR-008 to ADR-011 record the decisions that research led to; each has its own file in `docs/decisions/`.
+ADR-001 to ADR-007 were checked against primary sources in Phase 00 (`docs/phase-00/RESEARCH.md`). ADR-008 to ADR-011 record the decisions that research led to; each has its own file in `docs/decisions/`. ADR-001 to ADR-007 are one-line decisions without files of their own; "accepted as provisional design" is the original wording and is treated as `accepted`.
 
 | ADR | Decision | Status | Phase 00 outcome |
 |---|---|---|---|
@@ -121,4 +122,4 @@ ADR-001 to ADR-007 were checked against primary sources in Phase 00 (`docs/phase
 
 ## Key failure model
 
-External doc unavailable → mark source unverified and block API-critical changes; plugin absent → documented fallback, not silent skip; agent context lost → restore from repo task/evidence files; reviewer disagreement → bounded rounds then human; CI unavailable → cannot merge; permission denied → stop instead of retrying with elevated privilege.
+External doc unavailable → mark source unverified and block API-critical changes; plugin absent → documented fallback, not silent skip; agent context lost → restore from repo task/evidence files; reviewer disagreement → bounded rounds then human; CI unavailable → merge is blocked on an enforced-grade repository; permission denied → stop instead of retrying with elevated privilege.

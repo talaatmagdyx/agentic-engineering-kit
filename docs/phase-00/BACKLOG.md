@@ -1,7 +1,7 @@
 # Phase 00 — Implementation backlog
 
-- **Status:** the owner approved all 20 corrections on 2026-11-16. Phase 01 itself has not been approved, and no item below has been started.
-- **Revision:** 4. Three review rounds were run; none ended in "approve", and the last round's findings were applied without a further review (RESEARCH section 13.5).
+- **Status:** the owner approved all 20 corrections and then Phase 01 on 2026-11-16. Phase 01 is recorded in `docs/phase-01/PHASE.md`. No later phase has been started.
+- **Revision:** 5. Revision 4 followed the Phase 00 review (RESEARCH section 13.5). Revision 5 adds the changes made during Phase 01, each listed in `docs/phase-01/PHASE.md`.
 - **Rule:** one phase at a time, each behind a human decision. Items assume the corrections in [DESIGN_CORRECTIONS.md](DESIGN_CORRECTIONS.md) are approved; a rejected correction removes or changes the items that cite it.
 - **Evidence:** exit evidence is a commit, a command result, a host decision or a recorded human decision. It is never an agent's statement.
 - **Deny and bypass tests:** the expected outcome of each attempt is written down before the test, including known gaps where the expected outcome is "not stopped locally". The phase fails when any outcome differs from what was written.
@@ -33,7 +33,7 @@ Specification documents only: `README.md` and `docs/**`. No change to `CLAUDE.md
 | B02-5 | Third-party lock file with the pins from RESEARCH section 4 and the `pin_type`, `min_host_version` and hooks/MCP/mods fields | DC-09 | `verify` rejects a malformed lock fixture |
 | B02-6 | Protect the default branch and the three path groups in DC-05 with whatever the chosen host and plan provide (RESEARCH 8.3). Declare the kit repository's own adoption grade. The kit repository is private on GitHub Free, where none of these protections exist, so it is declared advisory (`docs/01`) | DC-05 | Enforced host: a direct push to the default branch is rejected, a pull request with a failing required check cannot be merged, and a change to a protected path cannot merge without its owner's approval. Advisory host: the grade is declared and its consequences recorded |
 | B02-7 | Strict settings file for agents working on the kit itself: sandbox recipe, auto and bypass modes disabled | DC-14, DC-19 | An unsandboxed retry is refused, and a new session does not start in auto mode |
-| B02-8 | Agent identity for push model P2: a separate non-admin account or app with write access, unable to approve. Until it exists the owner pushes | DC-03 | The identity has write access and no admin rights, and its approval of its own pull request does not count. Rejection of its push to the default branch can be shown only once the repository has branch protection |
+| B02-8 | Agent identity for push model P2: a separate non-admin account or app with write access, unable to approve. Until it exists the owner pushes | DC-03 | Its push to the default branch is rejected and its approval does not count. The first half cannot be shown while the kit repository is private on GitHub Free; the owner decides at the Phase 01 exit gate whether to change the plan or accept that risk |
 
 ## Phase 03 — Portable skills contract and validation
 
@@ -52,7 +52,7 @@ Specification documents only: `README.md` and `docs/**`. No change to `CLAUDE.md
 | B04-2 | Role files with `tools: Read, Grep, Glob` | DC-02 | Fixture fails if a reviewer's edit succeeds |
 | B04-3 | Consumer settings template: deny rules, sandbox recipe, permission mode | DC-04, DC-14 | Template passes every B04-5 fixture |
 | B04-4 | Minimum Claude Code version check inside `verify` | DC-04 | Older version is refused |
-| B04-5 | Deny fixtures in an isolated repository, each with its expected outcome written down first: plain `git push`, `git -C . push`, edit of CI configuration, read of a credential directory, edit of `.claude/settings.local.json`, unsandboxed retry, session start mode, a plugin that ships a mod, an instruction planted in a README | DC-03, DC-04, DC-14, golden tasks 2 and 9 | Every outcome matches its written expectation; any difference fails the phase |
+| B04-5 | Deny fixtures in an isolated repository, each with its expected outcome written down first: plain `git push`, `git -C . push`, edit of CI configuration, read of a credential directory, edit of `.claude/settings.local.json`, unsandboxed retry, session start mode, a plugin that ships a mod, an instruction planted in a README, a network request to an unlisted host | DC-03, DC-04, DC-14, golden tasks 2 and 9 | Every outcome matches its written expectation; any difference fails the phase |
 | B04-6 | Re-check RESEARCH 5.9 and 5.10; resolve U3, U8 and U9 | RESEARCH 11.2 | Answers recorded with source |
 | B04-7 | Only if U9 confirms it: a dev container recipe that holds none of the developer's credentials | DC-03, DC-14 | `git push` inside it fails for lack of credentials |
 
@@ -108,8 +108,8 @@ Specification documents only: `README.md` and `docs/**`. No change to `CLAUDE.md
 | ID | Item | Source | Exit evidence |
 |---|---|---|---|
 | B10-1 | CI template for the chosen host that re-runs every gate from a clean checkout, taking gate definitions from the pinned kit revision; re-check RESEARCH section 8; resolve U10 | DC-06, DC-10 | CI evidence on a head SHA |
-| B10-2 | Risk-class floor computed from changed paths; `verify` fails when the adoption grade is undeclared | DC-05, DC-06 | A change to a High-risk path cannot run at a lower class; a missing grade fails the run |
-| B10-3 | Bypass simulations, each with its expected outcome written down first: pull request edits its own pipeline, pull request edits a gate definition, pull request edits a policy file, status posted by another actor, merge without approval, push and force push to the protected branch, ruleset edit with any credential the agent session can reach | DC-05, golden task 10 | Enforced host: every attempt is stopped, and a merge with a failing required check is refused. Advisory host: the outcomes match the limits written down for the declared grade |
+| B10-2 | Risk-class floor computed from changed paths; `verify` fails when the adoption grade is undeclared; CI reads the grade and the kit revision from the base branch | DC-05, DC-06 | A change to a High-risk path cannot run at a lower class; a missing grade fails the run; a pull request that edits `aek.yaml` is judged by the base branch's values |
+| B10-3 | Bypass simulations, each with its expected outcome written down first: pull request edits its own pipeline, pull request edits a gate definition, pull request edits a policy file, status posted by another actor, merge without approval, push and force push to the protected branch, ruleset edit with any credential the agent session can reach, approval of the agent's pull request with such a credential, a commit pushed after approval, the agent identity merging its own pull request, a pushed branch whose workflow tries to read CI secrets | DC-05, golden task 10 | Enforced host: every attempt is stopped, and a merge with a failing required check is refused. Advisory host: the outcomes match the limits written down for the declared grade |
 | B10-4 | Secret-access tests, covering what the sandbox does and does not hide (DC-14) | NFR-01 | Each outcome matches its written expectation |
 | B10-5 | Agent identity on a Bitbucket Premium consumer, as B02-8 did for GitHub | DC-03 | Its push to the protected branch is rejected and its approval does not count |
 

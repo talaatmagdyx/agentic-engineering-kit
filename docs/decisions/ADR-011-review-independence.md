@@ -19,13 +19,13 @@
   - **R3**, High and Critical risk: R2 plus a human reviewer on the pull request.
   - Reviewers are the kit's own roles, restricted to reading. They return findings; the caller writes the ledger.
   - CI computes a risk-class floor from the changed paths, and accepts a ledger only when its `reviewed_sha` is followed by dossier-only commits.
-  - The proof that a human looked is an approval on the pull request by someone other than its author. With push model P2 the agent's own identity is the author and the owner approves.
+  - The proof that a human looked is an approval on the pull request by someone other than its author, given on the commit that is merged. With push model P2 the agent's own identity is the author and the owner approves. The approval is forgeable if the agent can reach a credential whose approval counts.
 - **Positive consequences:** the same review step works on GitHub and Bitbucket; the claim made for AI review is no larger than what it proves.
 - **Negative consequences and new risks:**
   - With one owner, the approver is the person who directed the agent. That proves human review, not a second pair of eyes.
   - R2 needs a wrapper script and hardening against a hostile repository.
   - The agent identity must be built before the agent can push.
 - **Data/contracts/migrations impact:** the findings schema gains `reviewed_sha`. `docs/04`, `docs/05` and `docs/08` describe roles, approvals and levels.
-- **Failure and rollback plan:** after three review rounds without convergence a human decides (`docs/05`). If the R2 hardening cannot be proven, Medium-risk work falls back to R3.
+- **Failure and rollback plan:** after three review rounds without convergence a human decides (`docs/05`).
 - **Tests/evidence required:** brief renderer (B09-2), R1 and R2 runs (B09-3), hostile-repository fixture (B09-4), stale-ledger fixture (B09-5), disagreement fixture (B09-6), risk floor (B10-2), agent identity (B02-8).
 - **Revisit trigger:** a second maintainer joins; signed provenance becomes available; a host offers a blocking, provider-neutral review service.

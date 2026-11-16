@@ -14,8 +14,8 @@ Every requirement names the enforcement layer that backs it (`docs/07`: L1 advis
 | FR-06 | Code Simplifier workflow | Changed non-test code simplified without acceptance test regression | L3: the deterministic step re-runs the tests in CI | B08-1, B08-2, B08-3 |
 | FR-07 | Independent review | Reviewer has a fresh context and no write tools; findings are structured and bound to a reviewed SHA; a human approval is the proof | L2 for the tool restriction; L3 for the approval and the ledger check | B04-2, B09-3, B09-5 |
 | FR-08 | Deterministic verification | Invalid fixture fails local and CI checks | L3: CI is the only source of `pass` | B07-3, B10-1 |
-| FR-09 | SCM provider isolation | GitHub and Bitbucket limits explicit; the review step is provider-neutral; pushes use the agent identity | L3: branch protection and approval rules on the host | B02-8, B10-3, B10-5 |
-| FR-10 | Auditability | Evidence, approval and findings survive context reset; the host's history is the authoritative record | L3 for host history; L2 for local files | B06-2, B09-1 |
+| FR-09 | SCM provider isolation | GitHub and Bitbucket limits explicit; write gated; the review step is provider-neutral; pushes use the agent identity | L3: branch protection and approval rules on the host | B02-8, B10-3, B10-5 |
+| FR-10 | Auditability | Evidence, approval and findings survive context reset; the host's history is the authoritative record | L2 for local files. The host's own history is not produced by the kit | B06-2, B09-1 |
 | FR-11 | Profile extension | Python profile extendable without editing portable core | Not a security control | B07-2 |
 | FR-12 | Rollback | Consumer can return to previous pinned revision; a channel mismatch or a drifted copy is detected | L3 when `verify` runs in CI | B11-2 |
 

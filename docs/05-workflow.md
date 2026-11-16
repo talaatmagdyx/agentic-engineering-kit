@@ -20,7 +20,7 @@ Where each approval is recorded, and which enforcement layer backs it, is define
 
 The agent pushes feature branches under its own identity: non-admin, unable to approve, never the developer's account. The developer approves the agent's pull request. That approval proves a human reviewed the change. It is not a second pair of eyes, because the approver also directed the agent. Until the agent identity exists, the developer pushes.
 
-Server-side protection of the default branch is the control that counts. It is authoritative only while no credential the agent can reach has admin or bypass rights on the repository.
+Server-side protection of the default branch is the control that counts. It is authoritative only while no credential the agent can reach has admin, bypass or approval rights on the repository. On a repository without branch protection, nothing on the host stops the agent identity pushing to the default branch or merging its own pull request; `merge_approved` is then L1.
 
 ## Exact work protocol
 
@@ -36,7 +36,7 @@ Server-side protection of the default branch is the control that counts. It is a
 10. **Independent review**: fresh context with ticket/design/diff/tests; reviewers generate actionable findings with severity, exact location and evidence.
 11. **Finding reconciliation**: author fixes or disputes each finding with proof, then fresh reviewer checks; at most three cycles before human decision.
 12. **Push approval and Draft PR**: explicit human authorization of the branch push; the agent identity pushes and opens a Draft PR; no agent auto-merge.
-13. **CI gate and merge approval**: independent host runner on the pull request's head SHA; branch protection required; no agent-editable bypass flags; a human approves the merge.
+13. **CI gate and merge approval**: independent host runner on the pull request's head SHA; branch protection required for enforced grade; no agent-editable bypass flags; a human approves the merge.
 14. **Operations**: rollout/rollback, SLO monitoring and post-release verification when separately approved.
 
 ## Required task dossier
@@ -51,7 +51,7 @@ Server-side protection of the default branch is the control that counts. It is a
 
 ## Risk classes
 
-Low: docs or narrow internal refactor; Medium: new feature and API behavior; High: auth, tenancy, database schema, money, data loss, external publication, production infrastructure; Critical: destructive or cross-tenant operations. High/Critical require named architecture/security/reliability signoff and explicit rollback. Risk level never reduced automatically by agents. CI sets a floor from the changed paths (`docs/08`).
+Low: docs or narrow internal refactor; Medium: new feature and API behavior; High: auth, tenancy, database schema, money, data loss, external publication, production infrastructure, CI configuration, policy files and gate definitions; Critical: destructive or cross-tenant operations. High/Critical require named architecture/security/reliability signoff and explicit rollback. Risk level never reduced automatically by agents. CI sets a floor from the changed paths (`docs/08`).
 
 ## Definition of done
 

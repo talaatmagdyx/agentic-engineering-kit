@@ -8,33 +8,39 @@ Protect source code, secrets, build credentials, private customer data, CI signi
 
 | Threat | Mitigation |
 |---|---|
-| Prompt injection in issue/README/docs | Lower-trust content cannot override policy; no automatic shell or secret actions |
-| Malicious third-party skill/hook | Source review, pinned revisions, sandbox, license and behavior checks. A plugin that ships a mod is rejected unless a human approves it by name |
-| Exfiltration through Context7/MCP | L1: minimal query context, no secrets or client data, output treated as untrusted. L2: allowlisted endpoints, audited tool access, containment asserted at the tool layer |
+| Prompt injection in issue/README/docs | L1: lower-trust content is instructed not to override policy. L2: shell and secret actions pass through the Tier 1 controls. Containment is tested at the tool layer |
+| Malicious third-party skill/hook | L1 process: source review, pinned revisions, license and behavior checks before adoption. Hooks and MCP servers run outside the sandbox, so only a dev container contains them. A plugin that ships a mod is rejected unless a human approves it by name. Without managed settings nothing prevents a plugin being installed outside the lock |
+| Exfiltration through Context7/MCP | L1: minimal query context, no secrets or client data, output treated as untrusted. L2: `WebFetch` domain rules, the sandbox's network allowlist for shell commands, and a fixed list of configured MCP servers; MCP calls themselves are not filtered. Reference case: ContextCrush (CVE-2026-75130) |
 | Agent alters own gate | L3: required owner review of CI configuration, policy and gate-definition paths; kit gate definitions are consumed from the pinned kit revision, not from the pull request. Holds only on an enforced-grade repository (`docs/09`) |
-| Hidden `git push` or deploy | L3: server-side branch protection, the only authoritative control. L2: the agent pushes only with its own non-admin identity; deny rules and the sandbox's hostname allowlist catch common forms but cannot tell a fetch from a push. CI tokens scoped narrowly |
+| Hidden `git push` or deploy | L3: server-side protection of the default branch on an enforced-grade repository, the only authoritative control. It does not cover feature branches or other remotes. L2: the agent pushes only with its own non-admin identity, after an approved interactive confirmation; deny rules and the sandbox's hostname allowlist catch common forms but cannot tell a fetch from a push. CI tokens scoped narrowly. Deploys are Tier 3 and not enabled |
 | Unapproved shell command | L2: tool allowlist, the Tier 1 sandbox or dev container, command logging, filesystem boundaries |
-| Dependency compromise | Locked dependencies, SBOM where appropriate, vulnerability scans, release verification |
-| Cross-project secret leakage | Separate containers and credential scopes; environment scrubbed. A worktree alone separates files, not credentials |
-| Destructive commands | Non-production sandbox; human authorization; backup and recovery procedure |
-| Reviewer contamination | Fresh agent context, read-only diff, separate review evidence |
+| Dependency compromise | L3 when run in CI: locked dependencies and vulnerability scans. Also SBOM where appropriate and release verification |
+| Cross-project secret leakage | L2: separate containers and credential scopes; environment scrubbed. A worktree alone separates files, not credentials |
+| Destructive commands | L2: non-production sandbox and `ask` rules requiring human authorization. Backup and recovery procedure |
+| Reviewer contamination | L2: fresh agent context and reading-only tools. L1: the reviewer's brief. Separate review evidence (`docs/08`, review levels) |
 
-### Threats added by the Phase 00 research
+### Threats added in Phases 00 and 01
 
 Each has the layer that addresses it and the backlog fixture (`docs/phase-00/BACKLOG.md`) that will test it.
 
 | Threat | Layer and control | Fixture |
 |---|---|---|
-| A plugin mod overrides deny rules or hook blocks | L2 only without managed settings: the lock audit rejects plugins that ship mods. Managed settings (L3) restore deny precedence | B04-5 |
+| A plugin mod overrides deny rules or hook blocks | L2 only without managed settings: the lock audit rejects plugins that ship mods. Managed settings restore deny precedence for sessions signed in with a Team or Enterprise login (L3); a session on an API key counts as unmanaged | B04-5 |
 | Gate definitions are edited inside the pull request | L3 on an enforced host: owner review of gate-definition paths; kit gate definitions come from the pinned revision | B10-3 |
-| Confused deputy: unsandboxed hooks, MCP servers or mods use the developer's SCM identity | L3: branch protection, effective only if that identity has no admin or bypass rights. L2: the agent pushes with its own identity; a dev container holds none of the developer's credentials | B02-8, B04-7, B10-3 |
+| Confused deputy: unsandboxed hooks, MCP servers or mods use the developer's SCM identity, including to approve the agent's own pull request | L3: branch protection, effective only if that identity has no admin, bypass or approval rights. L2: the agent pushes with its own identity; a dev container holds none of the developer's credentials | B02-8, B04-7, B10-3 |
 | A classifier replaces human confirmation | L2: the settings template disables auto mode and uses `ask` rules | B04-5 |
-| Forged or stale review ledger | L3 on an enforced host: CI checks `reviewed_sha`. The human approval, not the ledger, is the proof | B09-5 |
+| Forged or stale review ledger | CI detects a stale ledger through `reviewed_sha` (L3 on an enforced host). A fabricated ledger cannot be detected, so the ledger is never proof; the human approval is | B09-5 |
 | Headless reviewer run inside a hostile repository | L2: the reviewer runs with no project settings, hooks, MCP servers, environment or plugins | B09-4 |
+| A commit is pushed after the human approved | L3 on an enforced host: approvals are dismissed when new commits are pushed | B10-3 |
+| CI secrets are exposed when a pushed branch edits a workflow before review | L3: pipelines for the agent identity's branches run without secrets, or secrets are limited to protected branches | B10-3 |
+| Theft or misuse of the agent identity's token | L2: the token is scoped to the repository, kept outside it and rotated. L3: the identity has no admin or approval rights | B02-8 |
+| Exfiltration through WebFetch or a push to another remote | L2: `WebFetch` domain rules and the sandbox's network allowlist. MCP calls are not covered | B04-5, B10-4 |
+| The agent edits local or user settings to weaken its own controls | L2: `.claude` is a protected path, so the write is prompted or classified. Only managed settings lock the keys | B04-5 |
+| The kit's own advisory repository is the root of trust for consumers' gate definitions | L1 process: a consumer pins a commit SHA it has reviewed and never adopts a kit revision automatically. L3 once the consumer's host requires review of `aek.yaml` | B11-1, B11-2 |
 
 ## Permissions tiers
 
-**Tier 0 (discovery)**: read-only source/docs; no credentials. **Tier 1 (local edits)**: specific isolated worktree with test fixtures only. **Tier 2 (external write)**: authenticated Git/issue/PR actions with per-action approval. **Tier 3 (production/high impact)**: not enabled by AEK MVP; separate operational process.
+**Tier 0 (discovery)**: read-only source/docs; no credentials granted to the agent. Outside a container the developer's own credentials stay reachable, so this is L2 at best. **Tier 1 (local edits)**: specific isolated worktree with test fixtures only. **Tier 2 (external write)**: authenticated Git/issue/PR actions with per-action approval. **Tier 3 (production/high impact)**: not enabled by AEK MVP; separate operational process.
 
 ### Tier 1 isolation
 
@@ -57,7 +63,7 @@ Every control in this kit names the layer that enforces it. Only L3 controls may
 |---|---|---|
 | L1 Advisory | `AGENTS.md`, `CLAUDE.md`, skills, role prompts | Nothing. It shapes behaviour |
 | L2 Local, best effort | Permission rules, hooks, sandbox, role `tools` lists | Defense in depth. Shell rules match command text, hooks fail open on timeout, the sandbox covers shell commands only, a local settings file outranks the committed one, and without managed settings a plugin mod can approve what a deny rule refuses |
-| L3 Authoritative | Branch protection and CI on the code host; organisation-managed agent settings | Holds against the agent, provided no credential the agent can reach has admin or bypass rights on the repository |
+| L3 Authoritative | Branch protection and CI on the code host; organisation-managed agent settings | Holds against the agent, provided no credential the agent can reach has admin, bypass or approval rights on the repository |
 
 Evidence for each statement is in `docs/phase-00/RESEARCH.md`, section 5.
 
@@ -65,7 +71,7 @@ Evidence for each statement is in `docs/phase-00/RESEARCH.md`, section 5.
 
 - CLI agent permissions are defense-in-depth (L2), not the only isolation boundary.
 - The Claude adapter requires Claude Code 2.1.324 or later; `verify` checks the version before any local control is trusted.
-- Enforce CI checks on immutable commit SHA with branch protection and separate administrator rights. If any credential the agent can reach holds admin or bypass rights, the repository is advisory grade (`docs/09`).
+- Enforce CI checks on immutable commit SHA with branch protection and separate administrator rights. If any credential the agent can reach holds admin, bypass or approval rights, the repository is advisory grade (`docs/09`).
 - Hook restrictions may fail if tool entrypoints differ: test bypass attempts directly.
 - Sensitive files, credentials and private databases are never passed into third-party tools by default.
 - Pin plugin/skill versions; review scripts and transitive dependencies; deny untrusted install scripts.

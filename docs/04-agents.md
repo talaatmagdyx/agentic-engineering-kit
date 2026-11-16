@@ -4,7 +4,7 @@
 
 Every agent definition includes: name, goal, trigger, allowed paths, allowed tools, explicit prohibited actions, input contract, output artifacts, maximum iteration/time budget, escalation policy, and evaluation tests. Agents are short-lived roles, not separate authorities.
 
-A role described as read-only declares `tools: Read, Grep, Glob` and nothing else. Prose such as "never edit source" is not a control. Read-only roles return their deliverable as output and write nothing; the caller writes it to disk: the main session, or a script when the role runs as a separate process.
+The Architect and the Code, Architecture, Security, Reliability and SRE Reviewers are read-only: each declares `tools: Read, Grep, Glob` and nothing else. Prose such as "never edit source" is not a control. These roles return their deliverable as output and write nothing; the caller writes it to disk: the main session, or a script when the role runs as a separate process. The Researcher also needs the documentation tools, and the Performance Reviewer runs benchmarks in a controlled environment; neither edits source.
 
 | Role | Primary job | Read/write policy | Deliverable |
 |---|---|---|---|
@@ -23,7 +23,7 @@ A role described as read-only declares `tools: Read, Grep, Glob` and nothing els
 
 ## Handoff protocol
 
-Each handoff must include `task_id`, `base_sha`, `scope`, `approved_design`, `acceptance_criteria`, `commands`, `inputs`, `produced_artifacts`, `open_findings`, `blocked_actions`. Reviewer receives a **fresh context** and cannot use the implementer's self-justification as sole evidence. Reviewers receive the diff and scanner outputs as file paths produced by the deterministic gate step; they execute nothing. The review level (R1, R2 or R3) follows the risk class; see `docs/08`.
+Each handoff must include `task_id`, `base_sha`, `scope`, `approved_design`, `acceptance_criteria`, `commands`, `inputs`, `produced_artifacts`, `open_findings`, `blocked_actions`. Reviewer receives a **fresh context** and cannot use the implementer's self-justification as sole evidence. Read-only reviewers receive the diff and scanner outputs as file paths produced by the deterministic gate step; they execute nothing. The review level (R1, R2 or R3) follows the risk class; see `docs/08`.
 
 ## Concurrency
 

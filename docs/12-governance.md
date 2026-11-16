@@ -6,7 +6,7 @@ Kit maintainer owns version and backwards compatibility. Security owner owns pri
 
 ## Version policy
 
-Use SemVer after initial stability. `0.x` changes may be breaking but require migration notes. Pin release tag and content digest in consumer; `latest` is not acceptable. Version skill behavior, schema, adapter compatibility and gate severities together; release candidates run pilot golden tasks.
+Use SemVer after initial stability. `0.x` changes may be breaking but require migration notes. Pin one kit revision by full commit SHA in the consumer (`docs/09`); a tag or `latest` is not acceptable as a pin. Version skill behavior, schema, adapter compatibility and gate severities together; release candidates run pilot golden tasks.
 
 ## Upstream policy
 

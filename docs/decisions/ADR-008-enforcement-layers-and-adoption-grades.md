@@ -14,14 +14,15 @@
   3. Name three enforcement layers and grade each repository by what its host can actually block.
 - **Decision and why:** option 3.
   - Layers: L1 advisory (instructions), L2 local best effort (permission rules, hooks, sandbox, role tool lists), L3 authoritative (branch protection and CI on the code host, organisation-managed agent settings). Every control names its layer, and only L3 may be called blocking.
-  - Grades: each repository declares **enforced** or **advisory** in a code-owned file. Enforced means the host blocks merges, protects the CI, policy and gate-definition path groups, and no credential the agent can reach has admin or bypass rights. The grade is that of the weakest path group. An undeclared grade blocks.
+  - Grades: each repository declares **enforced** or **advisory** in `aek.yaml`. The grade is a human attestation, read by CI from the base branch and never from the pull request. Enforced means the host blocks merges, dismisses approvals when new commits are pushed, protects the CI, policy and gate-definition path groups, and no credential the agent can reach has admin, bypass or approval rights. The grade is that of the weakest path group. `verify` fails when the grade is undeclared.
   - Option 1 keeps a claim the evidence contradicts. Option 2 excludes most consumers, including the kit's own repository.
 - **Positive consequences:** the kit works on any plan; every claim is checkable; the route from advisory to enforced is explicit.
 - **Negative consequences and new risks:**
   - An advisory repository carries beta status and may not run High or Critical tasks, and nothing on an advisory host enforces that restriction. It is L1.
   - The kit's own repository starts advisory.
+  - The grade is self-declared. Nothing measures it, except where the host exposes its settings to `verify`, and the credential condition is true per workstation, not per repository.
   - A solo owner's credential is always an admin one, so enforced grade needs the agent to work without it.
 - **Data/contracts/migrations impact:** `aek.yaml` gains `adoption_grade`. `docs/07`, `docs/09`, `docs/13` and `docs/15` name layers.
 - **Failure and rollback plan:** a repository found weaker than declared is re-declared advisory by its owner. Reverting this ADR restores the earlier wording only; it removes no control.
 - **Tests/evidence required:** deny fixtures B04-5, branch and path protection B02-6, bypass simulations B10-3, grade check B10-2.
-- **Revisit trigger:** managed settings become available to every consumer; a host changes what a plan can block; unknowns U1 or U12 are answered.
+- **Revisit trigger:** managed settings become available to every consumer; a host changes what a plan can block; the kit repository's plan or visibility changes; unknowns U8 or U9 are answered.

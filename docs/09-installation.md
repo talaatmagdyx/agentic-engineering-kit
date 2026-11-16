@@ -19,7 +19,7 @@ Personal GitHub accounts:
 
 - **GitHub Free, private repository:** no protected branches, rulesets or code owners. Advisory grade.
 - **GitHub Pro, private repository:** all three are available. The single owner keeps full control and can switch protection off; bypass lists exist only for organisation repositories.
-- A collaborator on a personal private repository gets write access only, which suits a non-admin agent identity.
+- A collaborator on a personal private repository gets write access only, which suits a non-admin agent identity. On a repository without branch protection that same write access lets the identity push to the default branch and merge its own pull request, and nothing on the host stops it.
 
 Limits on the CI channel described under Adoption model:
 
@@ -27,17 +27,17 @@ Limits on the CI channel described under Adoption model:
 - Bitbucket pipeline sharing is a Premium feature, works only inside one workspace, and pins to a branch or tag, not to a commit SHA.
 - The organisation-level required-workflows rule is documented for GitHub Enterprise only.
 
-Every repository declares one **adoption grade** in a code-owned file. A human declares it; the agent never writes it.
+Every repository declares one **adoption grade** in `aek.yaml`. The grade is a human attestation, not a measurement. The agent never writes it. CI reads the grade and the kit revision from the base branch, never from the pull request, and where the host exposes its settings `verify` compares them with the declaration. The credential condition is per workstation, so each developer attests it for their own environment.
 
-- **Enforced:** the host blocks merges, protects all three path groups below, and no credential the agent can reach has admin or bypass rights.
+- **Enforced:** the host blocks merges, dismisses approvals when new commits are pushed, protects all three path groups below, and no credential the agent can reach has admin, bypass or approval rights.
 - **Advisory:** anything less. Advisory forces beta status, bars High and Critical tasks and is recorded in evidence. Nothing on an advisory host enforces these consequences; they are L1 (`docs/07`).
-- An undeclared grade blocks.
+- `verify` fails when the grade is undeclared. That failure blocks a merge only where CI is a required check.
 
 A repository's grade is that of its weakest path group:
 
 - **CI configuration:** `.github/**`, `bitbucket-pipelines.yml`.
 - **Policy:** `.claude/**`, `.mcp.json`, `AGENTS.md`, `CLAUDE.md`, `CODEOWNERS`, `aek.yaml`.
-- **Gate definitions:** tool configuration files, rule and ignore files, the lock manifest.
+- **Gate definitions:** tool configuration files, rule and ignore files, the lock manifest. The exact paths are fixed per profile in Phase 07.
 
 On GitHub all three are protected by required human code-owner review. On Bitbucket Premium, workspace dynamic pipelines cover the pipeline definition and a required custom merge check covers the other two. Phase 10 proves each mechanism before a repository is declared enforced.
 
@@ -69,8 +69,8 @@ The manifest holds only what `verify` and CI read. Gate lists, review rounds and
 ## Claude Code adapter
 
 - Root `CLAUDE.md` begins with the import `@AGENTS.md` and then holds concise always-on rules and references, not an encyclopedia. Without the import Claude Code reads `CLAUDE.md` alone and the policy in `AGENTS.md` is not loaded. Keep the file under 200 lines.
-- `.claude/skills/<name>/SKILL.md` holds targeted, progressively loaded reusable tasks.
-- `.claude/agents/<role>.md` defines bounded roles and prohibited actions.
+- Skills arrive through the kit plugin from `skills/<name>/SKILL.md`, namespaced by the plugin's name. They are targeted, progressively loaded reusable tasks.
+- Roles arrive through the plugin from `agents/<role>.md`. Each defines a bounded role and restricts its tools.
 - `.claude/settings.json` configures the host's supported tool permissions and hooks **after checking the installed version's schema**.
 - Context7: the MCP plugin mode only, never the CLI setup mode; verify connectivity and privacy. Use a nonsecret example query.
 - Code Simplifier: the kit's `code-simplification` skill, optionally accelerated by the bundled `/simplify`; run only on changed non-test code after tests pass. The Anthropic `code-simplifier` plugin is not enabled.

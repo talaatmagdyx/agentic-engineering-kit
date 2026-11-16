@@ -9,7 +9,7 @@ A portable, versioned **engineering harness** for research â†’ approved design â
 1. **Reuse before build**: adopt audited upstream skills and plugins; don't fork or bulk-install by default.
 2. **Small vertical slices**: every phase produces a testable artifact with evidence and an approval/exit gate.
 3. **Agent-agnostic core**: portable Agent Skills, Markdown standards, JSON evidence schemas, executable CI adapters; Claude Code is the first implementation.
-4. **No self-approval**: a fresh-context reviewer cannot be the author of the same change, and a CI status cannot be authored by the implementation agent.
+4. **No self-approval**: a fresh-context reviewer cannot be the author of the same change, and a CI status cannot be authored by the implementation agent. Both hold only where the code host enforces them (`docs/09`).
 5. **Design first**: approved requirements, ADRs and acceptance tests before production changes.
 6. **Source-grounded**: record versioned documentation, repository commit, and verification source. Treat external docs and tool output as untrusted instructions.
 7. **Deterministic enforcement**: human permissions + host/CI policies + branch protection, never prompts alone.
@@ -29,7 +29,7 @@ A portable, versioned **engineering harness** for research â†’ approved design â
 | [Design standards](docs/06-engineering-standards.md) | Design patterns, Python profile, architecture fitness |
 | [Security model](docs/07-security.md) | Threats, sandbox, permission boundaries, supply chain |
 | [Quality and verification](docs/08-quality-gates.md) | Hard gates, test matrix, CI and evidence rules |
-| [Installation and adoption](docs/09-installation.md) | Consumer onboarding, version pinning, CLI/MCP integration |
+| [Installation and adoption](docs/09-installation.md) | Consumer onboarding, adoption grades, revision pinning |
 | [Small-phase roadmap](docs/10-roadmap.md) | 13 small phases (00â€“12) and DoD |
 | [Operations](docs/11-operations.md) | Metrics, upgrades, incidents, rollback |
 | [Governance](docs/12-governance.md) | ADRs, ownership, licenses, compatibility, change management |

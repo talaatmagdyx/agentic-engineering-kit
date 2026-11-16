@@ -18,7 +18,7 @@ AI coding workflows are inconsistent across repositories. Their instructions are
 
 ## In-scope MVP
 
-Portable skill packages; Claude Code subagent templates; project rules; Context7 research workflow; Code Simplifier invocation; independent PR review workflow with Git/Bitbucket fallback; Python language profile; configuration schema; a local verification command; validation and evidence formats; docs, examples and onboarding; supply-chain controls.
+Portable skill packages; Claude Code subagent templates; project rules; Context7 research workflow; Code Simplifier invocation; provider-neutral independent review workflow; Python language profile; a minimal consumer manifest; a local verification command; validation and evidence formats; docs, examples and onboarding; supply-chain controls.
 
 ## Non-goals MVP
 
@@ -28,7 +28,7 @@ Running arbitrary production deployments; replacing CI, Git, Jira, Bitbucket, Gi
 
 - A new repo adopts a pinned kit without copying private business logic.
 - A fresh agent can reproduce a passing test result from recorded instructions.
-- An agent cannot merge or deploy solely because it generated a positive review.
+- An agent cannot merge or deploy solely because it generated a positive review. This holds only on an enforced-grade repository (`docs/09`).
 - No approved design means no write-capable implementation handoff.
 - All review findings have an explicit outcome and resolution reference.
 - Same test task across two supported projects shows portable skills with minimal project-specific changes.
@@ -56,10 +56,10 @@ Recorded from the project owner. They constrain every later phase.
 
 What follows from them:
 
-- **The kit's own repository is advisory grade** (`docs/09`). A private repository on GitHub Free has no branch protection, rulesets or code owners. It becomes protectable on GitHub Pro, in an organisation, or as a public repository, and even then a sole owner can switch the protection off.
+- **The kit's own repository is advisory grade** (`docs/09`). A private repository on GitHub Free has no branch protection, rulesets or code owners. It becomes protectable on GitHub Pro, in an organisation, or as a public repository, and even then a sole owner can switch the protection off. Until then the agent's machine account, having write access, can push to the default branch and merge its own pull request. Only instructions and local best-effort rules stand in the way.
 - **Every local control is L2** (`docs/07`), because no Claude plan can be assumed. Managed settings are optional hardening.
 - **The agent identity is a required build item.** GitHub's terms allow one free machine account per person, and a collaborator on a personal private repository gets write access only.
-- **The pilot runs on the owner's own repositories until Phase 10.** A private personal repository can share CI workflows only with the same owner's other private repositories, and Bitbucket imports pipeline definitions only inside one workspace, by branch or tag.
+- **Only the owner's own repositories can consume the kit's CI gates until Phase 10 decides where the kit lives.** A private personal repository can share CI workflows only with the same owner's other private repositories, and Bitbucket imports pipeline definitions only inside one workspace, by branch or tag. The Phase 12 pilot depends on that decision.
 - **Organisation-level required workflows are documented for GitHub Enterprise only.** Treat them as unavailable on GitHub Team.
 
 The sources for these facts are in `docs/phase-01/PHASE.md`.

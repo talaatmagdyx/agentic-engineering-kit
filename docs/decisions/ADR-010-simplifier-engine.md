@@ -19,7 +19,7 @@
   - A bundled simplifier is unpinned and changes with the host version, so evidence records that version.
   - The quality of the step now depends on the kit skill's text, which needs its own evaluation fixtures.
   - This departs from a requirement the specification stated by name.
-- **Data/contracts/migrations impact:** `docs/03`, `docs/08` and `docs/09` name the kit skill. The skill itself is completed in Phase 03.
+- **Data/contracts/migrations impact:** `docs/03`, `docs/08` and `docs/09` name the kit skill. The skill is brought to the full contract by Phase 08 at the latest (B03-4 or B08-1).
 - **Failure and rollback plan:** the parity gate is the control: the deterministic step re-runs the tests, and a failing simplification is reverted. Reverting this ADR means choosing option C.
 - **Tests/evidence required:** simplifier run on a Python fixture (B08-1); scope check that excludes tests and untouched files (B08-2); a behaviour-changing simplification that the tests catch (B08-3).
 - **Revisit trigger:** the upstream plugin becomes language-neutral and pinnable; evaluation shows the kit skill underperforms.

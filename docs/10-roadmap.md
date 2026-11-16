@@ -8,7 +8,7 @@ The git repository and a baseline commit exist before Phase 01, so every later c
 |---|---|---|
 | **00** | Research, licenses, tools and existing solutions | Source/compatibility matrix, security decisions, no code changes |
 | **01** | Product requirements, boundaries and threat model | Human-approved vision, acceptance criteria and ADRs |
-| **02** | Repo foundation: license, docs lint, first `verify` entry point, CI and branch protection on the kit's own repository, strict agent settings, agent identity | Lintable docs, a CI run bound to a SHA, a direct push to the default branch rejected or the advisory grade declared |
+| **02** | Repo foundation: license, docs lint, first `verify` entry point, CI on the kit's own repository, branch protection where its plan provides it, strict agent settings, agent identity | Lintable docs, a CI run bound to a SHA, a direct push to the default branch rejected or the advisory grade declared |
 | **03** | Portable skills schema + validation | Two valid skills and invalid fixtures rejected |
 | **04** | Claude adapter and permissions | Roles load, deny-case fixtures pass in isolated repo |
 | **05** | Context7 research skill | Versioned source ledger and offline fallback demonstrated |

@@ -19,14 +19,14 @@
 
 ## Required evidence format
 
-Each gate run records: `schema_version`, `task_id`, `repo`, `commit_sha`, `runner`, `environment`, `profile`, `tool`, `command`, `exit_code`, `started_at`, `completed_at`, `artifact_sha256`, `status`, `notes`. `status` is one of `pass`, `fail`, `skipped_approved`, `not_run`, `blocked`. Never represent `not_run` as `pass`.
+Each gate run records: `schema_version`, `task_id`, `repo`, `commit_sha`, `runner`, `environment`, `adoption_grade`, `profile`, `tool`, `command`, `exit_code`, `started_at`, `completed_at`, `artifact_sha256`, `status`, `notes`. `status` is one of `pass`, `fail`, `skipped_approved`, `not_run`, `blocked`. Never represent `not_run` as `pass`.
 
 ## Evidence trust
 
 Local `EVIDENCE.json` and `FINDINGS.json` are written inside the agent's own write scope, so they are claims, not proof.
 
 - CI re-runs every deterministic gate from a clean checkout of the head SHA and is the only source of `pass` for a protected check.
-- The proof that a human reviewed a change is an approval on the pull request by someone other than its author. AI review improves quality; it is never that proof.
+- The proof that a human reviewed a change is an approval on the pull request by someone other than its author. AI review improves quality; it is never that proof. The approval counts only for the commit it was given on, so approvals must be dismissed when new commits are pushed. It is forgeable if the agent can reach a credential whose approval counts.
 - CI computes a minimum risk class from the changed paths, using a code-owned mapping. An agent may raise the class, never lower it.
 - A findings ledger records `reviewed_sha`. CI accepts it only if every later commit touches task-dossier paths alone.
 - Signed provenance is post-MVP.
@@ -43,7 +43,7 @@ The kit's `code-simplification` skill is the requirement on every agent host; a 
 
 ## Independent review protocol
 
-Fresh context receives design/requirements + immutable diff + tests, not implementation agent's internal commentary. Run parallel specialized read-only reviewers for correctness, security, reliability and architecture **when risk warrants**; aggregate duplicate findings. Every actionable finding must have reproducible rationale and precise location. No agent can mark its own unresolved blocker as waived. After three unsuccessful rounds, escalate to human.
+Fresh context receives design/requirements + immutable diff + tests, not implementation agent's internal commentary. Run parallel specialized read-only reviewers for correctness, security, reliability and architecture **when risk warrants**; aggregate duplicate findings. Every actionable finding must have reproducible rationale and precise location. No agent may mark its own unresolved blocker as waived. That rule is L1; the human approval is the control. After three unsuccessful rounds, escalate to human.
 
 The reviewers are the kit's own tool-restricted roles (`docs/04`) on every code host. The kit owns the findings format; no upstream reviewer emits it. Security review is a separate role. A host's bundled reviewer or a vendor review service may add findings, but neither is the gate.
 
@@ -56,9 +56,9 @@ The reviewers are the kit's own tool-restricted roles (`docs/04`) on every code 
 | R3 | R2 plus a human reviewer on the pull request | High, Critical |
 
 - The reviewer always receives explicit base and head SHAs. An isolated worktree starts from the default branch, not from the change.
-- R2 runs with no project settings, hooks, MCP servers, environment or third-party plugins, and takes its configuration from the pinned kit revision.
+- R2 runs with no project settings, hooks, MCP servers, environment or third-party plugins, and takes its configuration from the pinned kit revision. The flags (`--setting-sources user`, `--strict-mcp-config`) are proven by a hostile-repository fixture in Phase 09.
 - CI's risk-class floor selects the minimum level.
-- No level is the proof of independent review. That is the human approval described under Evidence trust.
+- No level is proof that a human reviewed the change. That is the human approval described under Evidence trust. With a single owner it is human review, not a second pair of eyes.
 
 ## Example verification command set (Python profile)
 
