@@ -85,7 +85,7 @@ agentic-engineering-kit/
 
 The docs package contains illustrative artifacts, not the entire implemented structure.
 
-`skills/` and `agents/` at the root follow the Claude Code plugin layout, so the same tree is both the portable core and the Claude delivery channel. A consumer pins one kit revision and receives it through a CI channel and a plugin channel (`docs/09`).
+`skills/` and `agents/` at the root follow the Claude Code plugin layout, so the same tree is both the portable core and the Claude delivery channel. A consumer pins one kit revision and receives it through a CI channel and a plugin channel (`docs/09`). The three illustrative role files currently live in `.claude/agents/`; they move to `agents/` when the plugin is built in Phase 04.
 
 ## Extension interfaces
 
@@ -97,7 +97,7 @@ The docs package contains illustrative artifacts, not the entire implemented str
 
 **SCM adapter**: returns immutable SHA, diff, PR metadata, review comments; push/write requires explicit approval; must support GitHub and Bitbucket separately.
 
-**Evidence schema**: tool, timestamp, repo SHA, profile, command, exit code, artifact digest, environment, gate outcome, reviewer identity/class; never credentials. Locally produced evidence is a claim until CI reproduces it (`docs/08`).
+**Evidence schema**: the field list in `docs/08` is the single source; never credentials. Locally produced evidence is a claim until CI reproduces it (`docs/08`).
 
 **Policy version**: immutable release ID, optional project extensions, enforced server-side for mandatory rules.
 

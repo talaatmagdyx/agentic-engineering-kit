@@ -19,7 +19,7 @@
 
 ## Required evidence format
 
-Each gate run records: `schema_version`, `task_id`, `repo`, `commit_sha`, `runner`, `environment`, `command`, `exit_code`, `started_at`, `completed_at`, `artifact_sha256`, `status`, `notes`. `status` is one of `pass`, `fail`, `skipped_approved`, `not_run`, `blocked`. Never represent `not_run` as `pass`.
+Each gate run records: `schema_version`, `task_id`, `repo`, `commit_sha`, `runner`, `environment`, `profile`, `tool`, `command`, `exit_code`, `started_at`, `completed_at`, `artifact_sha256`, `status`, `notes`. `status` is one of `pass`, `fail`, `skipped_approved`, `not_run`, `blocked`. Never represent `not_run` as `pass`.
 
 ## Evidence trust
 

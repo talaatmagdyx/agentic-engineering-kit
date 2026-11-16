@@ -31,7 +31,7 @@ Parallelize independent read-only investigations. For parallel implementation, u
 
 ## Findings resolution
 
-Status choices: `open`, `fixed`, `accepted_risk`, `disputed`, `not_applicable`, `escalated`. Every state change contains actor, rationale, evidence, revision. A blocker cannot be marked `resolved` without objective proof or explicit human risk acceptance. After three unresolved review cycles, pause and escalate.
+Status choices: `open`, `fixed`, `accepted_risk`, `disputed`, `not_applicable`, `escalated`. Every state change contains actor, rationale, evidence, revision. A blocker cannot be marked `fixed` without objective proof, or `accepted_risk` without explicit human risk acceptance. After three unresolved review cycles, pause and escalate.
 
 ## Scope of autonomy
 

@@ -51,9 +51,9 @@ Use the MCP plugin mode only: it is a hosted HTTP endpoint with sign-in, and no 
 
 ## Initial reusable skills
 
-`research-with-context7`, `requirements-analysis`, `system-design-review`, `adr-authoring`, `tdd-implementation`, `systematic-debugging`, `code-simplification`, `independent-review`, `security-review`, `architecture-fitness`, `performance-benchmark`, `incident-reproduction`, `evidence-reporting`, `pr-readiness`.
+`context7-research`, `requirements-analysis`, `architecture-review`, `adr-authoring`, `tdd-implementation`, `systematic-debugging`, `code-simplification`, `independent-review`, `security-review`, `architecture-fitness`, `performance-benchmark`, `incident-reproduction`, `evidence-reporting`, `pr-readiness`.
 
-Phase 1 should implement **only** research, design, simplification, independent review and evidence, while referencing other upstream skills instead of writing copies.
+The first skills release should implement **only** research, design, simplification, independent review and evidence, while referencing other upstream skills instead of writing copies.
 
 ## Prevent conflicts
 

@@ -30,7 +30,7 @@ A portable, versioned **engineering harness** for research → approved design �
 | [Security model](docs/07-security.md) | Threats, sandbox, permission boundaries, supply chain |
 | [Quality and verification](docs/08-quality-gates.md) | Hard gates, test matrix, CI and evidence rules |
 | [Installation and adoption](docs/09-installation.md) | Consumer onboarding, version pinning, CLI/MCP integration |
-| [Small-phase roadmap](docs/10-roadmap.md) | 12 incremental releases and DoD |
+| [Small-phase roadmap](docs/10-roadmap.md) | 13 small phases (00–12) and DoD |
 | [Operations](docs/11-operations.md) | Metrics, upgrades, incidents, rollback |
 | [Governance](docs/12-governance.md) | ADRs, ownership, licenses, compatibility, change management |
 | [Evaluation](docs/13-evaluation.md) | Agent tests, golden tasks, pilot metrics |
