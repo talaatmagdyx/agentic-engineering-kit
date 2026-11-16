@@ -10,7 +10,7 @@ Protect source code, secrets, build credentials, private customer data, CI signi
 |---|---|
 | Prompt injection in issue/README/docs | Lower-trust content cannot override policy; no automatic shell or secret actions |
 | Malicious third-party skill/hook | Source review, pinned revisions, sandbox, license and behavior checks. A plugin that ships a mod is rejected unless a human approves it by name |
-| Exfiltration through Context7/MCP | Minimal query context, no secrets/client data, allowlisted endpoints, audit tool access |
+| Exfiltration through Context7/MCP | L1: minimal query context, no secrets or client data, output treated as untrusted. L2: allowlisted endpoints, audited tool access, containment asserted at the tool layer |
 | Agent alters own gate | L3: required owner review of CI configuration, policy and gate-definition paths; kit gate definitions are consumed from the pinned kit revision, not from the pull request. Holds only on an enforced-grade repository (`docs/09`) |
 | Hidden `git push` or deploy | L3: server-side branch protection, the only authoritative control. L2: the agent pushes only with its own non-admin identity; deny rules and the sandbox's hostname allowlist catch common forms but cannot tell a fetch from a push. CI tokens scoped narrowly |
 | Unapproved shell command | L2: tool allowlist, the Tier 1 sandbox or dev container, command logging, filesystem boundaries |
@@ -18,6 +18,19 @@ Protect source code, secrets, build credentials, private customer data, CI signi
 | Cross-project secret leakage | Separate containers and credential scopes; environment scrubbed. A worktree alone separates files, not credentials |
 | Destructive commands | Non-production sandbox; human authorization; backup and recovery procedure |
 | Reviewer contamination | Fresh agent context, read-only diff, separate review evidence |
+
+### Threats added by the Phase 00 research
+
+Each has the layer that addresses it and the backlog fixture (`docs/phase-00/BACKLOG.md`) that will test it.
+
+| Threat | Layer and control | Fixture |
+|---|---|---|
+| A plugin mod overrides deny rules or hook blocks | L2 only without managed settings: the lock audit rejects plugins that ship mods. Managed settings (L3) restore deny precedence | B04-5 |
+| Gate definitions are edited inside the pull request | L3 on an enforced host: owner review of gate-definition paths; kit gate definitions come from the pinned revision | B10-3 |
+| Confused deputy: unsandboxed hooks, MCP servers or mods use the developer's SCM identity | L3: branch protection, effective only if that identity has no admin or bypass rights. L2: the agent pushes with its own identity; a dev container holds none of the developer's credentials | B02-8, B04-7, B10-3 |
+| A classifier replaces human confirmation | L2: the settings template disables auto mode and uses `ask` rules | B04-5 |
+| Forged or stale review ledger | L3 on an enforced host: CI checks `reviewed_sha`. The human approval, not the ledger, is the proof | B09-5 |
+| Headless reviewer run inside a hostile repository | L2: the reviewer runs with no project settings, hooks, MCP servers, environment or plugins | B09-4 |
 
 ## Permissions tiers
 
