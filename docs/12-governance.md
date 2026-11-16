@@ -10,7 +10,7 @@ Use SemVer after initial stability. `0.x` changes may be breaking but require mi
 
 ## Upstream policy
 
-Maintain `THIRD_PARTY.md` or a machine-readable lock: name, source, exact commit/release, license, attribution requirements, dependency scope, integrity, reviewer and last-evaluated date. Do not redistribute external skills unless their license expressly permits it. Link/integrate as needed rather than copy by default.
+Maintain `THIRD_PARTY.md` or a machine-readable lock: name, source, exact commit/release, license, attribution requirements, dependency scope, integrity, reviewer and last-evaluated date. The lock also records the pin type (commit SHA, archive digest or hosted service), the minimum agent host version, and whether the upstream ships hooks, MCP servers or mods (`docs/03`). Do not redistribute external skills unless their license expressly permits it. Link/integrate as needed rather than copy by default.
 
 ## Design and code changes
 

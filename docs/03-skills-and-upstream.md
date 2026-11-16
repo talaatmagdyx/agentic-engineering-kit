@@ -20,9 +20,17 @@
 2. Verify exact upstream identity, revision, compatibility, licenses, dependency trees and network calls.
 3. Examine install scripts, shell hooks, permissions, `curl | sh`, MCP server data exposure, prompt injection and command execution.
 4. Run in isolated throwaway workspace with synthetic fixtures; compare to baseline.
-5. Record `source_url`, `commit_or_version`, `license`, `scope`, `permissions`, `evaluation_id`, and `owner` in a lock manifest.
+5. Record `source_url`, `commit_or_version`, `pin_type` (`git-sha`, `sha256` or `hosted-service`), `min_host_version`, `license`, `scope`, `permissions`, whether it ships hooks, MCP servers or mods, `evaluation_id`, and `owner` in a lock manifest.
 6. Approve explicitly; install/enable only named skills. No wildcard auto-upgrade.
 7. Re-audit on revision change; keep rollback path.
+
+### Pinning rules
+
+- Pin every git upstream by full 40-character commit SHA. Several candidates publish no releases.
+- Anthropic's plugins cannot be pinned through the official marketplace, which refuses SHA pins. Pin them through a kit-owned marketplace entry (`git-subdir` plus `sha`).
+- A hosted service such as Context7 cannot be pinned. It gets an endpoint allowlist (L2). Treating its output as untrusted is an instruction (L1) and is labelled as such.
+
+The pins recorded in Phase 00 are in `docs/phase-00/RESEARCH.md`, section 4.
 
 ## Context7 mandatory policy
 
