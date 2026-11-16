@@ -4,24 +4,26 @@
 
 Every agent definition includes: name, goal, trigger, allowed paths, allowed tools, explicit prohibited actions, input contract, output artifacts, maximum iteration/time budget, escalation policy, and evaluation tests. Agents are short-lived roles, not separate authorities.
 
+A role described as read-only declares `tools: Read, Grep, Glob` and nothing else. Prose such as "never edit source" is not a control. Read-only roles return their deliverable as output and write nothing; the caller writes it to disk: the main session, or a script when the role runs as a separate process.
+
 | Role | Primary job | Read/write policy | Deliverable |
 |---|---|---|---|
 | Orchestrator | Decompose work, track phase gates | metadata/read; may not bypass CI | plan, handoffs, status |
 | Researcher | Validate facts and versioned docs | read-only/network allowlisted | source ledger, unknowns |
-| Architect | Requirements, options, contracts, ADRs | docs only until approved | design and tradeoffs |
+| Architect | Requirements, options, contracts, ADRs | read-only; returns drafts as output | design and tradeoffs |
 | Implementer | Build one approved bounded task | isolated worktree; scoped edits | diff, tests, commit |
 | QA/Test | Establish executable acceptance and failure tests | tests/fixtures; controlled code changes | reproducible proof |
 | Simplifier | Remove incidental complexity, preserve behavior | newly changed files only | smaller diff and parity evidence |
 | Code Reviewer | Bugs, correctness, maintainability | fresh read-only context | findings with line refs |
 | Architecture Reviewer | Boundary and design checks | read-only | violations, justified exceptions |
-| Security Reviewer | Threats, secrets, injection, SCM permissions | read-only; scanners via allowlist | severity, reproduction, remediation |
+| Security Reviewer | Threats, secrets, injection, SCM permissions | read-only; reads scanner output produced by the gate step | severity, reproduction, remediation |
 | Reliability Reviewer | Idempotency, retries, crash behavior, data loss | read-only | failure matrix and findings |
 | Performance Reviewer | Bench and tradeoff measurements | controlled test environment | baseline and regression evidence |
 | SRE Reviewer | Observability, deployment and rollback | read-only in MVP | runbook and readiness |
 
 ## Handoff protocol
 
-Each handoff must include `task_id`, `base_sha`, `scope`, `approved_design`, `acceptance_criteria`, `commands`, `inputs`, `produced_artifacts`, `open_findings`, `blocked_actions`. Reviewer receives a **fresh context** and cannot use the implementer's self-justification as sole evidence.
+Each handoff must include `task_id`, `base_sha`, `scope`, `approved_design`, `acceptance_criteria`, `commands`, `inputs`, `produced_artifacts`, `open_findings`, `blocked_actions`. Reviewer receives a **fresh context** and cannot use the implementer's self-justification as sole evidence. Reviewers receive the diff and scanner outputs as file paths produced by the deterministic gate step; they execute nothing.
 
 ## Concurrency
 
