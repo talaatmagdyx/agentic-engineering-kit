@@ -45,6 +45,8 @@ The kit's `code-simplification` skill is the requirement on every agent host; a 
 
 Fresh context receives design/requirements + immutable diff + tests, not implementation agent's internal commentary. Run parallel specialized read-only reviewers for correctness, security, reliability and architecture **when risk warrants**; aggregate duplicate findings. Every actionable finding must have reproducible rationale and precise location. No agent can mark its own unresolved blocker as waived. After three unsuccessful rounds, escalate to human.
 
+The reviewers are the kit's own tool-restricted roles (`docs/04`) on every code host. The kit owns the findings format; no upstream reviewer emits it. Security review is a separate role. A host's bundled reviewer or a vendor review service may add findings, but neither is the gate.
+
 ## Example verification command set (Python profile)
 
 ```bash

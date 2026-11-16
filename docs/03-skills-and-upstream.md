@@ -9,7 +9,7 @@
 | Engineering method | Superpowers | https://github.com/obra/superpowers | Pilot selected planning/TDD/debugging skills |
 | Current SDK docs | Context7 | https://github.com/upstash/context7 | Conditional mandatory for external API changes |
 | Code simplification | Kit skill `code-simplification`; a host's bundled simplifier such as `/simplify` as an optional accelerator | `skills/code-simplification` | Required after implementation changes. The Anthropic `code-simplifier` plugin is not enabled: its prompt is JavaScript-specific and self-triggering |
-| PR review | Anthropic Code Review | https://claude.com/plugins/code-review | Use where integration supported; diff-review fallback for Bitbucket |
+| PR review | Kit reviewer roles, tool-restricted | `docs/04` | The review step on every code host. The bundled local `/code-review` and the Anthropic Code Review plugin and service are optional extras: the plugin is GitHub-only and skips security issues, and the service never blocks |
 | Security review | Trail of Bits Skills | https://github.com/trailofbits/skills | Adopt selected audited skills |
 | Review / workspace practices | Sentry Skills | https://github.com/getsentry/skills | Evaluate for complementary functions |
 | Broader examples | Everything Claude Code | https://github.com/affaan-m/ECC | Cherry-pick after review; avoid duplicate hooks |
