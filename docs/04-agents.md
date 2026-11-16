@@ -23,7 +23,7 @@ A role described as read-only declares `tools: Read, Grep, Glob` and nothing els
 
 ## Handoff protocol
 
-Each handoff must include `task_id`, `base_sha`, `scope`, `approved_design`, `acceptance_criteria`, `commands`, `inputs`, `produced_artifacts`, `open_findings`, `blocked_actions`. Reviewer receives a **fresh context** and cannot use the implementer's self-justification as sole evidence. Reviewers receive the diff and scanner outputs as file paths produced by the deterministic gate step; they execute nothing.
+Each handoff must include `task_id`, `base_sha`, `scope`, `approved_design`, `acceptance_criteria`, `commands`, `inputs`, `produced_artifacts`, `open_findings`, `blocked_actions`. Reviewer receives a **fresh context** and cannot use the implementer's self-justification as sole evidence. Reviewers receive the diff and scanner outputs as file paths produced by the deterministic gate step; they execute nothing. The review level (R1, R2 or R3) follows the risk class; see `docs/08`.
 
 ## Concurrency
 

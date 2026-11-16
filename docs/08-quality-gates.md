@@ -47,6 +47,19 @@ Fresh context receives design/requirements + immutable diff + tests, not impleme
 
 The reviewers are the kit's own tool-restricted roles (`docs/04`) on every code host. The kit owns the findings format; no upstream reviewer emits it. Security review is a separate role. A host's bundled reviewer or a vendor review service may add findings, but neither is the gate.
 
+### Review levels
+
+| Level | Mechanism | Risk class |
+|---|---|---|
+| R1 | Same-session subagent, tool-restricted. The brief follows a fixed template but the model writes it (L1) | Low |
+| R2 | Separate headless process. A script renders the brief from on-disk artifacts and SHAs and writes the ledger from validated structured output | Medium |
+| R3 | R2 plus a human reviewer on the pull request | High, Critical |
+
+- The reviewer always receives explicit base and head SHAs. An isolated worktree starts from the default branch, not from the change.
+- R2 runs with no project settings, hooks, MCP servers, environment or third-party plugins, and takes its configuration from the pinned kit revision.
+- CI's risk-class floor selects the minimum level.
+- No level is the proof of independent review. That is the human approval described under Evidence trust.
+
 ## Example verification command set (Python profile)
 
 ```bash
