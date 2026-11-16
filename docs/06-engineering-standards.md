@@ -42,7 +42,7 @@ Never impose a Repository or Factory when one clear query function suffices. Avo
 
 ## Language profiles
 
-**Python:** Python 3.12+, `uv` lock, Ruff format/lint, Pyright (or approved equivalent), pytest, Hypothesis, Testcontainers where applicable; async cancellation and pool ownership verified. Prefer `Protocol` for small ports, dataclasses/Pydantic only where they earn their complexity. One SQL transaction owns one business atomicity boundary. Tests that need Docker, including Testcontainers, run in CI: Docker does not work inside the agent's sandbox.
+**Python:** Python 3.12+, `uv` lock, Ruff format/lint, Pyright (or approved equivalent) on a supported Node LTS, pytest, Hypothesis, Testcontainers where applicable, import-linter contracts for architecture boundaries, OSV-Scanner on `uv.lock` for dependency audit, Gitleaks for secrets; async cancellation and pool ownership verified. Every tool is pinned in the consumer's lockfile and uv's `required-version` is set; the profile never calls a globally installed tool. CI runs `uv sync --locked`. Prefer `Protocol` for small ports, dataclasses/Pydantic only where they earn their complexity. One SQL transaction owns one business atomicity boundary. Tests that need Docker, including Testcontainers, run in CI: Docker does not work inside the agent's sandbox.
 
 **Ruby/Rails:** RuboCop, RSpec/Minitest, Brakeman, Bundler audit, service-specific test/contracts. Avoid importing Python conventions as rules.
 

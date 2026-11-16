@@ -68,12 +68,14 @@ uv run ruff check .
 uv run ruff format --check .
 uv run pyright
 uv run pytest -q
-# optional, where installed and approved:
-semgrep scan --config auto .
-gitleaks detect --source . --no-git
+uv run lint-imports
+gitleaks dir .
+# dependency audit: OSV-Scanner against uv.lock (exact invocation verified in Phase 07)
+# where approved, with rule files stored in the repository:
+semgrep scan --config .semgrep/ --metrics=off .
 ```
 
-Commands are **illustrative**; the final profile must lock versions, pin Semgrep rules, handle external access safely and reject missing required tools. `semgrep --config auto` may fetch remote rulepacks and must not be assumed offline/private.
+Commands are **illustrative**; the final profile must lock versions, pin Semgrep rules, handle external access safely and reject missing required tools. `semgrep --config auto` may fetch remote rulepacks and must not be assumed offline/private. Semgrep's own registry rules may not be redistributed, so the kit ships none and consumers keep their rule files locally. `gitleaks detect` is deprecated in favour of `gitleaks dir` and `gitleaks git`. pip-audit does not read `uv.lock`; OSV-Scanner does.
 
 ## CI / policy separation
 
