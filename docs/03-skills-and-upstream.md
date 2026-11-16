@@ -12,7 +12,22 @@
 | PR review | Kit reviewer roles, tool-restricted | `docs/04` | The review step on every code host. The bundled local `/code-review` and the Anthropic Code Review plugin and service are optional extras: the plugin is GitHub-only and skips security issues, and the service never blocks |
 | Security review | Trail of Bits Skills | https://github.com/trailofbits/skills | Optional per-plugin installs (`differential-review`, `insecure-defaults`), pinned by SHA. Its license is CC BY-SA: never copy its text into the kit |
 | Review / workspace practices | Sentry Skills | https://github.com/getsentry/skills | Deferred; no gap identified that needs it |
-| Broader examples | Everything Claude Code | https://github.com/affaan-m/ECC | Not installed; read for ideas only. It enables 27 hook groups by default |
+| Broader examples | Everything Claude Code (ECC) | https://github.com/affaan-m/ECC | Pilot candidate at the owner's request. Never installed whole: the plugin enables 27 hook groups by default. Evaluate selected skill folders such as `tdd-workflow`, `python-testing`, `verification-loop` and `security-review`; if adopted, vendor them under MIT with attribution at a pinned SHA |
+| Coding guidelines | Karpathy guidelines | https://github.com/multica-ai/andrej-karpathy-skills | Pilot candidate. One text-only skill, `karpathy-guidelines`, with no hooks or scripts. MIT is declared in the plugin manifest and the skill, but the repository has no license file |
+| Engineering method | Matt Pocock skills | https://github.com/mattpocock/skills | Pilot candidate. 27 skills in the plugin, no hooks or MCP servers. Evaluate `tdd`, `diagnosing-bugs` and `code-review`. Do not run `setup-matt-pocock-skills` unreviewed: it edits `AGENTS.md` and `CLAUDE.md`, which are policy paths. Skills that write to an issue tracker need per-action approval |
+| Minimalism mode | Ponytail | https://github.com/DietrichGebert/ponytail | Owner-approved at version 4.7.0 only (commit `6da37bf`): two hooks that inject its instructions at session start and track the mode on each prompt; no mod and no network calls. Version 5.x adds a subagent hook and a mod that wraps every Bash, Edit and Write call and can post metrics to a webhook; it is not approved |
+
+### Pilot candidates
+
+None of the method and guideline upstreams is a dependency of the kit, and none is installed by listing it here. The Phase 12 pilot compares them on the golden tasks (`docs/13`) against the kit alone:
+
+- Superpowers: `test-driven-development`, `systematic-debugging`.
+- Matt Pocock skills: `tdd`, `diagnosing-bugs`, `code-review`.
+- Karpathy guidelines: `karpathy-guidelines`.
+- ECC: `tdd-workflow`, `python-testing`, `verification-loop`, `security-review`.
+- Ponytail 4.7.0 as a behaviour mode.
+
+Three of them cover the same ground (test-first, debugging), so the pilot is expected to adopt at most one per capability. An adopted skill is vendored as a single folder at a pinned SHA with its license and attribution, passes the adoption process below, and is recorded in the lock. A plugin is never enabled whole for the sake of one skill. The pins recorded for these upstreams are in `docs/phase-01/PHASE.md`.
 
 ## Dependency adoption process
 

@@ -30,7 +30,7 @@ Specification documents only: `README.md` and `docs/**`. No change to `CLAUDE.md
 | B02-2 | `@AGENTS.md` import in `CLAUDE.md` | DC-01 | Fresh session lists `AGENTS.md` as loaded |
 | B02-3 | Markdown lint and link check | Roadmap | Failing fixture rejected, clean tree passes |
 | B02-4 | Minimal CI on the kit's own repository for the chosen host, running a first `verify` entry point (lint, link check, lock validation). On GitHub: actions pinned by SHA, checked with actionlint and zizmor | DC-13, DC-19, RESEARCH 8 | CI run bound to a commit SHA |
-| B02-5 | Third-party lock file with the pins from RESEARCH section 4 and the `pin_type`, `min_host_version` and hooks/MCP/mods fields | DC-09 | `verify` rejects a malformed lock fixture |
+| B02-5 | Third-party lock file with the pins from RESEARCH section 4 and from `docs/phase-01/PHASE.md`, and the `pin_type`, `min_host_version` and hooks/MCP/mods fields | DC-09 | `verify` rejects a malformed lock fixture |
 | B02-6 | Protect the default branch and the three path groups in DC-05 with whatever the chosen host and plan provide (RESEARCH 8.3). Declare the kit repository's own adoption grade. The kit repository is private on GitHub Free, where none of these protections exist, so it is declared advisory (`docs/01`) | DC-05 | Enforced host: a direct push to the default branch is rejected, a pull request with a failing required check cannot be merged, and a change to a protected path cannot merge without its owner's approval. Advisory host: the grade is declared and its consequences recorded |
 | B02-7 | Strict settings file for agents working on the kit itself: sandbox recipe, auto and bypass modes disabled | DC-14, DC-19 | An unsandboxed retry is refused, and a new session does not start in auto mode |
 | B02-8 | Agent identity for push model P2: a separate non-admin account or app with write access, unable to approve. Until it exists the owner pushes | DC-03 | Its push to the default branch is rejected and its approval does not count. The first half cannot be shown while the kit repository is private on GitHub Free; the owner decides at the Phase 01 exit gate whether to change the plan or accept that risk |
@@ -127,7 +127,7 @@ Specification documents only: `README.md` and `docs/**`. No change to `CLAUDE.md
 | ID | Item | Source | Exit evidence |
 |---|---|---|---|
 | B12-1 | Baseline against kit on the golden tasks, same commit snapshots | `docs/13` | Measured results |
-| B12-2 | Re-check RESEARCH 7.4. Evaluate two Superpowers skills; resolve U7 | DC-18 | Comparison and decision |
+| B12-2 | Re-check RESEARCH 7.4 and the pins in `docs/phase-01/PHASE.md`. Evaluate the pilot candidates listed in `docs/03` (Superpowers, Matt Pocock skills, Karpathy guidelines, ECC, Ponytail 4.7.0) on the golden tasks; resolve U7 | DC-18 | Comparison and one adoption decision per capability |
 | B12-3 | Second representative project | NFR-05 | Portability report |
 
 ## Not building in the MVP
