@@ -1,0 +1,53 @@
+# 08 — Quality gates, evidence and code review
+
+## Gate levels
+
+| Gate | Local | CI (required) | Reviewer |
+|---|---|---|---|
+| Source/skill schema valid | Yes | Yes | No |
+| Formatting/lint | Yes | Yes | No |
+| Static typing and architecture boundaries | Yes | Yes | Architecture |
+| Unit and contract tests | Yes | Yes | Code |
+| Integration tests | Where needed | Yes for relevant changes | QA |
+| Property, concurrency, fault tests | Risk based | Required for high-risk paths | Reliability |
+| Secrets/security scanning | Yes | Yes | Security |
+| Dependency audit / license check | Yes | Yes | Security |
+| Code Simplifier & re-tests | Yes | Evidence required | Code |
+| Independent review | Yes | Attested evidence | Fresh reviewer |
+| Performance regression | Hot paths | Risk based | Performance |
+| Human approval | No substitute | Protected rule | Human |
+
+## Required evidence format
+
+Each gate run records: `schema_version`, `task_id`, `repo`, `commit_sha`, `runner`, `environment`, `command`, `exit_code`, `started_at`, `completed_at`, `artifact_sha256`, `status`, `notes`. `status` is one of `pass`, `fail`, `skipped_approved`, `not_run`, `blocked`. Never represent `not_run` as `pass`.
+
+## Finding format
+
+`finding_id`, `source_review`, `revision`, `severity` (`blocker|high|medium|low`), `category`, `file`, `line`, `assertion`, `reproduction`, `confidence`, `disposition`, `fix_sha`, `reviewer_evidence`, `risk_acceptance`.
+
+## Code Simplifier gate
+
+Only after original implementation tests pass. Limit edits to changed code, ban semantic changes, require explicit scope and output diff, rerun tests after simplification. If it changes public behavior, SQL, concurrency, security controls or hot paths, treat as a new implementation revision and review it accordingly.
+
+## Independent review protocol
+
+Fresh context receives design/requirements + immutable diff + tests, not implementation agent's internal commentary. Run parallel specialized read-only reviewers for correctness, security, reliability and architecture **when risk warrants**; aggregate duplicate findings. Every actionable finding must have reproducible rationale and precise location. No agent can mark its own unresolved blocker as waived. After three unsuccessful rounds, escalate to human.
+
+## Example verification command set (Python profile)
+
+```bash
+uv sync --locked
+uv run ruff check .
+uv run ruff format --check .
+uv run pyright
+uv run pytest -q
+# optional, where installed and approved:
+semgrep scan --config auto .
+gitleaks detect --source . --no-git
+```
+
+Commands are **illustrative**; the final profile must lock versions, pin Semgrep rules, handle external access safely and reject missing required tools. `semgrep --config auto` may fetch remote rulepacks and must not be assumed offline/private.
+
+## CI / policy separation
+
+AEK scripts may report evidence but cannot be sole authority for protected checks. Repository owner controls pipeline configuration, secret sources, protected branches and merge permissions. Never use an agent-editable `skip_checks=true` variable to bypass release gates.
