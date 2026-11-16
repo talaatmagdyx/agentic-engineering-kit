@@ -2,7 +2,7 @@
 
 - **Phase:** 00 (research, licenses, tools, existing solutions). No code or spec changes were made.
 - **Date of verification:** 2026-11-16. Versions, commands and plugin contents change; recheck before each later phase.
-- **Status:** awaiting human decision. Phase 01 has not been started.
+- **Status:** the owner decided the corrections on 2026-11-16 (see DESIGN_CORRECTIONS.md). Phase 01 has not been started.
 - **Revision:** 4. Three rounds of independent review were run and none ended in "approve"; the last round's findings were applied without a further review (section 13.5).
 - **Companion files:** [DESIGN_CORRECTIONS.md](DESIGN_CORRECTIONS.md) (recommended spec changes), [BACKLOG.md](BACKLOG.md) (implementation backlog).
 
@@ -431,8 +431,11 @@ Raised by the independent review (section 13) and confirmed against the sources.
 | U9 | Whether a dev container gives a whole-process boundary that covers hooks, MCP servers and mods | DC-14 | Phase 04 |
 | U10 | How each host consumes gate definitions from a pinned kit revision instead of the pull request | DC-10 | Phase 10 |
 | U11 | Plan availability of artifact attestations for private repositories | Post-MVP provenance | After the MVP |
+| U12 | Which GitHub plan the owner's personal account has, and whether a private repository on it can use branch protection and code owners | B02-6, the kit repository's grade | Phase 01 (B01-1) |
 
 ### 11.3 Questions only the project owner can answer
+
+Answered on 2026-11-16; the answers are recorded in DESIGN_CORRECTIONS.md under "Owner answers". The native-Windows part of question 3 was left open.
 
 1. Which SCM host and plan will the kit repository and the pilot use? This decides whether "non-bypassable" is achievable at all (8.3).
 2. Is a Claude Team or Enterprise plan available? Managed settings are the only non-overridable local control (5.2), and they also stop mods overriding deny rules (5.3).

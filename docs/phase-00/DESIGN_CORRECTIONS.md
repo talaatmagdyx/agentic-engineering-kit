@@ -1,36 +1,59 @@
 # Phase 00 — Recommended design corrections
 
-- **Status:** proposed. Nothing here has been applied to the specification.
+- **Status:** decided by the owner on 2026-11-16 (see the decision record). Nothing here has been applied to the specification yet, and Phase 01 has not been started.
 - **Revision:** 4. Three review rounds were run; none ended in "approve", and the last round's findings were applied without a further review (RESEARCH section 13.5).
 - **Evidence:** section numbers refer to [RESEARCH.md](RESEARCH.md). L1, L2 and L3 are the enforcement layers defined in RESEARCH 5.12.
 - **What approval means:** approving a correction authorises editing the named spec documents in Phase 01. It does not authorise implementation.
 
 ## Decision record
 
-The **Decision** column is for the project owner: `approve`, `reject` or `modify: <how>`.
+The owner gave these decisions on 2026-11-16 through question dialogs. DC-01 to DC-08 were decided one at a time. DC-09 to DC-20 were approved together, as recommended.
 
 | ID | Severity | Correction | Decision |
 |---|---|---|---|
-| DC-01 | High | Load the policy file with an `@AGENTS.md` import | TODO(human) |
-| DC-02 | High | Make read-only roles actually read-only | TODO(human) |
-| DC-03 | High | Approve the push before host CI; name every approval | TODO(human) |
-| DC-04 | High | Name the enforcement layer behind every control | TODO(human) |
-| DC-05 | High | Treat host enforcement as plan-dependent | TODO(human) |
-| DC-06 | High | Treat local evidence as a claim until CI reproduces it | TODO(human) |
-| DC-07 | High | Choose the Code Simplifier engine | TODO(human) |
-| DC-08 | High | Make the review gate provider-neutral | TODO(human) |
-| DC-09 | Medium | Correct the pinning model | TODO(human) |
-| DC-10 | Medium | Pin one kit revision and deliver it through two channels | TODO(human) |
-| DC-11 | Medium | Keep the skill contract in the body; pick the validator | TODO(human) |
-| DC-12 | Medium | Define review independence levels | TODO(human) |
-| DC-13 | Medium | Build files and scripts, not ten components | TODO(human) |
-| DC-14 | Medium | State the sandbox's limits and set the permission mode | TODO(human) |
-| DC-15 | Medium | Re-scope the audit log | TODO(human) |
-| DC-16 | Medium | Correct the Python profile | TODO(human) |
-| DC-17 | Medium | Use Context7 in MCP mode only | TODO(human) |
-| DC-18 | Medium | Set the stance on third-party method skills | TODO(human) |
-| DC-19 | Low | Resequence the roadmap | TODO(human) |
-| DC-20 | Low | Fix documentation inconsistencies | TODO(human) |
+| DC-01 | High | Load the policy file with an `@AGENTS.md` import | approve |
+| DC-02 | High | Make read-only roles actually read-only | approve |
+| DC-03 | High | Approve the push before host CI; name every approval | approve, with push model P2 |
+| DC-04 | High | Name the enforcement layer behind every control | approve |
+| DC-05 | High | Treat host enforcement as plan-dependent | approve |
+| DC-06 | High | Treat local evidence as a claim until CI reproduces it | approve |
+| DC-07 | High | Choose the Code Simplifier engine | approve option B: kit skill required, bundled `/simplify` optional |
+| DC-08 | High | Make the review gate provider-neutral | approve |
+| DC-09 | Medium | Correct the pinning model | approve |
+| DC-10 | Medium | Pin one kit revision and deliver it through two channels | approve |
+| DC-11 | Medium | Keep the skill contract in the body; pick the validator | approve |
+| DC-12 | Medium | Define review independence levels | approve |
+| DC-13 | Medium | Build files and scripts, not ten components | approve |
+| DC-14 | Medium | State the sandbox's limits and set the permission mode | approve; native Windows treatment left open |
+| DC-15 | Medium | Re-scope the audit log | approve |
+| DC-16 | Medium | Correct the Python profile | approve |
+| DC-17 | Medium | Use Context7 in MCP mode only | approve |
+| DC-18 | Medium | Set the stance on third-party method skills | approve |
+| DC-19 | Low | Resequence the roadmap | approve |
+| DC-20 | Low | Fix documentation inconsistencies | approve |
+
+## Owner answers
+
+Recorded on 2026-11-16. Where an answer was free text, it is quoted and my reading of it is marked as mine.
+
+| Question | Answer |
+|---|---|
+| Code hosts consumers use | "GitHub and bitbucket". My reading: the kit must support both |
+| Host of the kit's own repository | GitHub, personal account |
+| Bitbucket Cloud plan | Premium |
+| Claude plan | "All optional". My reading: consumers may be on any plan, so the kit must work without managed settings and treat them as optional hardening |
+| Push model | P2: the agent pushes under its own identity and the owner approves |
+| Developer systems | macOS, Linux, Windows with WSL2, native Windows |
+| Native Windows treatment | Decide later |
+| License and visibility | Apache-2.0, private for now |
+
+What these answers change:
+
+- **The kit's own repository starts at advisory grade.** On a personal account the owner's credential is an admin one, so its rules can be bypassed (DC-05). Whether a private repository on a personal account can use branch protection and code owners depends on the GitHub plan, which is unknown U12.
+- **The agent identity becomes a required item**, scheduled as B02-8, because push model P2 was chosen.
+- **Every local control is designed as L2**, since no Claude plan can be assumed. Managed settings are documented as optional hardening.
+- **Native Windows stays open.** DC-14's "unsupported for Tier 1" has not been confirmed by the owner; Phase 04 designs for macOS, Linux and WSL2 first.
+- **Bitbucket consumers on Premium can reach the enforced grade** once Phase 10 proves the mechanisms.
 
 ---
 
@@ -73,6 +96,7 @@ The **Decision** column is for the project owner: `approve`, `reject` or `modify
   - **P1, recommended for the MVP:** the developer pushes, and that push is the approval. The agent is told not to push (L1), and deny rules catch the usual command forms (L2).
   - **P2, later, or sooner for a solo owner:** the agent pushes with a dedicated identity that is non-admin, limited to feature branches and unable to approve. Because the agent identity is then the pull request's author, a solo owner can be the approver. That approver is the person who directed the agent, so P2 proves human review, not a second pair of eyes.
 - **What P1 does not guarantee:** on a developer's own machine the agent can reach the developer's credentials, because hooks, MCP servers and mods run unsandboxed and the sandbox does not hide environment or keychain credentials (5.5). An unapproved push to a feature branch therefore cannot be reliably prevented locally. It is prevented only where the agent runs without those credentials, for example in a dev container (DC-14, unknown U9).
+- **Owner decision:** P2.
 - **The control that counts under either model** is server-side protection of the default branch (L3). It is authoritative only while no credential the agent can reach has admin or bypass rights on the repository, because an admin can edit the rules (8.1). Under P1 that means the developer's own credential must not be an admin one; a solo owner's always is.
 
 ### DC-04 — Name the enforcement layer behind every control
@@ -130,6 +154,7 @@ The **Decision** column is for the project owner: `approve`, `reject` or `modify
   - **C.** The upstream plugin, invoked explicitly, pinned through a kit marketplace entry.
   - **D.** A kit variant derived from the upstream file under Apache-2.0 with attribution.
 - **Recommendation:** A as the requirement, B permitted. The upstream plugin is not enabled.
+- **Owner decision:** B, the kit skill is required and the bundled `/simplify` is optional.
 - **For any option:** evidence records the Claude Code version, the simplifier may not modify tests, and the control is the parity gate: the deterministic step re-runs the tests.
 - **Note:** this changes a requirement the spec states by name, so it needs an explicit decision.
 
@@ -236,6 +261,7 @@ The **Decision** column is for the project owner: `approve`, `reject` or `modify
 - **Permission mode:** the settings template sets `permissions.disableAutoMode` and `permissions.disableBypassPermissionsMode` to `"disable"` (5.10) and uses `ask` rules for sensitive actions, so a human confirms. It also carries `Edit` deny rules for the CI configuration and policy paths in DC-05. All of this is L2: `.claude/settings.local.json` outranks the committed file and only managed settings lock these keys. A fixture in Phase 04 proves the session does not start in auto mode.
 - **Not covered by the sandbox:** WebFetch, MCP calls, and credentials held in environment variables or a keychain.
 - **Platforms:** native Windows is unsupported for Tier 1. Docker-dependent tests run in CI.
+- **Owner decision:** approved, except that the treatment of native Windows is left open. Some developers use it.
 
 ### DC-15 — Re-scope the audit log
 

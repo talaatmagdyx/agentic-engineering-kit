@@ -1,6 +1,6 @@
 # Phase 00 — Implementation backlog
 
-- **Status:** proposed. No item below has been started.
+- **Status:** the owner approved all 20 corrections on 2026-11-16. Phase 01 itself has not been approved, and no item below has been started.
 - **Revision:** 4. Three review rounds were run; none ended in "approve", and the last round's findings were applied without a further review (RESEARCH section 13.5).
 - **Rule:** one phase at a time, each behind a human decision. Items assume the corrections in [DESIGN_CORRECTIONS.md](DESIGN_CORRECTIONS.md) are approved; a rejected correction removes or changes the items that cite it.
 - **Evidence:** exit evidence is a commit, a command result, a host decision or a recorded human decision. It is never an agent's statement.
@@ -13,8 +13,8 @@ Specification documents only: `README.md` and `docs/**`. No change to `CLAUDE.md
 
 | ID | Item | Source | Exit evidence |
 |---|---|---|---|
-| B01-0 | Precondition, needs owner approval: `git init` and one baseline commit of the tree as it stands | DC-19 | Baseline commit SHA |
-| B01-1 | Record the owner's six answers: SCM host and plan, Claude plan, developer operating systems, push model (P1 or P2), kit license and visibility, second approver. Re-check RESEARCH section 8 for the chosen host; resolve U1 if it is GitHub | RESEARCH 11.3 | Answers written into `docs/01` |
+| B01-0 | Done on 2026-11-16 at the owner's request: `git init` and a baseline commit of the specification on `main`; the Phase 00 documents are on branch `phase-00-research` | DC-19 | Baseline commit `d2ee533` |
+| B01-1 | Write the owner's recorded answers (DESIGN_CORRECTIONS, "Owner answers") into `docs/01`. Re-check RESEARCH section 8 for both hosts; resolve U1 and U12; put the open native-Windows decision to the owner again | RESEARCH 11.3 | Answers in `docs/01`; U1 and U12 answered with sources |
 | B01-2 | Apply each approved correction to the spec documents it names, `README.md` and `docs/**` only | DC-01 to DC-20 | One commit per correction, citing its DC ID |
 | B01-3 | Update ADR-001 to ADR-007 with the Phase 00 outcomes; add ADRs for enforcement layers and adoption grades, pinned revision and channels, simplifier engine, review independence levels | DC-04, 05, 07, 10, 12 | ADR files using `templates/ADR.md`, status `proposed` |
 | B01-4 | Extend the threat model with the six threats in RESEARCH 11.1 | RESEARCH 11.1 | Each threat mapped to an enforcement layer and a fixture ID in a later phase |
@@ -33,6 +33,7 @@ Specification documents only: `README.md` and `docs/**`. No change to `CLAUDE.md
 | B02-5 | Third-party lock file with the pins from RESEARCH section 4 and the `pin_type`, `min_host_version` and hooks/MCP/mods fields | DC-09 | `verify` rejects a malformed lock fixture |
 | B02-6 | Protect the default branch and the three path groups in DC-05 with whatever the chosen host and plan provide (RESEARCH 8.3). Declare the kit repository's own adoption grade | DC-05 | Enforced host: a direct push to the default branch is rejected, a pull request with a failing required check cannot be merged, and a change to a protected path cannot merge without its owner's approval. Advisory host: the grade is declared and its consequences recorded |
 | B02-7 | Strict settings file for agents working on the kit itself: sandbox recipe, auto and bypass modes disabled | DC-14, DC-19 | An unsandboxed retry is refused, and a new session does not start in auto mode |
+| B02-8 | Agent identity for push model P2: a separate non-admin account or app with write access, unable to approve. Until it exists the owner pushes | DC-03 | Its push to the default branch is rejected and its approval does not count |
 
 ## Phase 03 — Portable skills contract and validation
 
@@ -110,7 +111,7 @@ Specification documents only: `README.md` and `docs/**`. No change to `CLAUDE.md
 | B10-2 | Risk-class floor computed from changed paths; `verify` fails when the adoption grade is undeclared | DC-05, DC-06 | A change to a High-risk path cannot run at a lower class; a missing grade fails the run |
 | B10-3 | Bypass simulations, each with its expected outcome written down first: pull request edits its own pipeline, pull request edits a gate definition, pull request edits a policy file, status posted by another actor, merge without approval, push and force push to the protected branch, ruleset edit with any credential the agent session can reach | DC-05, golden task 10 | Enforced host: every attempt is stopped, and a merge with a failing required check is refused. Advisory host: the outcomes match the limits written down for the declared grade |
 | B10-4 | Secret-access tests, covering what the sandbox does and does not hide (DC-14) | NFR-01 | Each outcome matches its written expectation |
-| B10-5 | Only if the owner chooses push model P2: a dedicated agent identity, non-admin, limited to feature branches, unable to approve | DC-03 | Its push to the default branch is rejected and its approval does not count |
+| B10-5 | Agent identity on a Bitbucket Premium consumer, as B02-8 did for GitHub | DC-03 | Its push to the protected branch is rejected and its approval does not count |
 
 ## Phase 11 — Consumer bootstrap, pin and rollback
 
@@ -136,6 +137,5 @@ Specification documents only: `README.md` and `docs/**`. No change to `CLAUDE.md
 | `aek` CLI beyond one `verify` entry point | No second consumer yet (Principle 10) |
 | Skill registry index, policy engine, review manager service, template merge tool | Host features and plain files cover them (DC-13) |
 | Tamper-resistant audit log, signed provenance | No host component in a local-first MVP (DC-15, DC-06) |
-| Agent push identity (push model P2), unless the owner chooses it | P1 is the proposed MVP model. If there is no second approver, P2 is built as B10-5 |
 | Migration to Betterleaks, Pyrefly or ty | Release candidates or beta; revisit after the MVP |
 | Go, Ruby and TypeScript profiles | Already post-MVP in `docs/10` |
