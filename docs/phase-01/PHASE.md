@@ -2,7 +2,8 @@
 
 - **Status:** work complete; awaiting the owner's decision at the exit gate. Phase 02 has not been started.
 - **Branch:** `phase-01-requirements`, stacked on `phase-00-research`. Nothing was pushed or merged; no remote exists.
-- **Date:** 2026-11-16.
+- **Dates:** 2026-11-16 to 2026-11-17.
+- **Review:** one round of independent review returned "request changes". Its findings were applied and have **not** been re-reviewed (see Independent review).
 
 ## Entry gate and dependencies
 
@@ -16,7 +17,7 @@ Specification documents only: `README.md` and `docs/**`. Backlog items B01-1 to 
 
 ## Explicit non-scope
 
-- No change to `CLAUDE.md`, `AGENTS.md`, `.claude/agents/`, `skills/`, `templates/` or `examples/`. The parts of DC-01, DC-02, DC-07, DC-11 and DC-17 that touch those files happen in Phases 02 to 05.
+- No change to `CLAUDE.md`, `AGENTS.md`, `.claude/agents/`, `skills/`, `templates/` or `examples/`. The parts of DC-01, DC-02, DC-07, DC-11, DC-12 and DC-17 that touch those files happen in later phases (B02-2, B03-4, B04-2, B05-1, B08-1, B09-3).
 - No code, CI, repository settings, remote, push or merge.
 - Context7 was not used: no third-party integration was written. Code Simplifier was not run: no code was written.
 
@@ -24,9 +25,9 @@ Specification documents only: `README.md` and `docs/**`. Backlog items B01-1 to 
 
 One writer on one branch.
 
-- **Changed:** `README.md`; `docs/01` to `docs/10`, `docs/12`, `docs/13`, `docs/15`; two rows of `docs/phase-00/BACKLOG.md`.
+- **Changed:** `README.md`; `docs/01` to `docs/10`, `docs/12` to `docs/15`; the header and eight rows of `docs/phase-00/BACKLOG.md` (B02-5, B02-6, B02-8, B04-5, B10-2, B10-3, B12-2 and the status lines).
 - **Added:** four files in `docs/decisions/`; this record.
-- **Untouched:** `docs/11`, `docs/14`, and everything listed under non-scope.
+- **Untouched:** `docs/11`, and everything listed under non-scope.
 
 ## Contracts changed
 
@@ -43,7 +44,7 @@ All are specification; none is implemented.
 
 ## Tests
 
-Documents have no executable tests yet; Markdown lint arrives in Phase 02. A throwaway script ran six mechanical checks instead. It is not part of the repository.
+Documents have no executable tests yet; Markdown lint arrives in Phase 02. A throwaway script ran six mechanical checks instead. It is not part of the repository, so **these results cannot be reproduced from the repository**; they are a statement of what was run, last on commit `77cbdf0`. Its output was: `files checked: 21  ADRs: 4  backlog items: 59` and `PASS`.
 
 | Check | Result |
 |---|---|
@@ -84,6 +85,9 @@ Documents have no executable tests yet; Markdown lint arrives in Phase 02. A thr
 | `4e2d2d0` | Extend the threat model with six threats from the Phase 00 research | B01-4 |
 | `13c6db6` | Name the enforcing layer and evidence for every requirement | B01-5 |
 | `2cb29cf` | Record the owner's decisions and their consequences in the vision document | B01-1 |
+| `bc5c1ac` | Add the Phase 01 record | — |
+| `7caa047` | Apply the findings of the Phase 01 independent review | Review |
+| `77cbdf0` | Add four upstream candidates to the inventory as pilot candidates | Owner request |
 
 ## Re-verification of code-host facts
 
@@ -156,7 +160,7 @@ Numbers continue from `docs/phase-00/RESEARCH.md`, section 11.2.
 
 ## Rollback / revert
 
-Each correction is one commit, so a single correction is undone with `git revert <commit>`. Deleting the branch `phase-01-requirements` discards the whole phase and leaves Phase 00 intact.
+Each correction is one commit, which makes it reviewable on its own. Reverting one is not always clean, because later commits edit the same lines; undoing a single correction may need a manual edit. Deleting the branch `phase-01-requirements` discards the whole phase and leaves Phase 00 intact.
 
 ## Review roles and risk class
 
@@ -164,7 +168,70 @@ Each correction is one commit, so a single correction is undone with `git revert
 - **Review:** fresh-context reviewers, instructed to work read-only. They are not tool-restricted; that restriction is itself a Phase 04 item (DC-02).
 - **Proof of review:** the owner's decision at the exit gate. An AI review is not that proof (`docs/08`).
 
-<!-- REVIEW -->
+## Owner decisions during Phase 01
+
+| Date | Question | Answer |
+|---|---|---|
+| 2026-11-16 | Start Phase 01? | "Yes commit and start" |
+| 2026-11-16 | GitHub plan of the personal account | GitHub Free |
+| 2026-11-16 | Native Windows, asked a second time | Still decide later |
+| 2026-11-16 | When to decide how other teams' repositories get the kit's CI gates | In Phase 10 |
+| 2026-11-17 | "Karpathy skills, Ponytail, Matt pocock skill, EVC. Add also" | "EVC" means ECC, Everything Claude Code |
+| 2026-11-17 | Role of those four upstreams | Inventory and pilot; none installed, none a dependency |
+| 2026-11-17 | Which Ponytail version to approve | 4.7.0 only |
+
+**Correction to my own question.** When I asked about Ponytail I said version 4.7.0 has three hooks. It has two; the third, a subagent hook, arrived in 5.x. The approval stands for 4.7.0 as installed.
+
+## Additional upstream candidates
+
+Added at the owner's request. Metadata recorded with `gh api` on 2026-11-17; file contents were read through the GitHub API at the pinned commits and, for Ponytail 4.7.0, from the owner's installed copy. Nothing was installed or executed.
+
+| Upstream | License | Latest release | Pin | What it ships and runs |
+|---|---|---|---|---|
+| `multica-ai/andrej-karpathy-skills`, formerly under `forrestchang` | MIT declared in `plugin.json`, the skill and the README. No license file, so GitHub detects none | None | `2c606141936f1eeef17fa3043a72095b4765b9c2` | One skill, `karpathy-guidelines`, and a 2.4 KB `CLAUDE.md` with four principles. No hooks, scripts or MCP servers. Its README also offers appending a file fetched from the default branch, which is unpinned |
+| `mattpocock/skills` | MIT | v1.3.2, 2026-10-29 | `5863806dd4e15c63174bee4e7515a4256792ecfa` | 39 skill files; the plugin enables 27. No hooks, MCP servers or agents. `implement` says "Commit your work to the current branch." `setup-matt-pocock-skills` writes to `AGENTS.md`, `CLAUDE.md` and a glossary. The README says "A plugin updates itself". The official marketplace pins it at `49dd158…` |
+| `DietrichGebert/ponytail` | MIT | v5.3.3, 2026-10-29 | Approved: `6da37bfa7d0282522c7785759f4d2f1544015354` (version 4.7.0). Latest, not approved: `96608e078b2d5ea607c5c3b8b5a54d1c1fba6846` | 4.7.0: two hooks, `SessionStart` and `UserPromptSubmit`; no mod; no network calls in the hook scripts. 5.3.3: adds a `SubagentStart` hook and a mod, `hooks/band/register.tsx`, that wraps `tool.call` for Bash, Edit and Write and can post a metrics row to a configured webhook. I read only parts of the mod |
+| `affaan-m/ECC` | MIT | v2.2.3, 2026-10-01 | `d2ef2680594f9a17526a6e1a2e18b3d242c5d17b` | As in RESEARCH 7.7. Its skills include `tdd-workflow`, `python-testing`, `verification-loop` and `security-review` |
+
+## Independent review
+
+Two fresh-context reviewers examined commit `bc5c1ac`: one for fidelity and architecture (A), one for security (S). Both were instructed to work read-only and were not tool-restricted. **Both returned "request changes"; neither raised a blocker.**
+
+- **Scope:** confirmed. Only `README.md` and `docs/**` changed.
+- **Fidelity:** 16 of the 20 corrections were judged applied; DC-04, DC-10, DC-11 and DC-17 partly.
+- **ADRs:** all four carry the twelve template fields, list "do nothing", and match the owner's decisions.
+
+| ID | Severity | Finding | Disposition in commit `7caa047` |
+|---|---|---|---|
+| S1 | High | The authoritative-layer condition named admin and bypass rights but not approval rights, so a reachable credential could approve the agent's own pull request | Fixed: `docs/05`, `07`, `08`, `09`, ADR-008, ADR-011; fixture added to B10-3 |
+| S2 | High | On the unprotected kit repository the machine account can push to the default branch and merge its own pull request; this was nowhere stated | Stated in `docs/01`, `05`, `09`. **The risk itself is open: see the exit gate** |
+| S3 | High | The human approval was not bound to the merged commit | Fixed: `docs/08`, `09`, ADR-008; fixture added to B10-3 |
+| S4 | High | The adoption grade was self-declared, unchecked, and readable from the pull request | Fixed: `docs/09`, ADR-008, B10-2. It is now called an attestation |
+| S5, A1 | Medium | Statements without a layer, in `docs/01`, `02`, `05`, `07`, `08`, `13` and `README.md` | Fixed |
+| S6 | Medium | Three threat rows named the wrong layer; five threats were missing | Fixed: `docs/07`, six threats added |
+| S7, A8 | Medium | "Proof of independent review" contradicted "not a second pair of eyes" | Fixed: `docs/08` |
+| S8 | Medium | Golden task 9 conflicted with the push model; four tasks named no layer; fixtures missing | Fixed: `docs/13`, FR-10, B04-5, B10-3. Not done: a fixture for a false grade declaration |
+| S9 | Low | Evidence had no grade field; no risk class for policy changes; roadmap still promised branch protection | Fixed: `docs/05`, `08`, `09`, `10`, `15` |
+| A2 | Medium | `docs/12` still pinned by release tag | Fixed |
+| A3 | Medium | `docs/09` and the `docs/02` layout still placed skills and roles under `.claude/` | Fixed |
+| A4 | Medium | Two different lists of required skill headings | Fixed: `docs/02` defers to `docs/03` |
+| A5 | Medium | I had weakened the exit evidence of backlog item B02-8 without an owner decision | Restored. **Put to the owner at the exit gate** |
+| A6 | Medium | Owner answers given during Phase 01 were in no record | Fixed: the section above |
+| A7 | Low | The read-only rule did not fit the Researcher or the Performance Reviewer | Fixed: `docs/04` |
+| A9 | Low | Three claims in this record did not hold: clean reverts, the phases named under non-scope, reproducible tests | Fixed in this record |
+| A10 | Low | ADR-008's revisit trigger was already met; ADR-010 cited a phase the backlog does not support | Fixed |
+| A11 | Low | Six leftovers, and one rule in ADR-011 that no correction called for | Fixed. Kept: the git submodule fallback, which comes from the original specification |
+
+**Not re-reviewed:** the fixes in `7caa047`, the additions in `77cbdf0` and this record. A second round was not run.
+
+What the security reviewer said the owner must know before approving:
+
+1. On the kit's repository, only instructions and local best-effort rules stand between the agent and the default branch.
+2. The agent runs as the owner's operating-system user, so the owner's admin credential is reachable. GitHub Pro alone would not make the repository enforced.
+3. The owner's approval is the director reviewing their own agent, not independent review.
+4. Unknowns U8, U9 and U10 are open: the mod control, the dev container and the pinned CI channel are unproven.
+5. Native Windows has no sandbox and no decided treatment.
+6. The host facts are partly single-sourced.
 
 ## Exit criteria
 
@@ -183,5 +250,7 @@ Roadmap: "Human-approved vision, acceptance criteria and ADRs".
 ## Human decision before next phase
 
 1. Approve or reject the vision with the recorded owner decisions (`docs/01`), the acceptance criteria (`docs/15`), and ADR-008 to ADR-011.
-2. Phase 02 creates the license, lint, a first `verify` entry point and CI. It also needs things only the owner can do or authorise: creating the remote repository, the first push, and the agent's machine account.
-3. Still open: native Windows; where the kit lives so that other teams' repositories can use its CI gates (Phase 10).
+2. **The kit repository's risk.** While it is private on GitHub Free, the agent's machine account can push to the default branch and merge its own pull requests, and backlog item B02-8 cannot show that push being rejected. Choose one: accept that risk for the kit's own repository; move to GitHub Pro before B02-8, which adds protection the owner can still switch off; or make the repository public or move it to an organisation.
+3. Whether to run a second review round on the fixes before approving.
+4. Phase 02 creates the license, lint, a first `verify` entry point and CI. It also needs things only the owner can do or authorise: creating the remote repository, the first push, and the agent's machine account.
+5. Still open: native Windows; where the kit lives so that other teams' repositories can use its CI gates (Phase 10).
