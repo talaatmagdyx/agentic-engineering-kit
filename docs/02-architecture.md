@@ -65,7 +65,7 @@ The docs package contains illustrative artifacts, not the entire implemented str
 
 ## Extension interfaces
 
-**Skill**: folder with standards-compliant `SKILL.md`; callable through client discovery; must declare triggers, inputs, outputs, constraints and evaluation fixture.
+**Skill**: folder with standards-compliant `SKILL.md`; callable through client discovery. Frontmatter uses only the six keys the Agent Skills standard defines. Triggers, inputs, outputs, constraints and permissions are required headings in the body, and evaluation fixtures live in `evals/` beside `SKILL.md`.
 
 **Agent role**: bounded read/write tools and task purpose; no shared mutable workspace among parallel write agents.
 
