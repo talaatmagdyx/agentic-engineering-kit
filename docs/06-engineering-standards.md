@@ -42,7 +42,7 @@ Never impose a Repository or Factory when one clear query function suffices. Avo
 
 ## Language profiles
 
-**Python:** Python 3.12+, `uv` lock, Ruff format/lint, Pyright (or approved equivalent), pytest, Hypothesis, Testcontainers where applicable; async cancellation and pool ownership verified. Prefer `Protocol` for small ports, dataclasses/Pydantic only where they earn their complexity. One SQL transaction owns one business atomicity boundary.
+**Python:** Python 3.12+, `uv` lock, Ruff format/lint, Pyright (or approved equivalent), pytest, Hypothesis, Testcontainers where applicable; async cancellation and pool ownership verified. Prefer `Protocol` for small ports, dataclasses/Pydantic only where they earn their complexity. One SQL transaction owns one business atomicity boundary. Tests that need Docker, including Testcontainers, run in CI: Docker does not work inside the agent's sandbox.
 
 **Ruby/Rails:** RuboCop, RSpec/Minitest, Brakeman, Bundler audit, service-specific test/contracts. Avoid importing Python conventions as rules.
 

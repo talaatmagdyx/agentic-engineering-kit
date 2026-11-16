@@ -13,15 +13,28 @@ Protect source code, secrets, build credentials, private customer data, CI signi
 | Exfiltration through Context7/MCP | Minimal query context, no secrets/client data, allowlisted endpoints, audit tool access |
 | Agent alters own gate | L3: required owner review of CI configuration, policy and gate-definition paths; kit gate definitions are consumed from the pinned kit revision, not from the pull request. Holds only on an enforced-grade repository (`docs/09`) |
 | Hidden `git push` or deploy | L3: server-side branch protection, the only authoritative control. L2: the agent pushes only with its own non-admin identity; deny rules and the sandbox's hostname allowlist catch common forms but cannot tell a fetch from a push. CI tokens scoped narrowly |
-| Unapproved shell command | Tool allowlist, isolated container, command logging, filesystem boundaries |
+| Unapproved shell command | L2: tool allowlist, the Tier 1 sandbox or dev container, command logging, filesystem boundaries |
 | Dependency compromise | Locked dependencies, SBOM where appropriate, vulnerability scans, release verification |
-| Cross-project secret leakage | Separate worktrees/containers and credential scopes; environment scrubbed |
+| Cross-project secret leakage | Separate containers and credential scopes; environment scrubbed. A worktree alone separates files, not credentials |
 | Destructive commands | Non-production sandbox; human authorization; backup and recovery procedure |
 | Reviewer contamination | Fresh agent context, read-only diff, separate review evidence |
 
 ## Permissions tiers
 
 **Tier 0 (discovery)**: read-only source/docs; no credentials. **Tier 1 (local edits)**: specific isolated worktree with test fixtures only. **Tier 2 (external write)**: authenticated Git/issue/PR actions with per-action approval. **Tier 3 (production/high impact)**: not enabled by AEK MVP; separate operational process.
+
+### Tier 1 isolation
+
+Tier 1 has two forms.
+
+- **Built-in sandbox (L2, shell commands only):** sandbox enabled, `failIfUnavailable: true`, `allowUnsandboxedCommands: false`, no `excludedCommands` beyond those a human lists, read denials for credential directories, and a network allowlist.
+- **Dev container (whole-process boundary):** for work involving hooks, MCP servers or third-party plugins, which run outside the sandbox with the developer's full access. To be confirmed in Phase 04.
+
+The settings template sets `permissions.disableAutoMode` and `permissions.disableBypassPermissionsMode` to `"disable"` and uses `ask` rules for sensitive actions, so a human rather than a classifier confirms. It carries `Edit` deny rules for the CI configuration and policy paths in `docs/09`. All of this is L2: a local settings file outranks the committed one and only managed settings lock these keys.
+
+The sandbox does not cover WebFetch, MCP calls, or credentials held in environment variables or a keychain. A worktree separates files, not credentials.
+
+Platforms: the sandbox exists on macOS, Linux and WSL2. It does not exist on native Windows, and how the kit treats native Windows is an open owner decision. Docker does not work inside the sandbox, so Docker-dependent tests run in CI.
 
 ## Enforcement layers
 

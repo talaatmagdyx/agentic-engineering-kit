@@ -2,7 +2,7 @@
 
 ## Before install
 
-Confirm local Claude Code / selected agent version, approved platform (GitHub or Bitbucket), Git, supported runtime, permission model, chosen language profile and CI provider. Verify official installation instructions at use time; plugin commands and hook schemas can change. Evaluate all external code and licenses. The Claude adapter requires Claude Code 2.1.324 or later.
+Confirm local Claude Code / selected agent version, approved platform (GitHub or Bitbucket), Git, supported runtime, permission model, chosen language profile and CI provider. Verify official installation instructions at use time; plugin commands and hook schemas can change. Evaluate all external code and licenses. The Claude adapter requires Claude Code 2.1.324 or later. Its local sandbox exists on macOS, Linux and WSL2 only (`docs/07`).
 
 ## Host capability and adoption grade
 
