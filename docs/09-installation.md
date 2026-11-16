@@ -63,7 +63,7 @@ context7:
 - `.claude/agents/<role>.md` defines bounded roles and prohibited actions.
 - `.claude/settings.json` configures the host's supported tool permissions and hooks **after checking the installed version's schema**.
 - Context7: install by the officially documented MCP or CLI+Skill mode; verify connectivity and privacy. Use a nonsecret example query.
-- Code Simplifier: install from the verified Anthropic plugin source when permitted; run only on changed code.
+- Code Simplifier: the kit's `code-simplification` skill, optionally accelerated by the bundled `/simplify`; run only on changed non-test code after tests pass. The Anthropic `code-simplifier` plugin is not enabled.
 - Code Review: use native integration where supported; for Bitbucket, launch fresh read-only reviewers over a local `git diff` and produce findings JSON until a supported PR integration is verified.
 
 ## Consumer repository initialization

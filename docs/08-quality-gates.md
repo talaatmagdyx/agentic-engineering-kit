@@ -39,6 +39,8 @@ Local `EVIDENCE.json` and `FINDINGS.json` are written inside the agent's own wri
 
 Only after original implementation tests pass. Limit edits to changed code, ban semantic changes, require explicit scope and output diff, rerun tests after simplification. If it changes public behavior, SQL, concurrency, security controls or hot paths, treat as a new implementation revision and review it accordingly.
 
+The kit's `code-simplification` skill is the requirement on every agent host; a host's bundled simplifier may be used as an accelerator. The simplifier may not modify tests, and evidence records the agent host's version. The control is the parity gate: the deterministic step re-runs the tests.
+
 ## Independent review protocol
 
 Fresh context receives design/requirements + immutable diff + tests, not implementation agent's internal commentary. Run parallel specialized read-only reviewers for correctness, security, reliability and architecture **when risk warrants**; aggregate duplicate findings. Every actionable finding must have reproducible rationale and precise location. No agent can mark its own unresolved blocker as waived. After three unsuccessful rounds, escalate to human.

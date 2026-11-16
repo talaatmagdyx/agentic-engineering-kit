@@ -8,7 +8,7 @@
 | Generic examples | Anthropic Skills | https://github.com/anthropics/skills | Reference and evaluate license by folder |
 | Engineering method | Superpowers | https://github.com/obra/superpowers | Pilot selected planning/TDD/debugging skills |
 | Current SDK docs | Context7 | https://github.com/upstash/context7 | Conditional mandatory for external API changes |
-| Code simplification | Anthropic Code Simplifier | https://claude.com/plugins/code-simplifier | Required after implementation changes |
+| Code simplification | Kit skill `code-simplification`; a host's bundled simplifier such as `/simplify` as an optional accelerator | `skills/code-simplification` | Required after implementation changes. The Anthropic `code-simplifier` plugin is not enabled: its prompt is JavaScript-specific and self-triggering |
 | PR review | Anthropic Code Review | https://claude.com/plugins/code-review | Use where integration supported; diff-review fallback for Bitbucket |
 | Security review | Trail of Bits Skills | https://github.com/trailofbits/skills | Adopt selected audited skills |
 | Review / workspace practices | Sentry Skills | https://github.com/getsentry/skills | Evaluate for complementary functions |
