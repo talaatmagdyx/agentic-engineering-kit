@@ -4,6 +4,31 @@
 
 Confirm local Claude Code / selected agent version, approved platform (GitHub or Bitbucket), Git, supported runtime, permission model, chosen language profile and CI provider. Verify official installation instructions at use time; plugin commands and hook schemas can change. Evaluate all external code and licenses. The Claude adapter requires Claude Code 2.1.324 or later.
 
+## Host capability and adoption grade
+
+What a code host can enforce depends on its plan. Check this before adopting.
+
+| Capability | GitHub Team | GitHub Enterprise Cloud | Bitbucket Cloud Standard | Bitbucket Cloud Premium |
+|---|---|---|---|---|
+| Block merge on a failed required check | Yes | Yes | No, warning only | Yes |
+| Bind the check to a specific source | Yes | Yes | No | Via a required custom merge check |
+| Author's own approval excluded | Yes | Yes | Yes | Yes |
+| Protect CI configuration from edits inside the pull request | Code-owner review; push rules | Also organisation-level required workflows | No | Workspace dynamic pipelines |
+
+Every repository declares one **adoption grade** in a code-owned file. A human declares it; the agent never writes it.
+
+- **Enforced:** the host blocks merges, protects all three path groups below, and no credential the agent can reach has admin or bypass rights.
+- **Advisory:** anything less. Advisory forces beta status, bars High and Critical tasks and is recorded in evidence. Nothing on an advisory host enforces these consequences; they are L1 (`docs/07`).
+- An undeclared grade blocks.
+
+A repository's grade is that of its weakest path group:
+
+- **CI configuration:** `.github/**`, `bitbucket-pipelines.yml`.
+- **Policy:** `.claude/**`, `.mcp.json`, `AGENTS.md`, `CLAUDE.md`, `CODEOWNERS`, `aek.yaml`.
+- **Gate definitions:** tool configuration files, rule and ignore files, the lock manifest.
+
+On GitHub all three are protected by required human code-owner review. On Bitbucket Premium, workspace dynamic pipelines cover the pipeline definition and a required custom merge check covers the other two. Phase 10 proves each mechanism before a repository is declared enforced.
+
 ## Recommended adoption modes
 
 1. **Pinned release + bootstrap** (preferred long-term): consume a signed versioned artifact or locked repository revision and render thin configuration files in the consumer.

@@ -51,3 +51,5 @@ Commands are **illustrative**; the final profile must lock versions, pin Semgrep
 ## CI / policy separation
 
 AEK scripts may report evidence but cannot be sole authority for protected checks. Repository owner controls pipeline configuration, secret sources, protected branches and merge permissions. Never use an agent-editable `skip_checks=true` variable to bypass release gates.
+
+Gate definitions that belong to the kit are consumed from the pinned kit revision, not from the pull request under test. Changes to CI configuration, policy files and gate definitions need the owner review described in `docs/09`. Which of these the host can actually block is the repository's adoption grade.

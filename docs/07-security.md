@@ -11,7 +11,7 @@ Protect source code, secrets, build credentials, private customer data, CI signi
 | Prompt injection in issue/README/docs | Lower-trust content cannot override policy; no automatic shell or secret actions |
 | Malicious third-party skill/hook | Source review, pinned revisions, sandbox, license and behavior checks. A plugin that ships a mod is rejected unless a human approves it by name |
 | Exfiltration through Context7/MCP | Minimal query context, no secrets/client data, allowlisted endpoints, audit tool access |
-| Agent alters own gate | Independent CI config + branch protection owned outside agent write scope |
+| Agent alters own gate | L3: required owner review of CI configuration, policy and gate-definition paths; kit gate definitions are consumed from the pinned kit revision, not from the pull request. Holds only on an enforced-grade repository (`docs/09`) |
 | Hidden `git push` or deploy | L3: server-side branch protection, the only authoritative control. L2: the agent pushes only with its own non-admin identity; deny rules and the sandbox's hostname allowlist catch common forms but cannot tell a fetch from a push. CI tokens scoped narrowly |
 | Unapproved shell command | Tool allowlist, isolated container, command logging, filesystem boundaries |
 | Dependency compromise | Locked dependencies, SBOM where appropriate, vulnerability scans, release verification |
@@ -39,7 +39,7 @@ Evidence for each statement is in `docs/phase-00/RESEARCH.md`, section 5.
 
 - CLI agent permissions are defense-in-depth (L2), not the only isolation boundary.
 - The Claude adapter requires Claude Code 2.1.324 or later; `verify` checks the version before any local control is trusted.
-- Enforce CI checks on immutable commit SHA with branch protection and separate administrator rights.
+- Enforce CI checks on immutable commit SHA with branch protection and separate administrator rights. If any credential the agent can reach holds admin or bypass rights, the repository is advisory grade (`docs/09`).
 - Hook restrictions may fail if tool entrypoints differ: test bypass attempts directly.
 - Sensitive files, credentials and private databases are never passed into third-party tools by default.
 - Pin plugin/skill versions; review scripts and transitive dependencies; deny untrusted install scripts.
