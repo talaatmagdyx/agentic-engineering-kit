@@ -9,10 +9,10 @@ Protect source code, secrets, build credentials, private customer data, CI signi
 | Threat | Mitigation |
 |---|---|
 | Prompt injection in issue/README/docs | Lower-trust content cannot override policy; no automatic shell or secret actions |
-| Malicious third-party skill/hook | Source review, pinned revisions, sandbox, license and behavior checks |
+| Malicious third-party skill/hook | Source review, pinned revisions, sandbox, license and behavior checks. A plugin that ships a mod is rejected unless a human approves it by name |
 | Exfiltration through Context7/MCP | Minimal query context, no secrets/client data, allowlisted endpoints, audit tool access |
 | Agent alters own gate | Independent CI config + branch protection owned outside agent write scope |
-| Hidden `git push` or deploy | Deny via host permissions; approved interactive confirmation; CI tokens scoped narrowly |
+| Hidden `git push` or deploy | L3: server-side branch protection, the only authoritative control. L2: the agent pushes only with its own non-admin identity; deny rules and the sandbox's hostname allowlist catch common forms but cannot tell a fetch from a push. CI tokens scoped narrowly |
 | Unapproved shell command | Tool allowlist, isolated container, command logging, filesystem boundaries |
 | Dependency compromise | Locked dependencies, SBOM where appropriate, vulnerability scans, release verification |
 | Cross-project secret leakage | Separate worktrees/containers and credential scopes; environment scrubbed |
@@ -23,9 +23,22 @@ Protect source code, secrets, build credentials, private customer data, CI signi
 
 **Tier 0 (discovery)**: read-only source/docs; no credentials. **Tier 1 (local edits)**: specific isolated worktree with test fixtures only. **Tier 2 (external write)**: authenticated Git/issue/PR actions with per-action approval. **Tier 3 (production/high impact)**: not enabled by AEK MVP; separate operational process.
 
+## Enforcement layers
+
+Every control in this kit names the layer that enforces it. Only L3 controls may be described as blocking.
+
+| Layer | Mechanism | What it guarantees |
+|---|---|---|
+| L1 Advisory | `AGENTS.md`, `CLAUDE.md`, skills, role prompts | Nothing. It shapes behaviour |
+| L2 Local, best effort | Permission rules, hooks, sandbox, role `tools` lists | Defense in depth. Shell rules match command text, hooks fail open on timeout, the sandbox covers shell commands only, a local settings file outranks the committed one, and without managed settings a plugin mod can approve what a deny rule refuses |
+| L3 Authoritative | Branch protection and CI on the code host; organisation-managed agent settings | Holds against the agent, provided no credential the agent can reach has admin or bypass rights on the repository |
+
+Evidence for each statement is in `docs/phase-00/RESEARCH.md`, section 5.
+
 ## Enforcement
 
-- CLI agent permissions are defense-in-depth, not the only isolation boundary.
+- CLI agent permissions are defense-in-depth (L2), not the only isolation boundary.
+- The Claude adapter requires Claude Code 2.1.324 or later; `verify` checks the version before any local control is trusted.
 - Enforce CI checks on immutable commit SHA with branch protection and separate administrator rights.
 - Hook restrictions may fail if tool entrypoints differ: test bypass attempts directly.
 - Sensitive files, credentials and private databases are never passed into third-party tools by default.

@@ -59,7 +59,7 @@ consumer-repo/
 - Check every permission and hook in a disposable repository.
 - Verify docs query returns library/version/source.
 - Verify a bad lint fixture causes local and CI failure.
-- Verify unsafe read/write, push, bypass and secret access are blocked by host controls.
+- Verify unsafe read/write, push, bypass and secret access against the layer meant to stop each (`docs/07`), writing the expected outcome down first.
 - Verify independent reviewer sees diff and generates machine-readable output.
 - Verify a failed review cannot be silently marked approved.
 - Ensure uninstall removes development tooling without affecting app runtime.
