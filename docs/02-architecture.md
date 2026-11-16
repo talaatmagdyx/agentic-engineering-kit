@@ -16,10 +16,13 @@ flowchart TD
   T2 --> R[Fresh-context independent review]
   R --> F{Open findings?}
   F -- Yes --> I
-  F -- No --> C[Independent CI and branch protections]
-  C --> H{Human approval?}
-  H -- Yes --> PR[Draft PR / governed release]
-  H -- No --> X[Stop]
+  F -- No --> PA{Human push approval?}
+  PA -- No --> X[Stop]
+  PA -- Yes --> PR[Draft PR from the agent identity]
+  PR --> C[Independent CI on the head SHA and branch protections]
+  C --> H{Human merge approval?}
+  H -- Yes --> M[Merge / governed release]
+  H -- No --> X
 ```
 
 ## Logical components

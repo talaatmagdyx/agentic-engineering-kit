@@ -2,9 +2,25 @@
 
 ## Task state machine
 
-`draft → researched → design_proposed → design_approved → tests_defined → implementing → locally_verified → simplified → independently_reviewed → ci_verified → awaiting_approval → draft_pr → merged → released`.
+`draft → researched → design_proposed → design_approved → tests_defined → implementing → locally_verified → simplified → independently_reviewed → awaiting_push_approval → draft_pr → ci_verified → awaiting_merge_approval → merged → released`.
 
-Alternate paths: `blocked`, `changes_requested`, `escalated`, `cancelled`. Only humans/approved external policies can authorize `design_approved`, `risk_accepted`, `push_approved`, `release_approved`. An agent's statement is not an approval token.
+Alternate paths: `blocked`, `changes_requested`, `escalated`, `cancelled`. Only humans/approved external policies can authorize `design_approved`, `risk_accepted`, `push_approved`, `merge_approved`, `release_approved`. An agent's statement is not an approval token.
+
+| Approval | Authorises | Given by |
+|---|---|---|
+| `design_approved` | Start of implementation | Human design owner |
+| `risk_accepted` | A security exception | Human security owner |
+| `push_approved` | Branch push and Draft PR | The developer directing the agent |
+| `merge_approved` | Merge | A human other than the pull request's author |
+| `release_approved` | Release | Release owner |
+
+Where each approval is recorded, and which enforcement layer backs it, is defined in Phase 06.
+
+## Push model
+
+The agent pushes feature branches under its own identity: non-admin, unable to approve, never the developer's account. The developer approves the agent's pull request. That approval proves a human reviewed the change. It is not a second pair of eyes, because the approver also directed the agent. Until the agent identity exists, the developer pushes.
+
+Server-side protection of the default branch is the control that counts. It is authoritative only while no credential the agent can reach has admin or bypass rights on the repository.
 
 ## Exact work protocol
 
@@ -19,8 +35,8 @@ Alternate paths: `blocked`, `changes_requested`, `escalated`, `cancelled`. Only 
 9. **Reverify**: rerun all impacted tests and benchmark if perf path changed; simplifier is not auto-approved.
 10. **Independent review**: fresh context with ticket/design/diff/tests; reviewers generate actionable findings with severity, exact location and evidence.
 11. **Finding reconciliation**: author fixes or disputes each finding with proof, then fresh reviewer checks; at most three cycles before human decision.
-12. **CI gate**: independent host runner on immutable commit SHA; branch protection required; no agent-editable bypass flags.
-13. **Approval and PR**: explicit human push and PR authorization; Draft PR first; no agent auto-merge by default.
+12. **Push approval and Draft PR**: explicit human authorization of the branch push; the agent identity pushes and opens a Draft PR; no agent auto-merge.
+13. **CI gate and merge approval**: independent host runner on the pull request's head SHA; branch protection required; no agent-editable bypass flags; a human approves the merge.
 14. **Operations**: rollout/rollback, SLO monitoring and post-release verification when separately approved.
 
 ## Required task dossier

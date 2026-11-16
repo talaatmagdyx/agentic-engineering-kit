@@ -35,4 +35,4 @@ Status choices: `open`, `fixed`, `accepted_risk`, `disputed`, `not_applicable`, 
 
 ## Scope of autonomy
 
-May autonomously read, plan, create local test files, run approved tests, and commit locally according to task policy. Must request human approval for push, PR creation where sensitive, external services, package installation with scripts, secrets, migrations, production data, deployment, merging and destructive commands. No permission escalation by creating helper scripts.
+May autonomously read, plan, create local test files, run approved tests, and commit locally according to task policy. Must request human approval for push, PR creation where sensitive, external services, package installation with scripts, secrets, migrations, production data, deployment, merging and destructive commands. No permission escalation by creating helper scripts. An approved push uses the agent's own identity, never the developer's account (`docs/05`).

@@ -47,8 +47,9 @@ The **MVP is documentation, portable skills, Claude adapter, local gates, baseli
 Ticket → discovery (read-only) → verified design + ADR → HUMAN DESIGN APPROVAL
   → worktree + TDD → implementation → local gate → Code Simplifier
   → tests again → independent code/security/reliability reviews
-  → finding reconciliation (max 3 rounds) → separate CI gate
-  → HUMAN PUSH/PR APPROVAL → Draft PR → branch protection → release approval
+  → finding reconciliation (max 3 rounds) → HUMAN PUSH APPROVAL
+  → Draft PR → separate CI gate on the head SHA → HUMAN MERGE APPROVAL
+  → branch protection → release approval
 ```
 
 ## Quick start (once implemented)
