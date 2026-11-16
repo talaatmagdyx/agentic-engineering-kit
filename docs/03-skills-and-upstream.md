@@ -6,13 +6,13 @@
 |---|---|---|---|
 | Portable skill format | Agent Skills specification | https://agentskills.io/specification | Adopt normative format |
 | Generic examples | Anthropic Skills | https://github.com/anthropics/skills | Reference and evaluate license by folder |
-| Engineering method | Superpowers | https://github.com/obra/superpowers | Pilot selected planning/TDD/debugging skills |
+| Engineering method | Superpowers | https://github.com/obra/superpowers | Not enabled in the MVP: the plugin injects a session-start bootstrap and its own orchestration. Evaluate `test-driven-development` and `systematic-debugging` in the pilot; if adopted, vendor only those folders under MIT with attribution at a pinned SHA |
 | Current SDK docs | Context7 | https://github.com/upstash/context7 | Conditional mandatory for external API changes; MCP plugin mode only |
 | Code simplification | Kit skill `code-simplification`; a host's bundled simplifier such as `/simplify` as an optional accelerator | `skills/code-simplification` | Required after implementation changes. The Anthropic `code-simplifier` plugin is not enabled: its prompt is JavaScript-specific and self-triggering |
 | PR review | Kit reviewer roles, tool-restricted | `docs/04` | The review step on every code host. The bundled local `/code-review` and the Anthropic Code Review plugin and service are optional extras: the plugin is GitHub-only and skips security issues, and the service never blocks |
-| Security review | Trail of Bits Skills | https://github.com/trailofbits/skills | Adopt selected audited skills |
-| Review / workspace practices | Sentry Skills | https://github.com/getsentry/skills | Evaluate for complementary functions |
-| Broader examples | Everything Claude Code | https://github.com/affaan-m/ECC | Cherry-pick after review; avoid duplicate hooks |
+| Security review | Trail of Bits Skills | https://github.com/trailofbits/skills | Optional per-plugin installs (`differential-review`, `insecure-defaults`), pinned by SHA. Its license is CC BY-SA: never copy its text into the kit |
+| Review / workspace practices | Sentry Skills | https://github.com/getsentry/skills | Deferred; no gap identified that needs it |
+| Broader examples | Everything Claude Code | https://github.com/affaan-m/ECC | Not installed; read for ideas only. It enables 27 hook groups by default |
 
 ## Dependency adoption process
 
