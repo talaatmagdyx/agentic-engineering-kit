@@ -51,7 +51,7 @@ Server-side protection of the default branch is the control that counts. It is a
 
 ## Risk classes
 
-Low: docs or narrow internal refactor; Medium: new feature and API behavior; High: auth, tenancy, database schema, money, data loss, external publication, production infrastructure; Critical: destructive or cross-tenant operations. High/Critical require named architecture/security/reliability signoff and explicit rollback. Risk level never reduced automatically by agents.
+Low: docs or narrow internal refactor; Medium: new feature and API behavior; High: auth, tenancy, database schema, money, data loss, external publication, production infrastructure; Critical: destructive or cross-tenant operations. High/Critical require named architecture/security/reliability signoff and explicit rollback. Risk level never reduced automatically by agents. CI sets a floor from the changed paths (`docs/08`).
 
 ## Definition of done
 

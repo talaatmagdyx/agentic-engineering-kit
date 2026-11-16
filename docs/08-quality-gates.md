@@ -13,13 +13,23 @@
 | Secrets/security scanning | Yes | Yes | Security |
 | Dependency audit / license check | Yes | Yes | Security |
 | Code Simplifier & re-tests | Yes | Evidence required | Code |
-| Independent review | Yes | Attested evidence | Fresh reviewer |
+| Independent review | Yes | Ledger present, schema-valid, bound to the reviewed SHA | Fresh reviewer |
 | Performance regression | Hot paths | Risk based | Performance |
 | Human approval | No substitute | Protected rule | Human |
 
 ## Required evidence format
 
 Each gate run records: `schema_version`, `task_id`, `repo`, `commit_sha`, `runner`, `environment`, `command`, `exit_code`, `started_at`, `completed_at`, `artifact_sha256`, `status`, `notes`. `status` is one of `pass`, `fail`, `skipped_approved`, `not_run`, `blocked`. Never represent `not_run` as `pass`.
+
+## Evidence trust
+
+Local `EVIDENCE.json` and `FINDINGS.json` are written inside the agent's own write scope, so they are claims, not proof.
+
+- CI re-runs every deterministic gate from a clean checkout of the head SHA and is the only source of `pass` for a protected check.
+- The proof that a human reviewed a change is an approval on the pull request by someone other than its author. AI review improves quality; it is never that proof.
+- CI computes a minimum risk class from the changed paths, using a code-owned mapping. An agent may raise the class, never lower it.
+- A findings ledger records `reviewed_sha`. CI accepts it only if every later commit touches task-dossier paths alone.
+- Signed provenance is post-MVP.
 
 ## Finding format
 

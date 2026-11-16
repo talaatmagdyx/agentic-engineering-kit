@@ -71,7 +71,7 @@ The docs package contains illustrative artifacts, not the entire implemented str
 
 **SCM adapter**: returns immutable SHA, diff, PR metadata, review comments; push/write requires explicit approval; must support GitHub and Bitbucket separately.
 
-**Evidence schema**: tool, timestamp, repo SHA, profile, command, exit code, artifact digest, environment, gate outcome, reviewer identity/class; never credentials.
+**Evidence schema**: tool, timestamp, repo SHA, profile, command, exit code, artifact digest, environment, gate outcome, reviewer identity/class; never credentials. Locally produced evidence is a claim until CI reproduces it (`docs/08`).
 
 **Policy version**: immutable release ID, optional project extensions, enforced server-side for mandatory rules.
 
