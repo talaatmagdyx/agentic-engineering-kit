@@ -11,12 +11,16 @@ import pathlib
 import secrets
 import shutil
 import string
+import tarfile
 import subprocess
 import sys
 import tempfile
 import unittest
 
 import jsonschema
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
+import python_profile  # noqa: E402  # pyright: ignore[reportMissingImports]
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SERVICE = ROOT / "examples" / "python-service"
@@ -150,6 +154,16 @@ def plant_secret_behind_archive_magic(target):
     plant_secret(target)
 
 
+def plant_secret_behind_a_tar_header(target):
+    # A tar header's magic is at offset 257, past the fixed first line, and its name field can begin with
+    # that line. The first-sorting file completes such a header; only the scanned-bytes check stops it.
+    head = python_profile.STREAM_HEAD
+    header = tarfile.TarInfo(name=head.decode() + "x").tobuf(format=tarfile.USTAR_FORMAT)
+    assert header.startswith(head)
+    (target / "!.bin").write_bytes(header[len(head):])
+    plant_secret(target)
+
+
 def add_vulnerable_dependency(target):
     # A lock that names urllib3 1.24.1 (GHSA-mh33-7rrq-662w and others). Nothing is installed from it.
     (target / "uv.lock").write_text(
@@ -187,7 +201,8 @@ EXTRA = {"shadowed pytest": (shadow_pytest, "tests"),
          "file named like an option": (name_a_file_like_an_option, "lint"),
          "errors in a baseline": (hide_errors_in_a_baseline, "types"),
          "no contracts": (empty_the_contracts, "import contracts"),
-         "planted virtual environment": (plant_a_virtual_environment, None)}
+         "planted virtual environment": (plant_a_virtual_environment, None),
+         "secret behind a tar header": (plant_secret_behind_a_tar_header, "secrets")}
 
 
 def run_profile(target, evidence, *extra, env=None):
@@ -299,6 +314,11 @@ class PythonProfile(unittest.TestCase):
         result, statuses, _ = self.runs["planted virtual environment"]
         self.assertEqual(statuses, dict.fromkeys(GATES, "pass"), result.stdout + result.stderr)
         self.assertEqual(self.marked, set())
+
+    def test_a_stream_gitleaks_reads_as_an_archive_is_blocked(self):
+        result, statuses, records = self.runs["secret behind a tar header"]
+        self.assertEqual(statuses, {**dict.fromkeys(GATES, "pass"), "secrets": "blocked"}, result.stdout + result.stderr)
+        self.assertIn("gitleaks scanned less than the", records[4]["notes"])
 
     def test_every_evidence_file_is_schema_valid_and_timed(self):
         for name, (_, _, records) in self.runs.items():
