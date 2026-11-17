@@ -1,0 +1,128 @@
+{
+  "task": "T-1",
+  "state": "draft_pr",
+  "history": [
+    {
+      "from": null,
+      "to": "draft",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "draft",
+      "to": "researched",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "researched",
+      "to": "design_proposed",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "design_proposed",
+      "to": "design_approved",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "design_approved",
+      "to": "tests_defined",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "tests_defined",
+      "to": "implementing",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "implementing",
+      "to": "blocked",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "blocked",
+      "to": "implementing",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "implementing",
+      "to": "locally_verified",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "locally_verified",
+      "to": "simplified",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "simplified",
+      "to": "independently_reviewed",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "independently_reviewed",
+      "to": "changes_requested",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "changes_requested",
+      "to": "implementing",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "implementing",
+      "to": "locally_verified",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "locally_verified",
+      "to": "simplified",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "simplified",
+      "to": "independently_reviewed",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "independently_reviewed",
+      "to": "awaiting_push_approval",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "awaiting_push_approval",
+      "to": "draft_pr",
+      "at": "2026-11-17",
+      "by": "owner"
+    }
+  ],
+  "approvals": [
+    {
+      "token": "design_approved",
+      "by": "owner",
+      "at": "2026-11-17",
+      "evidence": "commit abc1234"
+    },
+    {
+      "token": "push_approved",
+      "by": "owner",
+      "at": "2026-11-17",
+      "evidence": "owner said push"
+    }
+  ]
+}

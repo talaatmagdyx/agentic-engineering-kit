@@ -1,0 +1,8 @@
+{
+  "task": "TASK-ID",
+  "state": "draft",
+  "history": [
+    {"from": null, "to": "draft", "at": "YYYY-MM-DD", "by": "NAME"}
+  ],
+  "approvals": []
+}

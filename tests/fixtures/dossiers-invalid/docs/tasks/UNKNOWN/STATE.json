@@ -1,0 +1,19 @@
+{
+  "task": "UNKNOWN",
+  "state": "coding",
+  "history": [
+    {
+      "from": null,
+      "to": "draft",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "draft",
+      "to": "coding",
+      "at": "2026-11-17",
+      "by": "owner"
+    }
+  ],
+  "approvals": []
+}

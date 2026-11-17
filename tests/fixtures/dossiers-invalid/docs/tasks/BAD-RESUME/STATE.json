@@ -1,0 +1,37 @@
+{
+  "task": "BAD-RESUME",
+  "state": "tests_defined",
+  "history": [
+    {
+      "from": null,
+      "to": "draft",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "draft",
+      "to": "researched",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "researched",
+      "to": "design_proposed",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "design_proposed",
+      "to": "blocked",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "blocked",
+      "to": "tests_defined",
+      "at": "2026-11-17",
+      "by": "owner"
+    }
+  ],
+  "approvals": []
+}

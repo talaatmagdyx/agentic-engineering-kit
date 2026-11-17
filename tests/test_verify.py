@@ -274,6 +274,29 @@ class ClaudeChecks(unittest.TestCase):
         self.assertEqual(len(verify.plugin_report_failures(report)), 1)
 
 
+class DossierChecks(unittest.TestCase):
+    def test_each_invalid_dossier_fails_for_its_reason(self):
+        self.assertEqual(
+            verify.check_dossiers(FIXTURES / "dossiers-invalid", []),
+            [
+                "docs/tasks/BAD-ENTRY/STATE.json: approval 0 needs a known token and non-empty by, at and evidence",
+                "docs/tasks/BAD-RESUME/STATE.json: history 4: blocked -> tests_defined is not an allowed transition",
+                "docs/tasks/MISMATCH/STATE.json: state is 'implementing', but the history ends in 'design_proposed'",
+                "docs/tasks/NO-APPROVAL/STATE.json: history 3: entering design_approved needs a design_approved approval entry",
+                "docs/tasks/NO-TASK-MD: missing TASK.md",
+                "docs/tasks/SKIP/STATE.json: history 1: draft -> design_approved is not an allowed transition",
+                "docs/tasks/UNKNOWN/STATE.json: history 1: draft -> coding is not an allowed transition",
+                "docs/tasks/CURRENT does not name a dossier",
+            ],
+        )
+
+    def test_pause_resume_and_changes_requested_paths_pass(self):
+        self.assertEqual(verify.check_dossiers(FIXTURES / "dossiers-valid", []), [])
+
+    def test_repository_dossiers_are_valid(self):
+        self.assertEqual(verify.check_dossiers(ROOT, []), [])
+
+
 class CleanFixture(unittest.TestCase):
     def test_clean_fixture_passes_every_check(self):
         root = FIXTURES / "clean"

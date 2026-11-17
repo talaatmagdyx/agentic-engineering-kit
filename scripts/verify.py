@@ -7,6 +7,7 @@ Exit code 0 when every check passes, 1 when any check fails. A check that cannot
 """
 import argparse
 import datetime
+import importlib.util
 import json
 import pathlib
 import re
@@ -416,6 +417,38 @@ def check_lock_cooldown(root, _files):
     return failures
 
 
+def design_gate():
+    """The state rules shared with the design-gate hook (hooks/design_gate.py)."""
+    path = pathlib.Path(__file__).resolve().parent.parent / "hooks" / "design_gate.py"
+    spec = importlib.util.spec_from_file_location("design_gate", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def check_dossiers(root, _files):
+    tasks = root / "docs" / "tasks"
+    if not tasks.is_dir():
+        return []
+    gate, failures = design_gate(), []
+    for dossier in sorted(p for p in tasks.iterdir() if p.is_dir()):
+        label = f"docs/tasks/{dossier.name}"
+        missing = [name for name in ("TASK.md", "STATE.json") if not (dossier / name).is_file()]
+        if missing:
+            failures.append(f"{label}: missing {', '.join(missing)}")
+            continue
+        try:
+            state = json.loads((dossier / "STATE.json").read_text())
+        except json.JSONDecodeError as error:
+            failures.append(f"{label}/STATE.json: not valid JSON ({error.msg})")
+            continue
+        failures += [f"{label}/STATE.json: {p}" for p in gate.problems(state, dossier.name)]
+    current = tasks / "CURRENT"
+    if current.is_file() and not (tasks / current.read_text().strip() / "STATE.json").is_file():
+        failures.append("docs/tasks/CURRENT does not name a dossier")
+    return failures
+
+
 CHECKS = [
     ("markdown lint", check_lint),
     ("relative links", check_links),
@@ -428,6 +461,7 @@ CHECKS = [
     ("read-only roles", check_roles),
     ("claude version and plugin", check_claude),
     ("dependency age", check_lock_cooldown),
+    ("task dossiers", check_dossiers),
 ]
 
 

@@ -1,0 +1,18 @@
+{
+  "task": "BAD-ENTRY",
+  "state": "draft",
+  "history": [
+    {
+      "from": null,
+      "to": "draft",
+      "at": "2026-11-17",
+      "by": "owner"
+    }
+  ],
+  "approvals": [
+    {
+      "token": "design_approved",
+      "by": ""
+    }
+  ]
+}

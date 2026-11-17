@@ -1,0 +1,31 @@
+{
+  "task": "NO-APPROVAL",
+  "state": "design_approved",
+  "history": [
+    {
+      "from": null,
+      "to": "draft",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "draft",
+      "to": "researched",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "researched",
+      "to": "design_proposed",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "design_proposed",
+      "to": "design_approved",
+      "at": "2026-11-17",
+      "by": "owner"
+    }
+  ],
+  "approvals": []
+}

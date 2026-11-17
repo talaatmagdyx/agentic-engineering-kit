@@ -1,0 +1,26 @@
+{
+  "task": "SKIP",
+  "state": "design_approved",
+  "history": [
+    {
+      "from": null,
+      "to": "draft",
+      "at": "2026-11-17",
+      "by": "owner"
+    },
+    {
+      "from": "draft",
+      "to": "design_approved",
+      "at": "2026-11-17",
+      "by": "owner"
+    }
+  ],
+  "approvals": [
+    {
+      "token": "design_approved",
+      "by": "owner",
+      "at": "2026-11-17",
+      "evidence": "commit abc1234"
+    }
+  ]
+}

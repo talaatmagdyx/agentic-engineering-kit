@@ -1,0 +1,10 @@
+{
+  "task": "TASK-0001",
+  "state": "design_proposed",
+  "history": [
+    {"from": null, "to": "draft", "at": "2026-11-17", "by": "project owner"},
+    {"from": "draft", "to": "researched", "at": "2026-11-17", "by": "agent"},
+    {"from": "researched", "to": "design_proposed", "at": "2026-11-17", "by": "agent"}
+  ],
+  "approvals": []
+}
