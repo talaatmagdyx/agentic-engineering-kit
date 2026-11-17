@@ -8,7 +8,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "fixtures"
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.append(str(ROOT / "scripts"))
 
 import verify  # noqa: E402  # pyright: ignore[reportMissingImports]
 
@@ -104,6 +104,19 @@ class LockAndGradeChecks(unittest.TestCase):
             verify.check_grade(FIXTURES / "broken-link", []),
             ["aek.yaml is missing, so the adoption grade is undeclared"],
         )
+
+    def test_shadowing_rejects_stdlib_names_and_pth_files(self):
+        failures = verify.check_shadowing(FIXTURES / "shadowing", [])
+        self.assertEqual(
+            sorted(failures),
+            sorted([
+                "tests/tomllib.py: shadows a standard-library or start-up module",
+                "evil.pth: shadows a standard-library or start-up module",
+            ]),
+        )
+
+    def test_repository_has_no_shadowing_module(self):
+        self.assertEqual(verify.check_shadowing(ROOT, []), [])
 
     def test_repository_declares_advisory(self):
         self.assertEqual(verify.GRADE.findall((ROOT / "aek.yaml").read_text()), ["advisory"])

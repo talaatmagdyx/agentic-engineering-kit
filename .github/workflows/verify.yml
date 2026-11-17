@@ -46,4 +46,4 @@ jobs:
           ./actionlint -color
 
       - name: Workflow security audit
-        run: uv run zizmor --offline --min-severity low .github/workflows
+        run: uv run zizmor --no-config --offline --min-severity low .github/workflows

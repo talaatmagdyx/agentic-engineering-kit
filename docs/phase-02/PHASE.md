@@ -56,13 +56,13 @@ Each entry is a `risk_accepted` approval under the security exception process (`
 |---|---|---|---|
 | B02-1 | `25e34df` | `LICENSE` is the apache.org text, sha256 `cfc7749b…3d30` | Done |
 | B02-2 | `a0cd982` | Same session: after the edit, the session loaded `AGENTS.md` through `CLAUDE.md`. **Not run:** a fresh session | Partly evidenced |
-| B02-3 | `9e3eb61` | `uv run python -P -m unittest discover -s tests`: lint, link and reference fixtures rejected, clean fixture passes; `scripts/verify.py` passes on the tree | Done |
+| B02-3 | `9e3eb61` | As run at the current commit, `uv run python -P -m unittest discover -s tests`: lint, link and reference fixtures rejected, clean fixture passes; `scripts/verify.py` passes on the tree | Done |
 | B02-4 | `b266b8c` | zizmor 1.32.0 `--persona=pedantic`: no findings, nothing suppressed. **Not run:** actionlint, and the workflow itself; both first run in CI after a push | Partly evidenced |
 | B02-5 | `12fe599` | All ten git pins re-resolved upstream on 2026-11-17; malformed-lock fixture rejected; at the current commit the test asserts six specific failures among the thirteen the fixture produces | Done |
 | B02-6 | `5b28f14` | GitHub API: branch protection and rulesets answer "Upgrade to GitHub Pro or make this repository public to enable this feature."; grade fixture rejected | Done |
 | B02-7 | `24a589d` | Settings are valid JSON; `gh`, `git` and `uv` still work. **Not verified:** the session that wrote the file still ran unsandboxed, since it could read `~/.ssh` and reach `example.com`. A fresh session must confirm it | Not verified |
 | B02-8, B02-9 | — | Deferred by the owner | Deferred |
-| Review | — | Rounds 1 and 2 returned "request changes"; fixed in later commits (below) | In progress |
+| Review | — | Rounds 1 to 3 returned "request changes"; fixed in commits `c5c97bd`, `0c4c09c` and the round-3 fix commit | In progress |
 | Human approval | — | — | Pending |
 
 Deviations from the item text, for the reviewers:
@@ -76,7 +76,8 @@ Deviations from the item text, for the reviewers:
 - **B02-6 went beyond its mitigating control** ("Only the declaration is changed"): it also added the `check_grade` check and its tests to the gate code.
 - The lock names the docs/03 field `commit_or_version` as `pin`; for a git pin it also serves as the docs/12 integrity check.
 - The round-1 fix added three lock rules no item asked for: unknown fields are rejected; a git pin's `source_url` must be `https://github.com/<name>`, which a git pin hosted elsewhere would fail; and any upstream that ships a mod fails unless its status is `rejected`, because the lock has no field to record docs/07's by-name approval yet.
-- The workflow runs Python with `-P`, so a file in the repository root cannot shadow a standard-library module. Without it, a root `unittest.py` made the test step pass without running any test (reproduced locally, then removed).
+- **Module shadowing.** A Python file named like a standard-library module can replace that module and make a gate pass without running. The workflow runs Python with `-P`, which keeps the repository root off the import path; without it a root `unittest.py` made the test step pass with no test run (reproduced locally, then removed). `-P` does not cover `tests/`, which `unittest discover` puts on the path, so `verify` also fails on any `*.py` named like a standard-library or start-up module, and on any `.pth` file, outside `.venv` and the fixture folders (reproduced with a planted `tests/tomllib.py`: `verify` exits 1). Both are L3 only once CI is a required check, which GitHub Free does not allow.
+- zizmor runs with `--no-config`, so a configuration file added by a pull request cannot silence it. actionlint still reads `.github/actionlint.yaml` if one is added; that is visible in the diff.
 - The workflow pins uv 0.13.8, released 2026-11-12, five days before it was chosen; the Phase 02 tools otherwise follow the two-week rule used for pymarkdownlnt.
 
 Checks for the owner to run in a **new** session started in this repository, to settle B02-2 and B02-7:

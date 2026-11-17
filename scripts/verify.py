@@ -111,7 +111,9 @@ def lock_entry_failures(entry):
         # docs/07 allows a by-name approval; the lock has no field for one yet, so any mod fails.
         failures.append(f"{label}: ships a mod, so its status must be rejected (no by-name approval is recorded)")
     pin_type, pin = entry.get("pin_type"), entry.get("pin", "")
-    if pin_type == "hosted-service":
+    if not isinstance(pin_type, str):
+        failures.append(f"{label}: unknown pin_type {pin_type!r}")
+    elif pin_type == "hosted-service":
         if pin or not str(entry.get("endpoint", "")).startswith("https://"):
             failures.append(f"{label}: a hosted service has no pin and an https endpoint")
     elif pin_type in PIN_FORMATS:
@@ -168,12 +170,30 @@ def check_grade(root, _files):
     return []
 
 
+STARTUP_MODULES = {"sitecustomize", "usercustomize"}
+
+
+def check_shadowing(root, _files):
+    # A file named like a standard-library module, in any folder Python puts on the import path
+    # (tests/ for `unittest discover`, scripts/ for the tests), would replace that module.
+    failures = []
+    for path in sorted(root.rglob("*.py")) + sorted(root.rglob("*.pth")):
+        parts = path.relative_to(root).parts
+        # Fixture folders are never on the import path, and the shadowing fixture lives there.
+        if EXCLUDED_DIRS.intersection(parts):
+            continue
+        if path.suffix == ".pth" or path.stem in sys.stdlib_module_names or path.stem in STARTUP_MODULES:
+            failures.append(f"{path.relative_to(root)}: shadows a standard-library or start-up module")
+    return failures
+
+
 CHECKS = [
     ("markdown lint", check_lint),
     ("relative links", check_links),
     ("docs references", check_doc_refs),
     ("third-party lock", check_lock),
     ("adoption grade", check_grade),
+    ("module shadowing", check_shadowing),
 ]
 
 
