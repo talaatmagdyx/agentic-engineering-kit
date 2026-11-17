@@ -32,10 +32,10 @@ jobs:
       - name: Lock matches a fresh resolution from PyPI
         # Catches a hand-edited uv.lock whose own dates or sources lie: re-resolving under the
         # same exclude-newer cutoff must change nothing. It runs before anything from the lock is installed.
+        # The result is judged by git, not by uv's output, which repository files can inject text into.
         run: |
-          out=$(uv lock --dry-run --upgrade 2>&1)
-          echo "$out"
-          grep -q "No lockfile changes detected" <<< "$out"
+          uv lock --upgrade
+          git diff --exit-code -- uv.lock
 
       - name: Install locked tools
         run: uv sync --locked
