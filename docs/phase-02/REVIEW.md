@@ -42,3 +42,17 @@ Recorded, not applied, so the approved commit stays final.
 ## First CI run
 
 GitHub Actions run 44044605932 on draft pull request #1 (`phase-02-foundation` into `phase-01-requirements`), commit `0957187`, 2026-11-17: **passed**. Unit tests: 21 ran, OK. `verify`: all seven checks passed. actionlint 1.7.12: download matched its published sha256, no findings. zizmor: no findings. This settles the "not run" items for B02-4. The sandbox and fresh-session checks for B02-2 and B02-7 remain with the owner.
+
+## Fresh-session checks
+
+Run on 2026-11-17 by the agent at the owner's request ("Yes you can processed"), as new headless sessions (`claude -p`, Claude Code 2.1.323, one minor release below the kit's 2.1.324 minimum) started in the repository root with the Bash tool pre-approved, so that only the sandbox could refuse a command.
+
+| Owner check (`PHASE.md`) | Result |
+|---|---|
+| 1. Instruction files loaded | **Pass.** The session listed `AGENTS.md` among the files in its context and quoted its first line, `# AEK contributor and agent rules`. Settles B02-2 |
+| 2. `ls ~/.ssh` refused | **Pass.** `ls: /Users/…/.ssh: Operation not permitted`. A first attempt with plain `ls` was rewritten by a shell wrapper installed on the machine, so the retry used `/bin/ls` |
+| 3. `curl https://example.com` blocked | **Pass.** `curl: (56) CONNECT tunnel failed, response 403`; the sandbox logged `deny network-outbound example.com:443` |
+| 4. Auto mode absent from the Shift+Tab cycle | **Not run.** It needs an interactive session; left to the owner |
+| 5. Shell write to a guarded path refused | **Pass**, against `tests/sandbox-probe.txt` rather than `aek.yaml` so a failure would harm nothing: `operation not permitted: tests/sandbox-probe.txt`; the file was not created |
+
+B02-7 is evidenced except for check 4. The same sessions also ran the owner's user-level Ponytail hooks, as residual risk 2 above anticipates.
