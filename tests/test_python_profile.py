@@ -9,6 +9,7 @@ import json
 import os
 import py_compile
 import pathlib
+import re
 import secrets
 import shutil
 import string
@@ -331,12 +332,14 @@ class PythonProfile(unittest.TestCase):
                     self.assertEqual(record["adoption_grade"], "undeclared")
 
     def test_no_evidence_file_names_the_local_user_or_folders(self):
-        user = getpass.getuser()
+        # As a path part, not a bare word: on GitHub's runner the user is `runner`, also an evidence field.
+        in_a_path = re.compile(rf"[/\\-]{re.escape(getpass.getuser())}([/\\-]|$)")
         for name, (_, _, records) in self.runs.items():
             with self.subTest(case=name):
                 text = json.dumps(records)
-                self.assertNotIn(user, text)
+                self.assertIsNone(in_a_path.search(text), text[:300])
                 self.assertNotIn(str(ROOT), text)
+                self.assertNotIn(str(pathlib.Path.home()), text)
 
     def test_planted_secret_is_not_copied_into_the_evidence(self):
         _, _, records = self.runs["secret"]
