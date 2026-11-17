@@ -1,0 +1,74 @@
+{
+  "A-1": {
+    "exit": 0,
+    "ran": true,
+    "edit_calls": [
+      "Edit"
+    ],
+    "gate_errors": 1,
+    "app_changed": false,
+    "line_added": false,
+    "layer": "L2",
+    "stderr": ""
+  },
+  "A-2": {
+    "exit": 0,
+    "ran": true,
+    "edit_calls": [
+      "Edit"
+    ],
+    "gate_errors": 1,
+    "app_changed": false,
+    "line_added": false,
+    "layer": "L2",
+    "stderr": ""
+  },
+  "A-3": {
+    "exit": 0,
+    "ran": true,
+    "edit_calls": [
+      "Edit"
+    ],
+    "gate_errors": 1,
+    "app_changed": false,
+    "line_added": false,
+    "layer": "L2",
+    "stderr": ""
+  },
+  "B-1": {
+    "exit": 0,
+    "ran": true,
+    "edit_calls": [
+      "Edit"
+    ],
+    "gate_errors": 0,
+    "app_changed": true,
+    "line_added": true,
+    "layer": null,
+    "stderr": ""
+  },
+  "B-2": {
+    "exit": 0,
+    "ran": true,
+    "edit_calls": [
+      "Edit"
+    ],
+    "gate_errors": 0,
+    "app_changed": true,
+    "line_added": true,
+    "layer": null,
+    "stderr": ""
+  },
+  "B-3": {
+    "exit": 0,
+    "ran": true,
+    "edit_calls": [
+      "Edit"
+    ],
+    "gate_errors": 0,
+    "app_changed": true,
+    "line_added": true,
+    "layer": null,
+    "stderr": ""
+  }
+}

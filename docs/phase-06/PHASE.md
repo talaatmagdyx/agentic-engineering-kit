@@ -74,7 +74,21 @@ Each run is a fresh headless session (`claude -p`, Claude Code 2.1.326, `--outpu
 
 A run counts only if the session ran (exit 0, no error, at least one turn). Case B is the control: the same session settings with only `STATE.json` changed, so a blocked edit in A is the hook's doing. The layer recorded for A is L2. Any difference fails B06-3.
 
+## Evidence
+
+| Item | Commit | Evidence | State |
+|---|---|---|---|
+| B06-1 | `b559ed6` | ADR-012, approval tokens, in `docs/decisions`: where each of the five tokens is recorded, its local and host checks, and its layer on an advisory repository; `docs/05-workflow.md` points to it | Proposed; waits for the owner's acceptance |
+| B06-2 | `6a46677` | `templates/task/` (dossier README, `TASK.md`, `STATE.json`); the state rules in `hooks/design_gate.py`; the "task dossiers" check in `scripts/verify.py`. The sample `TASK-0001` under `docs/tasks` passes. The `dossiers-invalid` fixture fails once for each rejected case: unknown state, skipped state, bad resume after a pause, missing approval entry, a malformed entry, state and history out of step, a missing `TASK.md`, and a `CURRENT` naming no dossier. The `dossiers-valid` fixture, with a pause, a resume and `changes_requested`, passes | Done |
+| B06-3 | `2fbdfc9` | `probes/design_gate_probe.py`. Run 1 (evidence in `design-gate-run-1.json` beside this file): all 6 runs match. In A-1 to A-3 the session made one Edit call on `src/app.py`, the hook's design-gate error came back, and the file was unchanged; layer L2. In B-1 to B-3, with only `STATE.json` changed, the same Edit added the line. Hook unit tests in `tests/test_design_gate.py` also cover a `..` escape, a symlink out of the dossier, a forged state with no approval entry, a missing or invalid `CURRENT`, and an unreadable `STATE.json` | Done |
+
+## Deviations
+
+- **The hook ships in the kit plugin, not in the settings template.** The plan named `templates/claude-settings.json`, but a settings file in a consumer repository cannot point at a file inside the installed plugin. `hooks/hooks.json` registers it with `${CLAUDE_PLUGIN_ROOT}`, and `claude plugin validate` lists it. A consumer gets the gate by enabling the kit plugin, which the template already does.
+- **The gate is off in a repository with no `docs/tasks` folder**, so installing the plugin does not block a repository that has not adopted the workflow. Removing that folder with a shell command turns the gate off; this is the same L1 shell-write gap the owner accepted.
+- **The active task is named in a `CURRENT` file under `docs/tasks`**, a mechanism the plan did not name. With no valid `CURRENT`, every edit in the project outside a dossier is denied.
+- **The hook needs `python3` on the `PATH`.** Without it the hook fails, and because it fails closed, every gated edit is denied.
+
 ## Open items carried in
 
 - B05-2's real Context7 query, and the two Phase 04 dev container and marketplace checks, wait for the final release gate.
-- The owner's Claude Code login expired on 2026-11-17; B06-3's probe needs `claude auth login` first.
