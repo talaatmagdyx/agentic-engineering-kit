@@ -1,6 +1,6 @@
 # Phase 06 — Plan, design and ADR workflow
 
-- **Status:** proposed. Started 2026-11-17 on the owner's instruction "Approve"; nothing is built until the owner decisions below are recorded.
+- **Status:** in progress. Started 2026-11-17 on the owner's instruction "Approve"; decisions and risk acceptances confirmed the same day (see "Owner decisions").
 - **Branch:** `phase-06-design-workflow`, from `main` at `2eac874`.
 - **Repository grade:** advisory (`aek.yaml`). The owner's own account is used; the agent identity (B02-8) is still deferred, so the owner pushes.
 
@@ -54,7 +54,14 @@ An entry in `STATE.json` is a claim that the agent could write itself; only the 
 
 ## Owner decisions
 
-To be recorded before any build.
+Given by the owner on 2026-11-17, in answer to the questions below; both risk acceptances above were confirmed as drafted.
+
+| Question | Answer |
+|---|---|
+| How `design_approved` is recorded | "State entry + merged PR": a human-written approval entry in the dossier's `STATE.json` naming the approved `DESIGN.md` commit, and the design pull request merged by a human |
+| What the hook does with Bash before approval | "Record the gap": the hook gates Edit, Write and NotebookEdit; shell writes are a documented L1 gap |
+| Hook failure | "Fail closed": `onFailure: block` |
+| Where dossiers live | A `tasks/<ID>` folder under `docs` |
 
 ## Open items carried in
 
