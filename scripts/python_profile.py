@@ -49,7 +49,10 @@ def gates(target, tools_project, lock_root, files, sources, no_baseline):
         # The locked interpreter, so basedpyright never runs a `.venv/bin/python` it finds in the target.
         ("types", "basedpyright", ["basedpyright", "--outputjson", "--pythonpath", str(tools_project / ".venv" / "bin" / "python"),
                                    "--baselinefile", no_baseline, *files], True, False),
-        ("secrets", "gitleaks", ["gitleaks", "dir", ".", "--no-banner", "--redact", "--exit-code", "1"], False, False),
+        # Fed every text file in scope on stdin, from a folder outside the target: `gitleaks dir` would skip
+        # paths on its default allowlist (venv/lib/, site-packages/, vendor/, node_modules/ and more) and read
+        # the target's own .gitleaks.toml.
+        ("secrets", "gitleaks", ["gitleaks", "stdin", "--no-banner", "--redact", "--exit-code", "1"], False, False),
         ("dependency audit", "osv-scanner", ["osv-scanner", "scan", "source", "--lockfile", str(lock)], False, False),
         ("static analysis", "semgrep",
          ["semgrep", "scan", "--config", str(KIT / "profiles" / "python" / "semgrep"), "--metrics=off",
@@ -87,6 +90,21 @@ def in_scope(target):
         names = {str(p.relative_to(target)) for suffix in ("*.py", "*.pyi") for p in target.rglob(suffix)
                  if ".venv" not in p.parts}
     return sorted(f"./{name}" for name in names)
+
+
+def text_in_scope(target):
+    """Every text file git tracks or would track in the target (every file outside git, but `.venv` and
+    `.git`), joined into one stream, and how many files went into it. Binary files are left out."""
+    listed = subprocess.run(["git", "-C", str(target), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                            capture_output=True, text=True, errors="surrogateescape")
+    if listed.returncode == 0:
+        paths = [target / name for name in listed.stdout.split("\0") if name]
+    else:
+        paths = [p for p in target.rglob("*") if not {".venv", ".git"} & set(p.relative_to(target).parts)]
+    # ponytail: one stream in memory; stream it in chunks if targets grow to hundreds of megabytes.
+    texts = [data for data in (p.read_bytes() for p in sorted(paths) if p.is_file() and not p.is_symlink())
+             if b"\0" not in data[:8192]]
+    return b"\n".join(texts), len(texts)
 
 
 def stubbed(files):
@@ -153,6 +171,7 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
     shared = context(target, task_id)
     dirty = bool(git(target, "status", "--porcelain", "--", "."))
     files = in_scope(target)
+    stream, streamed = text_in_scope(target)
     sources = [name for name in files if name.endswith(".py")]
     stubs = stubbed(files)
     shadows = shadowed(target, tools_project)
@@ -176,10 +195,14 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
             status, note = "blocked", f"the target shadows installed modules: {', '.join(shadows)}"
         elif tool == "osv-scanner" and not pathlib.Path(argv[-1]).is_file():
             status, note = "blocked", "no uv.lock at or above the target in its repository, so there is nothing to audit"
+        elif tool == "gitleaks" and not streamed:
+            status, note = "blocked", "the target has no text files, so there is nothing to scan"
         elif not pathlib.Path(program).is_file():
             status, note = "blocked", f"{argv[0]} is not installed"
         else:
-            result = subprocess.run([program, *argv[1:]], cwd=target, env=env, capture_output=True)
+            # Gitleaks reads the stream from a folder outside the target, so no target config applies.
+            result = subprocess.run([program, *argv[1:]], cwd=scratch.name if tool == "gitleaks" else target, env=env,
+                                    capture_output=True, input=stream if tool == "gitleaks" else None)
             output = result.stdout + result.stderr
             status = "pass" if result.returncode == 0 else "fail"
             exit_code, digest = result.returncode, hashlib.sha256(output).hexdigest()
@@ -202,6 +225,7 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
         listed = [arg for arg in argv if arg in files]
         shown = [("<kit-owned empty baseline>" if arg == no_baseline else arg) for arg in argv if arg not in files]
         shown += [f"<{len(listed)} files>"] if listed else []
+        shown += [f"< <{streamed} text files>"] if tool == "gitleaks" else []
         records.append({**shared, "tool": tool, "command": redact(" ".join(shown)),
                         "exit_code": exit_code, "started_at": started.isoformat(timespec="milliseconds"),
                         "completed_at": completed.isoformat(timespec="milliseconds"),
