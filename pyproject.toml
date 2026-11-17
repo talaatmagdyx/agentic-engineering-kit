@@ -10,8 +10,11 @@ license = "Apache-2.0"
 dev = [
     "pymarkdownlnt==0.9.41",
     "zizmor==1.32.0",
+    "skills-ref @ git+https://github.com/agentskills/agentskills@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref",
 ]
 
 [tool.uv]
 required-version = ">=0.12"
+# Two-week rule: ignore packages uploaded after this date. Move it forward deliberately, never to today.
+exclude-newer = "2026-11-03T00:00:00Z"
 package = false

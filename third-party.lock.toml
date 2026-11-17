@@ -20,7 +20,7 @@ pin_type = "git-sha"
 pin = "83021e2be457a9b6679148719c1f6074f0ad975e"
 license = "Apache-2.0"
 status = "adopted"
-scope = "Agent Skills specification; skills-ref validator, run only in CI or the sandbox"
+scope = "Agent Skills specification; skills-ref 0.1.0 installed from the git subdirectory at this pin (not PyPI), run only in CI or the sandbox"
 permissions = "Runs locally as a validator over skill files; no network"
 attribution = "Not redistributed; Apache-2.0 notice if vendored"
 evaluation_id = "phase-00"
@@ -30,7 +30,7 @@ ships_mcp = false
 ships_mods = false
 min_host_version = ""
 owner = "project owner"
-last_evaluated = 2026-11-16
+last_evaluated = 2026-11-17
 
 [[upstream]]
 name = "anthropics/skills"
