@@ -67,9 +67,12 @@ def check_risk(repo, base, head, task_id=None, rules=None, report_only=False):
     declared = declared_class(repo, head, task_id)
     if not declared:
         return 1, f"FAIL    {note}; docs/tasks/{task_id}/TASK.md declares no risk class"
-    before = declared_class(repo, base, task_id)
-    if before and CLASSES.index(before) > CLASSES.index(floor):
-        floor, note = before, f"{note}; the base declares {before}"
+    # The base's own current task counts too, so renaming the task cannot drop the class the base declared.
+    base_task = "".join((git(repo, "cat-file", "blob", f"{base}:docs/tasks/CURRENT") or "").split())
+    for name in {task_id, base_task} - {""}:
+        before = declared_class(repo, base, name)
+        if before and CLASSES.index(before) > CLASSES.index(floor):
+            floor, note = before, f"{note}; the base declares {before} for {name}"
     if CLASSES.index(declared) < CLASSES.index(floor):
         return 1, f"FAIL    {note}; the task declares {declared}, lower than {floor}"
     return 0, f"PASS    {note}; the task declares {declared}"

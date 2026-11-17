@@ -78,6 +78,14 @@ class RiskFloor(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("the base declares high", line)
 
+    def test_renaming_the_task_does_not_drop_the_class_the_base_declared(self):
+        base = commit(self.repo, {"docs/tasks/CURRENT": "T-1\n", "docs/tasks/T-1/TASK.md": "# T-1\n\n- Risk: critical\n"})
+        head = commit(self.repo, {"docs/tasks/CURRENT": "T-2\n", "docs/tasks/T-2/TASK.md": "# T-2\n\n- Risk: medium\n",
+                                  "app.py": "x = 2\n"})
+        code, line = ci_checks.check_risk(self.repo, base, head, "T-2", self.rules)
+        self.assertEqual(code, 1)
+        self.assertIn("the base declares critical for T-1", line)
+
     def test_a_task_at_or_above_the_floor_passes_and_a_missing_class_fails(self):
         head = commit(self.repo, {"README.md": "# r2\n"})
         self.assertEqual(ci_checks.check_risk(self.repo, self.base, head, "T-1", self.rules)[0], 0)
