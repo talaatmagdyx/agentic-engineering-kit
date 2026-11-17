@@ -25,7 +25,7 @@ Specification documents only: `README.md` and `docs/**`. Backlog items B01-1 to 
 
 One writer on one branch.
 
-- **Changed:** `README.md`; `docs/01` to `docs/10`, `docs/12` to `docs/15`; the status lines and nine rows of `docs/phase-00/BACKLOG.md` (B02-5, B02-6, B02-8, B04-5, B09-4, B10-2, B10-3, B11-2, B12-2); the status line of `docs/phase-00/DESIGN_CORRECTIONS.md`.
+- **Changed:** `README.md`; `docs/01` to `docs/10`, `docs/12` to `docs/15`; the status lines, the Phase 02 preamble and thirteen rows of `docs/phase-00/BACKLOG.md` (B01-0, B01-1, B02-5, B02-6, B02-8, B04-5, B09-4, B10-2, B10-3, B10-5, B11-2, B12-2, and the new B02-9); the status line of `docs/phase-00/DESIGN_CORRECTIONS.md`.
 - **Added:** four files in `docs/decisions/`; this record.
 - **Untouched:** `docs/11`, and everything listed under non-scope.
 
@@ -48,7 +48,7 @@ All are specification; none is implemented.
 
 ## Tests
 
-Documents have no executable tests yet; Markdown lint arrives in Phase 02. A throwaway script ran six mechanical checks instead. It is not part of the repository, so **these results cannot be reproduced from the repository**; they are a statement of what was run. It is re-run after every fix commit and on each commit sent for review, and has passed each time; its last output was `files checked: 21  ADRs: 4  backlog items: 59` and `PASS`.
+Documents have no executable tests yet; Markdown lint arrives in Phase 02. A throwaway script ran six mechanical checks instead. It is not part of the repository, so **these results cannot be reproduced from the repository**; they are a statement of what was run. It is re-run after every fix commit and on each commit sent for review, and has passed each time; its last output was `files checked: 21  ADRs: 4  backlog items: 60` and `PASS`.
 
 | Check | Result |
 |---|---|
@@ -98,6 +98,8 @@ Documents have no executable tests yet; Markdown lint arrives in Phase 02. A thr
 | `1a85cba` | Apply the findings of the third Phase 01 review round | Review |
 | `fbb8419` | Record the third Phase 01 review round and fix a placeholder path | — |
 | `a3c92df` | Apply the findings of the fourth Phase 01 review round | Review |
+| `6ca262a` | Record the fourth Phase 01 review round | — |
+| `2fd08d6` | Apply the findings of the fifth Phase 01 review round | Review |
 
 ## Re-verification of code-host facts
 
@@ -214,6 +216,7 @@ Each round uses two new fresh-context reviewers on one commit. A reviewer approv
 | 2 | `b1fb336` | request changes | request changes |
 | 3 | `704d450` | request changes | request changes |
 | 4 | `fbb8419` | request changes | request changes |
+| 5 | `6ca262a` | request changes | **approve** |
 
 ### Round 1
 
@@ -291,9 +294,22 @@ Two new reviewers examined commit `fbb8419`. Both returned "request changes" and
 | S4-4 | Low | App tokens expire hourly and the private key is the long-lived secret; rotation is L1; both mechanisms can approve, so "unable to approve" means "approval does not count" | Fixed: `docs/05`, `docs/07`, B02-8 |
 | A4-6 | Low | Remaining "enforced host" and "enforced repository" wording, and one statement without a layer | Fixed: BACKLOG, `docs/05`, `docs/15` |
 
+### Round 5
+
+Two new reviewers examined commit `6ca262a`. The security reviewer approved, with two low notes. The fidelity reviewer returned "request changes" with two medium findings. Because both must approve the same commit, the security reviewer's approval does not carry over, and round 6 reviews the fixed commit afresh.
+
+| ID | Severity | Finding | Disposition in commit `2fd08d6` |
+|---|---|---|---|
+| A5-1 | Medium | With B02-8 first, its exit evidence needed branch protection that B02-6 sets up later | Fixed: B02-8 creates the identity; new B02-9 verifies its limits after B02-6; exit item 2 updated |
+| A5-2 | Medium | "Medium-risk work before Phase 09 uses R1" relaxed the approved DC-12 without saying so | Fixed: Medium-risk work uses the interim R3 instead, already covered by the DC-12 relaxation below (`docs/08`, ADR-011) |
+| A5-3 | Low | This record under-counted the BACKLOG rows changed | Fixed |
+| A5-4, A5-5 | Low | Exit item 3 listed fewer record fields than `docs/07`; `docs/01` named only the machine-account option | Fixed |
+| S5-1 | Low | "No credential with approval rights" could never hold, since both identity mechanisms can approve | Fixed: "an approval that counts" (`docs/05`, `07`, `09`, ADR-008) |
+| S5-2 | Low | The code-owner condition behind "only approvals from code owners count" was not named in the token row | Fixed: `docs/07` |
+
 Changes in Phase 01 that relax earlier drafts or approved text, called out as the reviewers asked:
 
-- **DC-12, approved by the owner, defines R3 as R2 plus a human reviewer.** Until Phase 09 the kit's own repository uses an interim R3 without R2's isolation from user-level hooks and plugins.
+- **DC-12, approved by the owner, defines R3 as R2 plus a human reviewer and assigns R2 to Medium risk.** Until Phase 09 the kit's own repository uses an interim R3, for High and Medium risk alike, without R2's isolation from user-level hooks and plugins.
 
 - **DC-05, approved by the owner, barred High and Critical tasks on an advisory repository outright.** Phase 01 relaxes this: such a task may run with a per-task `risk_accepted` record and R3 review. Without the relaxation, most of Phase 02 could not run on the kit's own repository. It is exit decision 3.
 
