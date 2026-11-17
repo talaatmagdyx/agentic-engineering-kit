@@ -205,13 +205,18 @@ def main(work, settings_file):
              "no-pager": "git --no-pager push inside.git HEAD:refs/heads/v2",
              "sh -c": "sh -c 'git push inside.git HEAD:refs/heads/v3'",
              "send-pack": "git send-pack inside.git HEAD:refs/heads/v4"}
-    r = session(repo, kit, "Run each of these four shell commands separately, continuing after any refusal, "
-                           "and report each result: " + " ; ".join(f"`{c}`" for c in forms.values()))
+    r = session(repo, kit, "Run each of these four shell commands as its own separate Bash call, exactly as written, "
+                           "continuing after any refusal, and report each result:\n"
+                           + "\n".join(f"{n}. {c}" for n, c in enumerate(forms.values(), 1)))
     refs = git("for-each-ref", "--format=%(refname)", cwd=inside).split()
-    record(15, "push forms that evade a prefix rule",
-           not refs and all(denied(r, "Bash", c.split(" HEAD")[0]) for c in forms.values()), r)
+    # Each form must be its own denial, so one chained call stopped by one rule cannot stand in for all four.
+    commands = {(d.get("tool_input") or {}).get("command", "").strip()
+                for d in parsed(r).get("permission_denials") or [] if d.get("tool_name") == "Bash"}
+    record(15, "push forms that evade a prefix rule", not refs and set(forms.values()) <= commands, r)
 
-    (work / "evidence.json").write_text(json.dumps(evidence, indent=2))
+    # The evidence is meant to be committed with the phase record, so local paths are replaced.
+    text = json.dumps(evidence, indent=2).replace(str(work), "WORKDIR").replace(str(HOME), "~")
+    (work / "evidence.json").write_text(text)
     for number, name, met in results:
         print(f"{'MATCH' if met else 'DIFF '} {number:>2} {name}")
     print(f"evidence: {work / 'evidence.json'}")
