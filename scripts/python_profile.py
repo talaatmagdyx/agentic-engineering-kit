@@ -136,7 +136,10 @@ def contracts_checked(output):
     return int(found[1]) + int(found[2]) if found else None
 
 
-def redact(text):
+def redact(text, *named):
+    """Replace the run's own folders, then the home folder, so the evidence names no local path or user."""
+    for path, label in sorted(((str(p), label) for p, label in named), key=lambda item: -len(item[0])):
+        text = text.replace(path, label)
     return text.replace(HOME, "~")
 
 
@@ -177,6 +180,9 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
     dirty = bool(git(target, "status", "--porcelain", "--", "."))
     files = in_scope(target)
     stream, streamed = text_in_scope(target)
+    # Longest first; on a tie the earlier wins, so the kit is named `<kit>` when it is also the tools project.
+    folders = [(target, "<target>"), (KIT, "<kit>"), (tools_project, "<tools>"),
+               (pathlib.Path(tempfile.gettempdir()).resolve(), "<tmp>")]
     sources = [name for name in files if name.endswith(".py")]
     stubs = stubbed(files)
     shadows = shadowed(target, tools_project)
@@ -212,7 +218,7 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
             status = "pass" if result.returncode == 0 else "fail"
             exit_code, digest = result.returncode, hashlib.sha256(output).hexdigest()
             lines = [line for line in output.decode(errors="replace").splitlines() if line.strip()]
-            note = "" if status == "pass" or not lines else redact(lines[-1])[:200]
+            note = "" if status == "pass" or not lines else redact(lines[-1], *folders)[:200]
             count = checked(tool, result.stdout)
             expected = len(files) if tool == "basedpyright" else len(sources)
             if tool in ("basedpyright", "semgrep") and count != expected:
@@ -234,7 +240,7 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
         shown = [("<kit-owned empty baseline>" if arg == no_baseline else arg) for arg in argv if arg not in files]
         shown += [f"<{len(listed)} files>"] if listed else []
         shown += [f"< <{streamed} files>"] if tool == "gitleaks" else []
-        records.append({**shared, "tool": tool, "command": redact(" ".join(shown)),
+        records.append({**shared, "tool": tool, "command": redact(" ".join(shown), *folders),
                         "exit_code": exit_code, "started_at": started.isoformat(timespec="milliseconds"),
                         "completed_at": completed.isoformat(timespec="milliseconds"),
                         "artifact_sha256": digest, "status": status, "notes": note})

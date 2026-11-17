@@ -2,6 +2,7 @@
 
 Usage: uv run python -P scripts/verify.py [--root PATH]
        uv run python -P scripts/verify.py --profile python --target DIR --evidence FILE
+       uv run python -P scripts/verify.py --simplifier-parity TASK_BASE --target DIR --evidence FILE
 
 Exit code 0 when every check passes, 1 when any check fails. A check that cannot run
 (for example a missing tool) fails; it is never reported as passing.
@@ -178,7 +179,7 @@ def check_grade(root, _files):
 # ponytail: allowlist per folder; widen it when a new script or test helper is added.
 IMPORT_PATH_ALLOWLIST = {
     "tests": (re.compile(r"test_\w+\.py"), {"fixtures", "__pycache__"}),
-    "scripts": (re.compile(r"(verify|python_profile)\.py"), {"__pycache__"}),
+    "scripts": (re.compile(r"(verify|python_profile|simplifier_parity)\.py"), {"__pycache__"}),
 }
 
 
@@ -486,7 +487,16 @@ if __name__ == "__main__":
     parser.add_argument("--evidence", type=pathlib.Path, help="with --profile: where to write the evidence file")
     parser.add_argument("--tools-project", type=pathlib.Path, help="with --profile: the uv project whose lock pins the tools")
     parser.add_argument("--task", help="with --profile: the task dossier's ID")
+    parser.add_argument("--simplifier-parity", metavar="TASK_BASE",
+                        help="check the uncommitted simplification against the task that started at TASK_BASE")
     args = parser.parse_args()
+    if args.simplifier_parity:
+        if not args.target or not args.evidence:
+            parser.error("--simplifier-parity needs --target and --evidence")
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+        import simplifier_parity  # pyright: ignore[reportMissingImports]
+        sys.exit(simplifier_parity.run(args.target, args.simplifier_parity, args.evidence,
+                                       args.tools_project or simplifier_parity.profile.KIT))
     if args.profile:
         if not args.target or not args.evidence:
             parser.error("--profile needs --target and --evidence")

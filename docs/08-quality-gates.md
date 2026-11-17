@@ -39,7 +39,14 @@ Local `EVIDENCE.json` and `FINDINGS.json` are written inside the agent's own wri
 
 Only after original implementation tests pass. Limit edits to changed code, ban semantic changes, require explicit scope and output diff, rerun tests after simplification. If it changes public behavior, SQL, concurrency, security controls or hot paths, treat as a new implementation revision and review it accordingly.
 
-The kit's `code-simplification` skill is the requirement on every agent host; a host's bundled simplifier may be used as an accelerator. The simplifier may not modify tests, and evidence records the agent host's version. The control is the parity gate: the deterministic step re-runs the tests.
+The kit's `code-simplification` skill is the requirement on every agent host; a host's bundled simplifier may be used as an accelerator. The control is the parity gate, `scripts/verify.py --simplifier-parity <task base> --target <dir> --evidence <file>`, run on the uncommitted simplification:
+
+- **Scope:** the simplification may modify only files the task changed (task base to `HEAD`), never a test file, and may not add, delete or rename a file.
+- **Parity:** the Python profile runs on `HEAD` as committed, in a temporary worktree, and on the simplification; both must pass every gate.
+- **Revert:** if the scope or a gate fails and `HEAD` passed, every path the simplification touched is restored and every file it added is removed. If `HEAD` itself does not pass, nothing is judged (`blocked`).
+- **Evidence:** both runs' records, a scope record and a parity record naming the agent host's version.
+
+The gate is L2 locally: the agent could skip it or edit the files after it. It is L3 only where CI re-runs it on an enforced-grade repository (Phase 10).
 
 ## Independent review protocol
 

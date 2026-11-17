@@ -4,6 +4,7 @@ Run: uv run python -P -m unittest discover -s tests
 Needs gitleaks and osv-scanner on PATH; without them their gates are `blocked` and these tests fail.
 """
 import concurrent.futures
+import getpass
 import json
 import os
 import py_compile
@@ -328,6 +329,14 @@ class PythonProfile(unittest.TestCase):
                     self.assertLessEqual(record["started_at"], record["completed_at"])
                     self.assertEqual(record["commit_sha"], None)  # the copies are outside any repository
                     self.assertEqual(record["adoption_grade"], "undeclared")
+
+    def test_no_evidence_file_names_the_local_user_or_folders(self):
+        user = getpass.getuser()
+        for name, (_, _, records) in self.runs.items():
+            with self.subTest(case=name):
+                text = json.dumps(records)
+                self.assertNotIn(user, text)
+                self.assertNotIn(str(ROOT), text)
 
     def test_planted_secret_is_not_copied_into_the_evidence(self):
         _, _, records = self.runs["secret"]

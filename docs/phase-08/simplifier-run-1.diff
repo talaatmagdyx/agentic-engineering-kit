@@ -1,0 +1,24 @@
+diff --git a/orders/domain.py b/orders/domain.py
+index 986a83a..9495912 100644
+--- a/orders/domain.py
++++ b/orders/domain.py
+@@ -19,13 +19,10 @@ def total_cents(order: Order) -> int:
+ 
+ def discount_cents(total: int, is_member: bool) -> int:
+     """A member's discount: a tenth over 100.00, a twentieth over 50.00, otherwise none."""
+-    if is_member:
+-        if total > 10000:
+-            return total // 10
+-        else:
+-            if total > 5000:
+-                return total // 20
+-            else:
+-                return 0
+-    else:
++    if not is_member:
+         return 0
++    if total > 10000:
++        return total // 10
++    if total > 5000:
++        return total // 20
++    return 0
