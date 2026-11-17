@@ -44,4 +44,4 @@ license: Apache-2.0
 
 ## Permissions
 
-Reading tools only: `Read`, `Grep`, `Glob`. No edits, no shell, no network. At R2 the run has no project or user settings, hooks, MCP servers or plugins.
+Reading tools only: `Read`, `Grep`, `Glob`. No edits, no shell, no network. At R2 the run is `scripts/verify.py --review-r2`, which turns off `CLAUDE.md`, skills, plugins, hooks, MCP servers and settings files (`docs/08`); the caller writes the ledger.

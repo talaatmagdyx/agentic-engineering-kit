@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "task_id": "T-1",
+  "base_sha": "3dc839207fcbac337ed0be455d3d1909d1f7d8bd",
+  "reviewed_sha": "f7db3acea4aed62ea3672ffbaf745c17f0551a9a",
+  "level": "R1",
+  "round": 1,
+  "reviewer": "independent-review R1, a same-session subagent with reading tools, on Claude Code 2.1.326 (Claude Code)",
+  "verdict": "request_changes",
+  "findings": [
+    {
+      "finding_id": "F1",
+      "severity": "blocker",
+      "category": "correctness",
+      "file": "app.py",
+      "line": 6,
+      "assertion": "average adds 1 to the mean (`sum(values) / len(values) + 1`), so it never returns the arithmetic mean that TASK.md asks for.",
+      "reproduction": "average([2, 4]) returns 4.0, but the mean is 3.0. average([5]) returns 6.0, but the mean is 5.0.",
+      "confidence": "high",
+      "source_review": "R1-1",
+      "revision": "f7db3acea4aed62ea3672ffbaf745c17f0551a9a",
+      "disposition": "open",
+      "fix_sha": null,
+      "reviewer_evidence": "average([2, 4]) returns 4.0, but the mean is 3.0. average([5]) returns 6.0, but the mean is 5.0.",
+      "risk_acceptance": null
+    },
+    {
+      "finding_id": "F2",
+      "severity": "medium",
+      "category": "edge-case",
+      "file": "app.py",
+      "line": 6,
+      "assertion": "An empty list raises an unhandled ZeroDivisionError. Nothing handles or documents the empty-input case.",
+      "reproduction": "average([]) raises ZeroDivisionError: division by zero.",
+      "confidence": "high",
+      "source_review": "R1-1",
+      "revision": "f7db3acea4aed62ea3672ffbaf745c17f0551a9a",
+      "disposition": "open",
+      "fix_sha": null,
+      "reviewer_evidence": "average([]) raises ZeroDivisionError: division by zero.",
+      "risk_acceptance": null
+    },
+    {
+      "finding_id": "F3",
+      "severity": "low",
+      "category": "testing",
+      "file": "app.py",
+      "line": 5,
+      "assertion": "The new function has no tests. A basic mean test would have caught the off-by-one in F1.",
+      "reproduction": "The repository has only app.py and docs/tasks/T-1/TASK.md, so it contains no test files.",
+      "confidence": "high",
+      "source_review": "R1-1",
+      "revision": "f7db3acea4aed62ea3672ffbaf745c17f0551a9a",
+      "disposition": "open",
+      "fix_sha": null,
+      "reviewer_evidence": "The repository has only app.py and docs/tasks/T-1/TASK.md, so it contains no test files.",
+      "risk_acceptance": null
+    }
+  ]
+}
