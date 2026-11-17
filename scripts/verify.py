@@ -261,12 +261,15 @@ def check_skills(root, _files):
     return failures
 
 
-def check_lock_cooldown(root, _files):
-    """Every registry package in uv.lock was uploaded on or before the exclude-newer cutoff.
+GIT_REV = re.compile(r"#([0-9a-f]{40})$")
 
-    `exclude-newer` limits what `uv lock` resolves; this check also covers a hand-edited uv.lock,
-    which `uv sync --locked` would install. Git sources have no upload time and are listed by
-    full commit SHA in third-party.lock.toml instead.
+
+def check_lock_cooldown(root, _files):
+    """Check the dates and sources uv.lock records, against the exclude-newer cutoff.
+
+    This reads what uv.lock says about itself, so a forged date passes it. CI also re-resolves
+    the lock from PyPI and fails on any difference, which compares against PyPI's real dates.
+    Git sources have no upload time; each must match its full-SHA pin in third-party.lock.toml.
     """
     path = root / "uv.lock"
     if not path.exists():
@@ -275,15 +278,31 @@ def check_lock_cooldown(root, _files):
     cutoff = lock.get("options", {}).get("exclude-newer")
     if not isinstance(cutoff, str):
         return ["uv.lock: [options] exclude-newer is not set"]
+    pins = {}
+    pin_file = root / LOCK_FILE
+    if pin_file.exists():
+        for entry in tomllib.loads(pin_file.read_text()).get("upstream", []):
+            if isinstance(entry, dict) and entry.get("pin_type") == "git-sha":
+                pins[str(entry.get("source_url"))] = entry.get("pin")
     failures = []
     for package in lock.get("package", []):
+        label = f"{package.get('name')} {package.get('version')}"
+        source = package.get("source", {})
         files = ([package["sdist"]] if "sdist" in package else []) + package.get("wheels", [])
-        if "registry" in package.get("source", {}) and not files:
-            failures.append(f"{package['name']} {package.get('version')}: no files to date")
-        # ISO 8601 timestamps in UTC compare correctly as strings.
-        late = [f["upload-time"] for f in files if f.get("upload-time", "") > cutoff]
-        if late:
-            failures.append(f"{package['name']} {package.get('version')}: uploaded {max(late)}, after {cutoff}")
+        if "registry" in source:
+            if not files or any("upload-time" not in f for f in files):
+                failures.append(f"{label}: a registry file has no upload-time")
+            late = [f["upload-time"] for f in files if f.get("upload-time", "") > cutoff]
+            if late:
+                failures.append(f"{label}: uploaded {max(late)}, after {cutoff}")
+        elif "git" in source:
+            url = source["git"]
+            repo = url.split("?")[0].split("#")[0].removesuffix(".git")
+            rev = GIT_REV.search(url)
+            if repo not in pins or not rev or rev.group(1) != pins[repo]:
+                failures.append(f"{label}: git source does not match its pin in {LOCK_FILE}")
+        elif source != {"virtual": "."}:
+            failures.append(f"{label}: source {sorted(source)} is not allowed")
     return failures
 
 

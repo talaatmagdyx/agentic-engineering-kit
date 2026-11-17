@@ -184,6 +184,16 @@ class SkillChecks(unittest.TestCase):
             ["new-pkg 1.0: uploaded 2026-11-06T13:00:00Z, after 2026-11-03T00:00:00Z"],
         )
 
+    def test_lock_cooldown_rejects_undated_url_and_unpinned_git_sources(self):
+        self.assertEqual(
+            verify.check_lock_cooldown(FIXTURES / "lock-bad-sources", []),
+            [
+                "undated 1.0: a registry file has no upload-time",
+                "direct-url 1.0: source ['url'] is not allowed",
+                "moved-git 0.1.0: git source does not match its pin in third-party.lock.toml",
+            ],
+        )
+
     def test_repository_lock_meets_the_cutoff(self):
         self.assertEqual(verify.check_lock_cooldown(ROOT, []), [])
 

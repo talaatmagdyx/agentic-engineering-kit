@@ -42,4 +42,4 @@ Do not invoke it for pure domain logic; it is not blocked when Context7 is unava
 
 ## Permissions
 
-The Context7 MCP tools and reading tools only; no edit tools (`docs/04`, Researcher). The caller writes the ledger. The only network access it needs is the configured Context7 MCP endpoint; MCP calls are not filtered by the sandbox (`docs/07`). No code changes, no package installation.
+The Context7 MCP tools and reading tools only; no edit tools (`docs/04`, Researcher). The caller writes the ledger. Network access is the configured Context7 MCP endpoint and `WebFetch` of official upstream documentation, the latter limited by `WebFetch` domain rules (L2). MCP calls are not filtered by the sandbox (`docs/07`). No code changes, no package installation.
