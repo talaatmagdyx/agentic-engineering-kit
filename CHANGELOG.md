@@ -4,9 +4,11 @@ The kit has no release yet. Each entry is a completed phase; commit SHAs refer t
 
 ## Unreleased
 
-### Phase 02 — Repository foundation (in progress)
+### Phase 02 — Repository foundation (2026-11-17)
 
 - Added `LICENSE` (Apache-2.0), `SECURITY.md`, `CONTRIBUTING.md` and this file.
+- Added `scripts/verify.py` with seven checks, the `verify` CI workflow, `third-party.lock.toml`, `aek.yaml` (advisory grade) and strict agent settings.
+- Approved by the owner on 2026-11-17 after seven independent review rounds. Approved commit `a124cdf`; exit record `docs/phase-02/REVIEW.md`. Agent identity (B02-8, B02-9) deferred.
 
 ### Phase 01 — Requirements, boundaries and threat model (2026-11-17)
 

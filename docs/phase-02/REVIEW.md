@@ -56,3 +56,12 @@ Run on 2026-11-17 by the agent at the owner's request ("Yes you can processed"),
 | 5. Shell write to a guarded path refused | **Pass**, against `tests/sandbox-probe.txt` rather than `aek.yaml` so a failure would harm nothing: `operation not permitted: tests/sandbox-probe.txt`; the file was not created |
 
 B02-7 is evidenced except for check 4. The same sessions also ran the owner's user-level Ponytail hooks, as residual risk 2 above anticipates.
+
+## Exit decision
+
+Given by the owner on 2026-11-17: "Acknowledge and approve". **Phase 02 is closed.**
+
+- The two scope deviations are acknowledged: B02-4 also added zizmor 1.32.0 as a locked dev dependency, and B02-6 also added the grade check and its tests to the gate code.
+- Owner check 4, that auto mode is absent from the Shift+Tab cycle, remains open for the owner to run in an interactive session.
+- B02-8 and B02-9, the agent identity, carry forward until the owner creates the identity.
+- Draft pull request #1 stays open and unmerged; merging is a separate owner decision.
