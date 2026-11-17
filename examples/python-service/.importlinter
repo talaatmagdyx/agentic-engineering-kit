@@ -1,0 +1,10 @@
+[importlinter]
+root_package = orders
+
+[importlinter:contract:layers]
+name = Adapters depend on ports, ports on the domain, never the reverse
+type = layers
+layers =
+    orders.adapters
+    orders.ports
+    orders.domain

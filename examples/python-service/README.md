@@ -1,3 +1,11 @@
-# Python profile reference task
+# Python profile reference service
 
-A disposable example Python service should be used to verify AEK rather than testing against production code. It should contain one pure domain function, one mockable persistence port, one adapter and one API endpoint. The golden task deliberately includes a flawed implementation so reviewers and gate tests detect a regression, a type error and an unsafe SQL identifier. This documentation package does not claim that the example service or validation harness has been implemented.
+A disposable service the kit runs its Python profile against, so the gates are proved on something other than production code. It has one pure domain function (`orders/domain.py`), one port (`orders/ports.py`) and one SQLite adapter (`orders/adapters.py`), with tests. It has no API endpoint and no dependencies of its own; the tools come from the kit's lock.
+
+Run the profile from the kit root:
+
+```bash
+uv run --locked python -I scripts/verify.py --profile python --target examples/python-service --evidence evidence.json
+```
+
+The gate definitions here are the project's own: `ruff.toml`, `pyrightconfig.json` (basedpyright in Pyright's standard mode) and `.importlinter` (the layer contract). The Semgrep rules are the kit's, in `profiles/python/semgrep`.

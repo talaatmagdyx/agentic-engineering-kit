@@ -1,0 +1,11 @@
+# Written for this kit (Apache-2.0). The kit ships none of Semgrep's own registry rules.
+rules:
+  - id: aek-sql-built-from-strings
+    languages: [python]
+    severity: ERROR
+    message: SQL is built from an f-string, concatenation or format call; pass values as query parameters and take identifiers from a fixed list.
+    pattern-either:
+      - pattern: $DB.execute(f"...", ...)
+      - pattern: $DB.execute($A + $B, ...)
+      - pattern: $DB.execute($S.format(...), ...)
+      - pattern: $DB.execute($S % $ARGS, ...)
