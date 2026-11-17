@@ -1,6 +1,6 @@
 # Phase 07 — Python profile and local deterministic gates
 
-- **Status:** proposed. Started 2026-11-17 on the owner's instruction "please merge and start phase 07"; nothing is built until the owner decisions below are recorded.
+- **Status:** in progress. Started 2026-11-17 on the owner's instruction "please merge and start phase 07"; decisions and risk acceptances confirmed the same day (see "Owner decisions").
 - **Branch:** `phase-07-python-profile`, from `main` at `6a9a3d2`.
 - **Repository grade:** advisory (`aek.yaml`). The owner's own account is used; the agent identity (B02-8) is still deferred, so the owner pushes.
 
@@ -52,7 +52,13 @@ The gates run against a small reference service under `examples/python-service` 
 
 ## Owner decisions
 
-To be recorded before any build.
+Given by the owner on 2026-11-17, in answer to the questions below; the risk acceptances above were confirmed as drafted.
+
+| Question | Answer |
+|---|---|
+| Type checker | "basedpyright": the Pyright fork pinned in `uv.lock`, run in Pyright's standard mode. This deviates from DC-16's "keep Pyright" |
+| How OSV-Scanner runs | "Online": it queries osv.dev each run and sends package names and versions only |
+| Download of `osv-scanner_darwin_arm64` v2.7.0 (55.3 MB) to the session scratchpad | "Yes, download it", verified against the release's `SHA256SUMS` before it runs |
 
 ## Open items carried in
 
