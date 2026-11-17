@@ -24,7 +24,7 @@ Specification documents only: `README.md` and `docs/**`. No change to `CLAUDE.md
 
 ## Phase 02 — Repository foundation
 
-B02-8 runs first. Until the agent identity exists the owner would author the pull requests for B02-2 to B02-7, and could not then approve them (`docs/07`, security exception process).
+B02-8 runs first. Until the agent identity exists the owner would author the pull requests for B02-2 to B02-7, and could not then approve them (`docs/07`, security exception process). B02-9, which verifies the identity's limits, runs after B02-6 because it needs the protection B02-6 sets up.
 
 | ID | Item | Source | Exit evidence |
 |---|---|---|---|
@@ -35,7 +35,8 @@ B02-8 runs first. Until the agent identity exists the owner would author the pul
 | B02-5 | Third-party lock file with the pins from RESEARCH section 4 and from `docs/phase-01/PHASE.md`, and the `pin_type`, `min_host_version` and hooks/MCP/mods fields | DC-09 | `verify` rejects a malformed lock fixture |
 | B02-6 | Protect the default branch and the three path groups in DC-05 with whatever the chosen host and plan provide (RESEARCH 8.3). Declare the kit repository's own adoption grade. The kit repository is private on GitHub Free, where none of these protections exist, so it is declared advisory (`docs/01`) | DC-05 | Enforced-grade repository: a direct push to the default branch is rejected, a pull request with a failing required check cannot be merged, and a change to a protected path cannot merge without its owner's approval. Advisory repository: the grade is declared and its consequences recorded |
 | B02-7 | Strict settings file for agents working on the kit itself: sandbox recipe, auto and bypass modes disabled | DC-14, DC-19 | An unsandboxed retry is refused, and a new session does not start in auto mode |
-| B02-8 | Agent identity for push model P2: a separate non-admin account or app with write access, whose approval does not count. Until it exists the owner pushes | DC-03 | Its push to the default branch is rejected and its approval does not count. The token mechanism is chosen and recorded: a GitHub App installed on this repository only, with its permission set recorded and no Administration permission, or a classic token of a machine account that is a collaborator on this repository alone. The token is stored outside the repository and its rotation is recorded. The first part cannot be shown while the kit repository is private on GitHub Free; the owner decides at the Phase 01 exit gate whether to change the plan or accept that risk |
+| B02-8 | Agent identity for push model P2: a separate non-admin account or app with write access, whose approval does not count. Until it exists the owner pushes | DC-03 | The identity exists with write access and no admin rights. The token mechanism is chosen and recorded: a GitHub App installed on this repository only, with its permission set recorded and no Administration permission, or a classic token of a machine account that is a collaborator on this repository alone. The token is stored outside the repository and its rotation is recorded |
+| B02-9 | After B02-6, verify the agent identity's limits | DC-03, DC-05 | Its push to the default branch is rejected and its approval does not count. Neither can be shown while the kit repository is private on GitHub Free; the owner decides at the Phase 01 exit gate whether to change the plan or accept that risk |
 
 ## Phase 03 — Portable skills contract and validation
 

@@ -20,7 +20,7 @@ Where each approval is recorded, and which enforcement layer backs it, is define
 
 The agent pushes feature branches under its own identity: non-admin, whose approval does not count, never the developer's account. The developer approves the agent's pull request. That approval proves a human reviewed the change. It is not a second pair of eyes, because the approver also directed the agent. Until the agent identity exists, the developer pushes.
 
-Server-side protection of the default branch is the control that counts. It is authoritative only while no credential the agent can reach has admin, bypass or approval rights on the repository. On a repository without branch protection, nothing on the host stops the agent identity pushing to the default branch or merging its own pull request; `merge_approved` is then L1.
+Server-side protection of the default branch is the control that counts. It is authoritative only while no credential the agent can reach has admin or bypass rights, or an approval that counts on the repository. On a repository without branch protection, nothing on the host stops the agent identity pushing to the default branch or merging its own pull request; `merge_approved` is then L1.
 
 ## Exact work protocol
 

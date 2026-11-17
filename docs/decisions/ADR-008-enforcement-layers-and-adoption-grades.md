@@ -14,7 +14,7 @@
   3. Name three enforcement layers and grade each repository by what its host can actually block.
 - **Decision and why:** option 3.
   - Layers: L1 advisory (instructions), L2 local best effort (permission rules, hooks, sandbox, role tool lists), L3 authoritative (branch protection and CI on the code host, organisation-managed agent settings). Every control names its layer, and only L3 may be called blocking.
-  - Grades: each repository declares **enforced** or **advisory** in `aek.yaml`. The grade is a human attestation, read by CI from the base branch and never from the pull request. Enforced means the host blocks merges, dismisses approvals when new commits are pushed, protects the CI, policy and gate-definition path groups, and no credential the agent can reach has admin, bypass or approval rights. The grade is that of the weakest path group. `verify` fails when the grade is undeclared.
+  - Grades: each repository declares **enforced** or **advisory** in `aek.yaml`. The grade is a human attestation, read by CI from the base branch and never from the pull request. Enforced means the host blocks merges, dismisses approvals when new commits are pushed, protects the CI, policy and gate-definition path groups, and no credential the agent can reach has admin or bypass rights, or an approval that counts. The grade is that of the weakest path group. `verify` fails when the grade is undeclared.
   - Option 1 keeps a claim the evidence contradicts. Option 2 excludes most consumers, including the kit's own repository.
 - **Positive consequences:** the kit works on any plan; every claim is checkable; the route from advisory to enforced is explicit.
 - **Negative consequences and new risks:**

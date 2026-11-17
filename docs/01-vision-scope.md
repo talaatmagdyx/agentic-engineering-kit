@@ -58,7 +58,7 @@ What follows from them:
 
 - **The kit's own repository is advisory grade** (`docs/09`). A private repository on GitHub Free has no branch protection, rulesets or code owners. It becomes protectable on GitHub Pro, in an organisation, or as a public repository, and even then a sole owner can switch the protection off. Until then the agent's machine account, having write access, can push to the default branch and merge its own pull request. Only instructions and local best-effort rules stand in the way.
 - **Every local control is L2** (`docs/07`), because no Claude plan can be assumed. Managed settings are optional hardening.
-- **The agent identity is a required build item.** GitHub's terms allow one free machine account per person, and a collaborator on a personal private repository gets write access only.
+- **The agent identity is a required build item.** It is either a GitHub App installed on this repository, or a machine account: GitHub's terms allow one free machine account per person, and a collaborator on a personal private repository gets write access only.
 - **Only the owner's own repositories can consume the kit's CI gates until Phase 10 decides where the kit lives.** A private personal repository can share CI workflows only with the same owner's other private repositories, and Bitbucket imports pipeline definitions only inside one workspace, by branch or tag. The Phase 12 pilot depends on that decision.
 - **Organisation-level required workflows are documented for GitHub Enterprise only.** Treat them as unavailable on GitHub Team.
 
