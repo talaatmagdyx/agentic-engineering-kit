@@ -3,11 +3,17 @@
 Used through `scripts/verify.py --profile python --target DIR --evidence FILE`. Python tools come
 from the locked environment of the tools project (the kit by default; a consumer passes its own
 with --tools-project). Gitleaks and OSV-Scanner are binaries found on PATH. A gate whose tool is
-absent is recorded as `blocked`, never `pass`, and the run fails. So is a gate with nothing to check:
-a target with no Python files, or no `uv.lock` at or above it.
+absent is recorded as `blocked`, never `pass`, and the run fails. So is a gate with nothing to check
+(a target with no Python files, or no `uv.lock` at or above it), and a gate whose tool reports checking
+fewer files than are in scope.
+
+In scope are the Python files git tracks or would track in the target (all of them outside git). They are
+named explicitly to Ruff, basedpyright and Semgrep, so the tools' own default excludes (`build/`,
+`node_modules/`, hidden folders, large files) cannot leave code unchecked.
 """
 import datetime
 import hashlib
+import importlib.machinery
 import json
 import os
 import pathlib
@@ -26,7 +32,7 @@ GRADE = re.compile(r"^adoption_grade:\s*(enforced|advisory)\s*(?:#.*)?$", re.M)
 HOME = str(pathlib.Path.home())
 
 
-def gates(target, tools_project, lock_root):
+def gates(target, tools_project, lock_root, files):
     """(gate name, tool, argv, locked, loads_target) in run order. A locked gate's program must come
     from the tools project's locked environment, never from elsewhere on PATH. A gate that loads
     modules from the target runs last and is refused when the target shadows an installed module."""
@@ -35,14 +41,14 @@ def gates(target, tools_project, lock_root):
     lock = next((d / "uv.lock" for d in folders if (d / "uv.lock").is_file()), target / "uv.lock")
     return [
         ("locked sync", "uv", ["uv", "sync", "--locked", "--project", str(tools_project)], False, False),
-        ("lint", "ruff", ["ruff", "check", "--no-cache", "."], True, False),
-        ("format", "ruff", ["ruff", "format", "--check", "--no-cache", "."], True, False),
-        ("types", "basedpyright", ["basedpyright"], True, False),
+        ("lint", "ruff", ["ruff", "check", "--no-cache", "--no-force-exclude", *files], True, False),
+        ("format", "ruff", ["ruff", "format", "--check", "--no-cache", "--no-force-exclude", *files], True, False),
+        ("types", "basedpyright", ["basedpyright", "--outputjson", *files], True, False),
         ("secrets", "gitleaks", ["gitleaks", "dir", ".", "--no-banner", "--redact", "--exit-code", "1"], False, False),
         ("dependency audit", "osv-scanner", ["osv-scanner", "scan", "source", "--lockfile", str(lock)], False, False),
         ("static analysis", "semgrep",
          ["semgrep", "scan", "--config", str(KIT / "profiles" / "python" / "semgrep"), "--metrics=off",
-          "--disable-version-check", "--error", "--quiet", "."], True, False),
+          "--disable-version-check", "--error", "--quiet", "--max-target-bytes=0", "--json", *files], True, False),
         # The last two put the target on the import path, so its code can run inside the tool. They come
         # after every other gate, so that code cannot tamper with a tool that has yet to run.
         ("import contracts", "import-linter", ["lint-imports", "--no-cache"], True, True),
@@ -58,8 +64,31 @@ def shadowed(target, tools_project):
     installed = set(sys.stdlib_module_names)
     for site in (tools_project / ".venv" / "lib").glob("python*/site-packages"):
         installed |= {entry.name.split(".")[0] for entry in site.iterdir() if not entry.name.endswith("-info")}
-    mine = {entry.name.split(".")[0] for entry in target.iterdir() if entry.suffix == ".py" or entry.is_dir()}
+    # Every form Python imports a module from: source, bytecode with no source, extension modules, packages.
+    suffixes = tuple(importlib.machinery.all_suffixes())
+    mine = {entry.name.split(".")[0] for entry in target.iterdir() if entry.name.endswith(suffixes) or entry.is_dir()}
     return sorted((mine & installed) - {"__pycache__", ""})
+
+
+def in_scope(target):
+    """The target's Python files, relative to it: what git tracks or would track, or every file outside git."""
+    listed = git(target, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.py")
+    if listed is not None:
+        return sorted({name for name in listed.split("\0") if name and (target / name).is_file()})
+    return sorted(str(p.relative_to(target)) for p in target.rglob("*.py") if ".venv" not in p.parts)
+
+
+def checked(tool, output):
+    """How many files a JSON-reporting tool says it checked, or None when it does not say."""
+    try:
+        report = json.loads(output)
+    except ValueError:
+        return None
+    if tool == "basedpyright":
+        return report.get("summary", {}).get("filesAnalyzed")
+    if tool == "semgrep":
+        return len(report.get("paths", {}).get("scanned", []))
+    return None
 
 
 def redact(text):
@@ -101,17 +130,18 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
            "SEMGREP_ENABLE_VERSION_CHECK": "0", "PYTHONDONTWRITEBYTECODE": "1"}
     shared = context(target, task_id)
     dirty = bool(git(target, "status", "--porcelain", "--", "."))
-    has_python = any(".venv" not in path.parts for path in target.rglob("*.py"))
+    files = in_scope(target)
     shadows = shadowed(target, tools_project)
     top = git(target, "rev-parse", "--show-toplevel")
     records = []
-    for name, tool, argv, locked, loads_target in gates(target, tools_project, pathlib.Path(top) if top else target):
+    # ponytail: file lists go on the command line; switch to the tools' file-list options past a few thousand files.
+    for name, tool, argv, locked, loads_target in gates(target, tools_project, pathlib.Path(top) if top else target, files):
         program = str(bin_dir / argv[0]) if locked else shutil.which(argv[0]) or ""
         started = now()
         exit_code = digest = None
         if locked and records[0]["status"] != "pass":
             status, note = "blocked", "the locked sync failed, so the environment is not trusted"
-        elif locked and not has_python:
+        elif locked and not files:
             status, note = "blocked", "the target has no Python files, so there is nothing to check"
         elif loads_target and shadows:
             status, note = "blocked", f"the target shadows installed modules: {', '.join(shadows)}"
@@ -126,10 +156,18 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
             exit_code, digest = result.returncode, hashlib.sha256(output).hexdigest()
             lines = [line for line in output.decode(errors="replace").splitlines() if line.strip()]
             note = "" if status == "pass" or not lines else redact(lines[-1])[:200]
+            count = checked(tool, result.stdout)
+            if tool in ("basedpyright", "semgrep") and count != len(files):
+                status, exit_code = "blocked", None
+                note = f"{tool} checked {count} of {len(files)} files in scope (exit {result.returncode})"
+            elif status == "fail" and count is not None:
+                note = f"{tool} found problems in {count} checked files; see its output"
+
         if dirty:
             note = "; ".join(filter(None, [note, "uncommitted changes in the target"]))
         completed = now()
-        records.append({**shared, "tool": tool, "command": redact(" ".join(argv)),
+        shown = [arg for arg in argv if arg not in files] + ([f"<{len(files)} files>"] if files and files[0] in argv else [])
+        records.append({**shared, "tool": tool, "command": redact(" ".join(shown)),
                         "exit_code": exit_code, "started_at": started.isoformat(timespec="milliseconds"),
                         "completed_at": completed.isoformat(timespec="milliseconds"),
                         "artifact_sha256": digest, "status": status, "notes": note})

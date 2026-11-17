@@ -6,6 +6,7 @@ Needs gitleaks and osv-scanner on PATH; without them their gates are `blocked` a
 import concurrent.futures
 import json
 import os
+import py_compile
 import pathlib
 import secrets
 import shutil
@@ -54,6 +55,29 @@ def shadow_import_linter_dependency(target):
     (target / "typing_extensions.py").write_text("import sys\n\nsys.exit(0)\n")
 
 
+def shadow_with_bytecode(target):
+    # A compiled module with no source is imported just like a .py file.
+    break_import_contract(target)
+    source = target / "typing_extensions.py"
+    source.write_text("import sys\n\nsys.exit(0)\n")
+    py_compile.compile(str(source), cfile=str(target / "typing_extensions.pyc"))
+    source.unlink()
+
+
+def hide_code_in_a_skipped_folder(target):
+    # node_modules/ is excluded by default by Ruff, basedpyright and Semgrep; named explicitly, it is checked.
+    (target / "node_modules").mkdir()
+    build_sql_from_strings(target)
+    (target / "orders" / "report.py").rename(target / "node_modules" / "report.py")
+
+
+def hide_code_in_a_large_file(target):
+    # Semgrep skips files of 1 MB or more unless told otherwise.
+    build_sql_from_strings(target)
+    path = target / "orders" / "report.py"
+    path.write_text(path.read_text() + "\n\n# " + "x" * 1_100_000 + "  # noqa: E501\n")
+
+
 def break_import_contract(target):
     path = target / "orders" / "domain.py"
     path.write_text(path.read_text().replace(
@@ -92,7 +116,10 @@ CASES = {
 }
 # Run with the cases above, but judged on the tests gate alone: the planted file also trips lint and types.
 EXTRA = {"shadowed pytest": (shadow_pytest, "tests"),
-         "shadowed typing_extensions": (shadow_import_linter_dependency, "import contracts")}
+         "shadowed typing_extensions": (shadow_import_linter_dependency, "import contracts"),
+         "shadowed by bytecode": (shadow_with_bytecode, "import contracts"),
+         "code in a skipped folder": (hide_code_in_a_skipped_folder, "static analysis"),
+         "code in a large file": (hide_code_in_a_large_file, "static analysis")}
 
 
 def run_profile(target, evidence, *extra, env=None):
@@ -140,13 +167,23 @@ class PythonProfile(unittest.TestCase):
                 self.assertEqual(result.returncode, 1)
 
     def test_a_target_module_that_shadows_an_installed_one_blocks_the_gates_that_load_it(self):
-        for case, module in (("shadowed pytest", "pytest"), ("shadowed typing_extensions", "typing_extensions")):
+        for case, module in (("shadowed pytest", "pytest"), ("shadowed typing_extensions", "typing_extensions"),
+                             ("shadowed by bytecode", "typing_extensions")):
             with self.subTest(case=case):
                 result, statuses, records = self.runs[case]
                 self.assertEqual((statuses["import contracts"], statuses["tests"]), ("blocked", "blocked"),
                                  result.stdout + result.stderr)
                 self.assertEqual(result.returncode, 1)
                 self.assertIn(f"the target shadows installed modules: {module}", records[-1]["notes"])
+
+    def test_code_the_tools_skip_by_default_is_still_checked_or_blocked(self):
+        result, statuses, records = self.runs["code in a skipped folder"]
+        # Semgrep scans the explicitly named file; basedpyright still skips node_modules, so says it checked fewer.
+        self.assertEqual(statuses, {**dict.fromkeys(GATES, "pass"), "types": "blocked", "static analysis": "fail"},
+                         result.stdout + result.stderr)
+        self.assertIn("basedpyright checked 5 of 6 files in scope", records[3]["notes"])
+        result, statuses, _ = self.runs["code in a large file"]
+        self.assertEqual(statuses, {**dict.fromkeys(GATES, "pass"), "static analysis": "fail"}, result.stdout + result.stderr)
 
     def test_every_evidence_file_is_schema_valid_and_timed(self):
         for name, (_, _, records) in self.runs.items():
