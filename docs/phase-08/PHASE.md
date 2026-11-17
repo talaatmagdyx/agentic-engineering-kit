@@ -21,7 +21,7 @@ Given on 2026-11-17, in answer to how to finish the remaining phases soon:
 
 ## Plan
 
-No new risk is taken: the engine is the agent following the kit skill (ADR-010, option A), so no new headless session, download or account is needed.
+No new risk is taken: the engine is the agent following the kit skill (the required path of ADR-010, which chose option B: the kit skill required, a host's bundled simplifier optional), so no new headless session, download or account is needed.
 
 | ID | Deliverable | Exit evidence |
 |---|---|---|
@@ -33,15 +33,17 @@ No new risk is taken: the engine is the agent following the kit skill (ADR-010, 
 
 | Item | Commit | Evidence | State |
 |---|---|---|---|
-| B08-1 | the Phase 08 commit | On a fixture built by `tests/test_simplifier_parity.py` (`build()`), the agent, this session on Claude Code 2.1.326, followed `skills/code-simplification`: it saved the task base, edited only `orders/domain.py`, flattened the nested conditionals and left the change uncommitted. The parity gate passed: 20 records, all `pass` (9 gates on `HEAD`, the scope, 9 gates on the simplification, the parity record naming the host version). Evidence in `simplifier-parity-run-1.json`, diff in `simplifier-run-1.diff`, beside this file | Done |
-| B08-2 | the Phase 08 commit | `tests/test_simplifier_parity.py`: a test-file edit, an edit to `orders/adapters.py`, which the task did not change, and an added file each give a failing scope record naming the path, and are reverted | Done |
-| B08-3 | the Phase 08 commit | The same test: changing `>` to `>=` while flattening fails the pytest gate on the simplification (pass on `HEAD`, fail after), and the parity record says "reverted: gates no longer pass: pytest"; the files match `HEAD` afterwards. No simplification at all is `blocked` | Done |
+| B08-1 | the Phase 08 commit | On a fixture built by `tests/test_simplifier_parity.py` (`build()`), the agent, this session on Claude Code 2.1.326, followed `skills/code-simplification`: it saved the task base, edited only `orders/domain.py`, flattened the nested conditionals and left the change uncommitted. The parity gate, rerun after review round 1, passed: 20 records, all `pass` (9 gates on `HEAD`, the scope, 9 gates on the simplification, the parity record naming the host version). Evidence in `simplifier-parity-run-1.json`, diff in `simplifier-run-1.diff`, beside this file | Done |
+| B08-2 | the Phase 08 commit | `tests/test_simplifier_parity.py`: a test-file edit, an edit to `orders/adapters.py`, which the task did not change, and a staged rename each give a failing scope record naming the path, and are reverted; an added file is refused and left in place. Tracked changes outside a subfolder target block the gate and are kept; a task base that is `HEAD` or not a commit is `blocked` | Done |
+| B08-3 | the Phase 08 commit | The same test: changing `>` to `>=` while flattening fails the pytest gate on the simplification (pass on `HEAD`, fail after), and the parity record says "reverted: gates no longer pass: pytest"; the files match `HEAD` afterwards and the change is kept as a stash. The same change with an ignored `conftest.py` that turns failures into passes still fails. A planted `post-checkout` hook never runs. A failing `HEAD`, or no simplification at all, is `blocked` and nothing is reverted | Done |
 
 ## Deviations
 
-- **The real run's agent is this session, not a separate headless one.** ADR-010 makes the agent following the skill the engine; running it here needs no new risk acceptance. It shows the gate and the skill's steps working, not how well another session simplifies.
+- **The real run's agent is this session, not a separate headless one**, and the same session wrote the fixture and knew the simplification it wanted. ADR-010 makes the agent following the skill the engine; running it here needs no new risk acceptance. It shows the gate and the skill's steps working, not how well another session simplifies.
 - **The simplification is judged uncommitted.** The skill now says to leave it uncommitted and run the gate; a committed simplification would be part of `HEAD` and pass the scope check trivially.
 - **The profile's evidence now names `<target>`, `<kit>`, `<tools>` and `<tmp>`** in place of those folders, after the B08-1 evidence showed the scratchpad path, which contains the user's name. The Phase 07 deferred note "redaction only replaces the home path" is resolved by this.
+- **Review round 1 changed the gate's design.** The first version judged the developer's own working tree across the whole repository: an ignored `conftest.py` could hide a failure, repository hooks ran during `git worktree add`, and a failed run restored unrelated work and deleted untracked files. Now the change is the tracked diff inside the target, judged in clean worktrees with hooks off, and a revert saves a stash first and deletes nothing.
+- **The separate simplifier pass was folded into the code reviewer's brief** to save time.
 - **The gate is L2 locally**: the agent could skip it or edit after it. It becomes L3 only where CI re-runs it on an enforced-grade repository (Phase 10).
 
 ## Open items carried in

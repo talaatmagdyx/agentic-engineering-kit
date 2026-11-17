@@ -41,10 +41,12 @@ Only after original implementation tests pass. Limit edits to changed code, ban 
 
 The kit's `code-simplification` skill is the requirement on every agent host; a host's bundled simplifier may be used as an accelerator. The control is the parity gate, `scripts/verify.py --simplifier-parity <task base> --target <dir> --evidence <file>`, run on the uncommitted simplification:
 
-- **Scope:** the simplification may modify only files the task changed (task base to `HEAD`), never a test file, and may not add, delete or rename a file.
-- **Parity:** the Python profile runs on `HEAD` as committed, in a temporary worktree, and on the simplification; both must pass every gate.
-- **Revert:** if the scope or a gate fails and `HEAD` passed, every path the simplification touched is restored and every file it added is removed. If `HEAD` itself does not pass, nothing is judged (`blocked`).
-- **Evidence:** both runs' records, a scope record and a parity record naming the agent host's version.
+- **What is judged:** the uncommitted change to tracked files inside the target, staged or not. The gate is `blocked`, and changes nothing, when the task base is not a commit before `HEAD`, when tracked files outside the target are changed, or when there is no change.
+- **Scope:** the change may modify only files the task changed (task base to `HEAD`), never a test file, and may not add, delete, rename or change the type of a file. An untracked file in the target is refused too.
+- **Parity:** the Python profile runs on `HEAD` and on `HEAD` with the change's diff applied, each in a clean temporary worktree, so ignored or untracked files in the developer's tree play no part. Both must pass every gate.
+- **Revert:** if the scope or a gate fails and `HEAD` passed, the change is saved as a stash, then every tracked path it changed is restored to `HEAD`. Nothing is deleted: an untracked file is left and named. If `HEAD` itself does not pass, nothing is judged (`blocked`).
+- **Git:** every git command runs with hooks and fsmonitor off, so the repository's own configuration cannot run code during the gate.
+- **Evidence:** both runs' records, a scope record and a parity record naming the agent host's version. Write the evidence file outside the target.
 
 The gate is L2 locally: the agent could skip it or edit the files after it. It is L3 only where CI re-runs it on an enforced-grade repository (Phase 10).
 

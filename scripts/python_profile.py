@@ -33,6 +33,8 @@ SCHEMA = KIT / "schemas" / "evidence.schema.json"
 GRADE = re.compile(r"^adoption_grade:\s*(enforced|advisory)\s*(?:#.*)?$", re.M)
 HOME = str(pathlib.Path.home())
 STREAM_HEAD = b"aek secrets stream\n"
+# Every git command runs with hooks and fsmonitor off, so repository configuration cannot run code.
+NO_HOOKS = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"]
 SCANNED = re.compile(rb"scanned ~(\d+) bytes")
 
 
@@ -85,8 +87,9 @@ def in_scope(target):
     """The target's Python sources and stubs, as `./`-prefixed paths so no name can be read as an option:
     what git tracks or would track, or every file outside git."""
     # Not through git(), which strips: a name may begin or end with a space.
-    listed = subprocess.run(["git", "-C", str(target), "ls-files", "-z", "--cached", "--others", "--exclude-standard",
-                             "--", "*.py", "*.pyi"], capture_output=True, text=True, errors="surrogateescape")
+    listed = subprocess.run(["git", *NO_HOOKS, "-C", str(target), "ls-files", "-z", "--cached", "--others",
+                             "--exclude-standard", "--", "*.py", "*.pyi"], capture_output=True, text=True,
+                            errors="surrogateescape")
     if listed.returncode == 0:
         names = {name for name in listed.stdout.split("\0") if name and (target / name).is_file()}
     else:
@@ -99,7 +102,7 @@ def text_in_scope(target):
     """Every regular file git tracks or would track in the target (every file outside git, but `.venv` and
     `.git`), joined into one stream, and how many files went into it. Nothing is skipped as binary: a NUL
     byte would otherwise hide a secret in a text file, and Gitleaks reads NUL bytes in its input."""
-    listed = subprocess.run(["git", "-C", str(target), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+    listed = subprocess.run(["git", *NO_HOOKS, "-C", str(target), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
                             capture_output=True, text=True, errors="surrogateescape")
     if listed.returncode == 0:
         paths = [target / name for name in listed.stdout.split("\0") if name]
@@ -148,7 +151,7 @@ def now():
 
 
 def git(target, *args):
-    result = subprocess.run(["git", "-C", str(target), *args], capture_output=True, text=True)
+    result = subprocess.run(["git", *NO_HOOKS, "-C", str(target), *args], capture_output=True, text=True)
     return result.stdout.strip() if result.returncode == 0 else None
 
 

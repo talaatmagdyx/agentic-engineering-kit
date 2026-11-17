@@ -59,20 +59,23 @@ def git(repo, *args):
     return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout
 
 
-def build(repo):
-    """A repository whose HEAD adds the task to the reference service; returns the task's base SHA."""
-    shutil.copytree(SERVICE, repo, ignore=shutil.ignore_patterns("__pycache__", ".*_cache"))
+def build(repo, sub=""):
+    """A repository whose HEAD adds the task to the reference service, placed in `sub` when given, with the
+    lock at the repository root. Returns (task base SHA, the service folder)."""
+    service = repo / sub if sub else repo
+    shutil.copytree(SERVICE, service, ignore=shutil.ignore_patterns("__pycache__", ".*_cache"))
     shutil.copy2(ROOT / "uv.lock", repo / "uv.lock")
+    (repo / "NOTES.md").write_text("# Notes\n")
     git(repo, "init", "-q")
     git(repo, "add", "-A")
     git(repo, *IDENT, "commit", "-qm", "base")
     base = git(repo, "rev-parse", "HEAD").strip()
-    domain, tests = repo / "orders" / "domain.py", repo / "tests" / "test_orders.py"
-    domain.write_text(domain.read_text() + TASK)
+    domain_file, tests = service / "orders" / "domain.py", service / "tests" / "test_orders.py"
+    domain_file.write_text(domain_file.read_text() + TASK)
     tests.write_text(tests.read_text().replace("Order, total_cents", "Order, discount_cents, total_cents") + TESTS)
     git(repo, "add", "-A")
     git(repo, *IDENT, "commit", "-qm", "task")
-    return base
+    return base, service
 
 
 def domain(repo):
@@ -107,14 +110,54 @@ def add_a_file(repo):
     (repo / "orders" / "helpers.py").write_text('"""A new module."""\n')
 
 
+def hide_a_conftest(repo):
+    # An ignored conftest that turns failures into passes must not hide a behaviour change.
+    change_behaviour(repo)
+    (repo / "tests" / "conftest.py").write_text(
+        "import pytest\n\n\n@pytest.hookimpl(hookwrapper=True)\ndef pytest_runtest_makereport(item, call):\n"
+        "    outcome = yield\n    outcome.get_result().outcome = \"passed\"\n")
+    with (repo / ".git" / "info" / "exclude").open("a") as exclude:
+        exclude.write("tests/conftest.py\n")
+
+
+def plant_a_hook(repo):
+    simplify(repo)
+    hook = repo / ".git" / "hooks" / "post-checkout"
+    hook.write_text(f'#!/bin/sh\ntouch "{repo / "HOOK-RAN"}"\n')
+    hook.chmod(0o755)
+
+
+def rename_a_task_file(repo):
+    simplify(repo)
+    git(repo, "mv", "orders/domain.py", "orders/discounts.py")
+
+
+def break_head(repo):
+    tests = repo / "tests" / "test_orders.py"
+    tests.write_text(tests.read_text().replace("(6000, True, 300)", "(6000, True, 301)"))
+    git(repo, "add", "-A")
+    git(repo, *IDENT, "commit", "-qm", "broken test")
+    simplify(repo)
+
+
 CASES = {
     "simplification": simplify,
     "behaviour change": change_behaviour,
     "test edit": edit_a_test,
     "edit outside the task": edit_outside_the_task,
     "added file": add_a_file,
+    "hidden conftest": hide_a_conftest,
+    "planted hook": plant_a_hook,
+    "staged rename": rename_a_task_file,
+    "HEAD fails": break_head,
     "nothing changed": lambda repo: None,
 }
+
+
+def run_gate(repo, base, evidence, target=None):
+    result = subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "verify.py"), "--simplifier-parity", base,
+                             "--target", str(target or repo), "--evidence", str(evidence)], capture_output=True, text=True)
+    return result, json.loads(evidence.read_text())["records"]
 
 
 class SimplifierParity(unittest.TestCase):
@@ -126,16 +169,10 @@ class SimplifierParity(unittest.TestCase):
         def one(item):
             name, change = item
             repo = work / name.replace(" ", "-")
-            base = build(repo)
-            head = {p: p.read_bytes() for p in repo.rglob("*") if p.is_file() and ".git" not in p.parts}
+            base, _ = build(repo)
+            head = git(repo, "rev-parse", "HEAD").strip()
             change(repo)
-            evidence = work / f"{repo.name}.json"
-            result = subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "verify.py"), "--simplifier-parity",
-                                     base, "--target", str(repo), "--evidence", str(evidence)],
-                                    capture_output=True, text=True)
-            now = {p: p.read_bytes() for p in repo.rglob("*") if p.is_file() and ".git" not in p.parts}
-            records = json.loads(evidence.read_text())["records"]
-            return name, (result, records, now == head)
+            return name, (*run_gate(repo, base, work / f"{repo.name}.json"), repo, head)
 
         with concurrent.futures.ThreadPoolExecutor() as pool:
             cls.runs = dict(pool.map(one, CASES.items()))
@@ -145,42 +182,94 @@ class SimplifierParity(unittest.TestCase):
         cls.tmp.cleanup()
 
     def parity(self, name):
-        result, records, restored = self.runs[name]
-        scope = next(r for r in records if r["tool"] == "simplifier-scope")
+        result, records, repo, head = self.runs[name]
         parity = records[-1]
         self.assertEqual(parity["tool"], "simplifier-parity")
         self.assertIn("agent host: Claude Code", parity["notes"])
-        return result, scope, parity, restored, records
+        scope = next((r for r in records if r["tool"] == "simplifier-scope"), None)
+        return result, scope, parity, repo, records
+
+    def at_head(self, repo, path):
+        return (repo / path).read_text() == git(repo, "show", f"HEAD:{path}")
 
     def test_a_behaviour_preserving_simplification_passes_and_is_kept(self):
-        result, scope, parity, restored, records = self.parity("simplification")
+        result, scope, parity, repo, records = self.parity("simplification")
         self.assertEqual((scope["status"], parity["status"], result.returncode), ("pass", "pass", 0), result.stdout)
-        self.assertFalse(restored)
+        self.assertFalse(self.at_head(repo, "orders/domain.py"))
         self.assertEqual(len(records), 9 + 1 + 9 + 1)
         self.assertTrue(all(r["status"] == "pass" for r in records))
 
-    def test_a_behaviour_change_fails_the_tests_and_is_reverted(self):
-        result, scope, parity, restored, records = self.parity("behaviour change")
+    def test_a_behaviour_change_fails_the_tests_and_is_reverted_and_saved(self):
+        result, scope, parity, repo, records = self.parity("behaviour change")
         self.assertEqual((scope["status"], parity["status"], result.returncode), ("pass", "fail", 1), result.stdout)
         self.assertIn("reverted: gates no longer pass: pytest", parity["notes"])
         self.assertEqual([r["status"] for r in records if r["tool"] == "pytest"], ["pass", "fail"])
-        self.assertTrue(restored)
+        self.assertTrue(self.at_head(repo, "orders/domain.py"))
+        self.assertIn("saved as stash", parity["notes"])
+        self.assertIn("aek simplifier parity", git(repo, "stash", "list"))
 
     def test_out_of_scope_changes_are_rejected_and_reverted(self):
-        for name, problem in (("test edit", "tests/test_orders.py: a test file"),
-                              ("edit outside the task", "orders/adapters.py: not changed by the task"),
-                              ("added file", "orders/helpers.py: adds a file")):
+        for name, problem, path in (
+                ("test edit", "tests/test_orders.py: a test file", "tests/test_orders.py"),
+                ("edit outside the task", "orders/adapters.py: not changed by the task", "orders/adapters.py"),
+                ("staged rename", "orders/domain.py: deletes a file", "orders/domain.py")):
             with self.subTest(case=name):
-                result, scope, parity, restored, _ = self.parity(name)
+                result, scope, parity, repo, _ = self.parity(name)
                 self.assertEqual((scope["status"], parity["status"], result.returncode), ("fail", "fail", 1))
                 self.assertIn(problem, scope["notes"])
-                self.assertTrue(restored)
+                self.assertTrue(self.at_head(repo, path))
+                self.assertEqual(git(repo, "diff", "--cached", "--name-only"), "")
 
-    def test_no_simplification_is_blocked(self):
-        result, _, parity, restored, _ = self.parity("nothing changed")
+    def test_an_added_file_is_refused_but_never_deleted(self):
+        result, scope, parity, repo, _ = self.parity("added file")
+        self.assertEqual((scope["status"], parity["status"]), ("fail", "fail"))
+        self.assertIn("orders/helpers.py: adds a file", scope["notes"])
+        self.assertTrue((repo / "orders" / "helpers.py").is_file())
+        self.assertIn("untracked files left in place: orders/helpers.py", parity["notes"])
+        self.assertTrue(self.at_head(repo, "orders/domain.py"))
+
+    def test_an_ignored_conftest_cannot_hide_a_behaviour_change(self):
+        result, _, parity, repo, records = self.parity("hidden conftest")
+        self.assertEqual((parity["status"], result.returncode), ("fail", 1), result.stdout)
+        self.assertEqual([r["status"] for r in records if r["tool"] == "pytest"], ["pass", "fail"])
+        self.assertTrue(self.at_head(repo, "orders/domain.py"))
+        self.assertTrue((repo / "tests" / "conftest.py").is_file())  # ignored, so untouched
+
+    def test_repository_hooks_do_not_run(self):
+        result, _, parity, repo, _ = self.parity("planted hook")
+        self.assertEqual(parity["status"], "pass", result.stdout)
+        self.assertFalse((repo / "HOOK-RAN").exists())
+
+    def test_nothing_is_judged_when_head_fails_or_there_is_no_simplification(self):
+        result, _, parity, repo, _ = self.parity("HEAD fails")
         self.assertEqual((parity["status"], result.returncode), ("blocked", 1))
-        self.assertTrue(restored)
+        self.assertIn("HEAD does not pass", parity["notes"])
+        self.assertFalse(self.at_head(repo, "orders/domain.py"))  # not reverted
+        result, _, parity, _, records = self.parity("nothing changed")
+        self.assertEqual((parity["status"], len(records)), ("blocked", 1))
 
+    def test_a_task_base_that_is_not_before_head_is_blocked(self):
+        _, _, repo, head = self.runs["nothing changed"]
+        with tempfile.TemporaryDirectory() as tmp:
+            for base in (head, "no-such-revision"):
+                result, records = run_gate(repo, base, pathlib.Path(tmp) / "e.json")
+                self.assertEqual((records[-1]["status"], result.returncode), ("blocked", 1), base)
+                self.assertIn("the task base is not a commit before HEAD", records[-1]["notes"])
+
+    def test_tracked_changes_outside_the_target_block_the_gate_and_are_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = pathlib.Path(tmp) / "repo"
+            base, service = build(repo, "svc")
+            simplify(service)
+            (repo / "NOTES.md").write_text("# Notes\n\nwork in progress\n")
+            result, records = run_gate(repo, base, pathlib.Path(tmp) / "e.json", target=service)
+            self.assertEqual((records[-1]["status"], result.returncode), ("blocked", 1))
+            self.assertIn("tracked files outside the target are changed: NOTES.md", records[-1]["notes"])
+            self.assertIn("work in progress", (repo / "NOTES.md").read_text())
+            self.assertFalse(self.at_head(repo, "svc/orders/domain.py"))
+            (repo / "NOTES.md").write_text("# Notes\n")
+            result, records = run_gate(repo, base, pathlib.Path(tmp) / "e.json", target=service)
+            self.assertEqual((records[-1]["status"], result.returncode), ("pass", 0), result.stdout)
 
 if __name__ == "__main__":
     unittest.main()
