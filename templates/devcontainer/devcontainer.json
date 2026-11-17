@@ -10,7 +10,7 @@
   "initializeCommand": [
     "sh",
     "-c",
-    "[ \"$(printf \"%s#\" \"$1$2\" | tr -d \"A-Za-z0-9._/ -\")\" = \"#\" ] || { echo \"aek: refusing a home or workspace path with characters other than letters, digits, space and . _ - /\" >&2; exit 1; }; d=\"$1/.aek$2\"; mkdir -p \"$d/inbox\" \"$d/outbox\" && git -C \"$2\" bundle create \"$d/inbox/host.bundle\" HEAD --branches --tags",
+    "[ \"$(printf \"%s#\" \"$1$2\" | tr -d \"A-Za-z0-9._/ -\")\" = \"#\" ] || { echo \"aek: refusing a home or workspace path with characters other than letters, digits, space and . _ - /\" >&2; exit 1; }; d=\"$1/.aek$2/=io\"; for p in \"$d\" \"$d/inbox\" \"$d/outbox\"; do [ ! -L \"$p\" ] || { echo \"aek: refusing symlinked $p\" >&2; exit 1; }; done; mkdir -p \"$d/inbox\" \"$d/outbox\" && git -C \"$2\" bundle create \"$d/inbox/host.bundle\" HEAD --branches --tags",
     "aek-init",
     "${localEnv:HOME}",
     "${localWorkspaceFolder}"
@@ -18,8 +18,8 @@
   "workspaceMount": "source=aek-agent-${devcontainerId},target=/workspace,type=volume",
   "workspaceFolder": "/workspace",
   "mounts": [
-    "source=${localEnv:HOME}/.aek${localWorkspaceFolder}/inbox,target=/inbox,type=bind,readonly",
-    "source=${localEnv:HOME}/.aek${localWorkspaceFolder}/outbox,target=/outbox,type=bind"
+    "source=${localEnv:HOME}/.aek${localWorkspaceFolder}/=io/inbox,target=/inbox,type=bind,readonly",
+    "source=${localEnv:HOME}/.aek${localWorkspaceFolder}/=io/outbox,target=/outbox,type=bind"
   ],
   "postCreateCommand": "aek-clone",
   "containerEnv": {
