@@ -218,8 +218,23 @@ REQUIRED_SKILL_HEADINGS = [
     "When to invoke", "Inputs", "Preconditions", "Steps", "Expected artifacts", "Failure modes", "Permissions",
 ]
 TOP_LEVEL_KEY = re.compile(r"^([A-Za-z0-9_-]+)\s*:", re.M)
-# A fenced block, ``` or ~~~, up to its closing fence or the end of the text.
-FENCE = re.compile(r"^(```|~~~).*?(?:^\1[ \t]*$|\Z)", re.M | re.S)
+FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+
+
+def without_code_and_comments(text):
+    """Drop fenced code blocks (CommonMark: indent up to three spaces; the closing fence uses the
+    same character at least as many times) and HTML comments, including an unclosed one."""
+    kept, fence = [], None
+    for line in text.splitlines():
+        if fence is None:
+            opened = FENCE_OPEN.match(line)
+            if opened:
+                fence = opened.group(1)
+            else:
+                kept.append(line)
+        elif re.fullmatch(rf" {{0,3}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*", line):
+            fence = None
+    return re.sub(r"<!--.*?(?:-->|\Z)", "", "\n".join(kept), flags=re.S)
 
 
 def skill_lint_failures(skill_dir):
@@ -231,7 +246,7 @@ def skill_lint_failures(skill_dir):
     frontmatter, body = text[4:].split("\n---\n", 1)
     failures = [f"{label}: non-standard frontmatter key {key}"
                 for key in TOP_LEVEL_KEY.findall(frontmatter) if key not in STANDARD_SKILL_KEYS]
-    visible = re.sub(r"<!--.*?-->", "", FENCE.sub("", body), flags=re.S)
+    visible = without_code_and_comments(body)
     headings = set(re.findall(r"^## (.+?)\s*$", visible, re.M))
     failures += [f"{label}: missing heading ## {h}" for h in REQUIRED_SKILL_HEADINGS if h not in headings]
     evals = skill_dir / "evals"
@@ -264,6 +279,15 @@ def check_skills(root, _files):
 GIT_REV = re.compile(r"#([0-9a-f]{40})$")
 
 
+def parse_utc(value):
+    """An ISO 8601 time with an offset, as an aware datetime; None if it is not one."""
+    try:
+        moment = datetime.datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+    return moment if moment.tzinfo is not None else None
+
+
 def check_lock_cooldown(root, _files):
     """Check the dates and sources uv.lock records, against the exclude-newer cutoff.
 
@@ -274,10 +298,14 @@ def check_lock_cooldown(root, _files):
     path = root / "uv.lock"
     if not path.exists():
         return ["uv.lock is missing"]
-    lock = tomllib.loads(path.read_text())
-    cutoff = lock.get("options", {}).get("exclude-newer")
-    if not isinstance(cutoff, str):
-        return ["uv.lock: [options] exclude-newer is not set"]
+    try:
+        lock = tomllib.loads(path.read_text())
+    except tomllib.TOMLDecodeError as error:
+        return [f"uv.lock: {error}"]
+    cutoff_text = lock.get("options", {}).get("exclude-newer")
+    cutoff = parse_utc(cutoff_text)
+    if cutoff is None:
+        return [f"uv.lock: [options] exclude-newer is not an ISO 8601 time, found {cutoff_text!r}"]
     pins = {}
     pin_file = root / LOCK_FILE
     if pin_file.exists():
@@ -290,11 +318,12 @@ def check_lock_cooldown(root, _files):
         source = package.get("source", {})
         files = ([package["sdist"]] if "sdist" in package else []) + package.get("wheels", [])
         if "registry" in source:
-            if not files or any("upload-time" not in f for f in files):
-                failures.append(f"{label}: a registry file has no upload-time")
-            late = [f["upload-time"] for f in files if f.get("upload-time", "") > cutoff]
+            times = [parse_utc(f.get("upload-time")) for f in files]
+            if not files or None in times:
+                failures.append(f"{label}: a registry file has no valid upload-time")
+            late = [t for t in times if t is not None and t > cutoff]
             if late:
-                failures.append(f"{label}: uploaded {max(late)}, after {cutoff}")
+                failures.append(f"{label}: uploaded {max(late).isoformat()}, after {cutoff.isoformat()}")
         elif "git" in source:
             url = source["git"]
             repo = url.split("?")[0].split("#")[0].removesuffix(".git")

@@ -10,3 +10,9 @@ name = "new-pkg"
 version = "1.0"
 source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://example.invalid/ok-pkg-1.0.tar.gz", hash = "sha256:00", size = 1, upload-time = "2026-11-06T13:00:00Z" }
+
+[[package]]
+name = "sub-second"
+version = "1.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://example.invalid/sub-second-1.0.tar.gz", hash = "sha256:00", size = 1, upload-time = "2026-11-03T00:00:00.9Z" }

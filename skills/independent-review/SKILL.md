@@ -29,7 +29,7 @@ license: Apache-2.0
 3. Emit numbered findings with severity, reproducible rationale and exact locations. Avoid speculative duplicates.
 4. Do not edit the change, and do not accept your own review.
 5. On a new commit, re-evaluate open findings in a new context.
-6. When rounds do not converge, escalate to a human as the project's review rule says (`docs/05` sets three rounds by default).
+6. When rounds do not converge, escalate to a human as the project's review rule says (`docs/08` sets three rounds by default).
 
 ## Expected artifacts
 

@@ -167,13 +167,19 @@ class SkillChecks(unittest.TestCase):
             "skills/no-evals: evals/ has no Markdown case file",
             "skills/fenced-headings: missing heading ## Permissions",
             "skills/wrong-level: missing heading ## Steps",
+            "skills/nested-fence: missing heading ## Permissions",
+            "skills/tilde-fence: missing heading ## Permissions",
+            "skills/indented-fence: missing heading ## Permissions",
+            "skills/unclosed-comment: missing heading ## Permissions",
+            "skills/gitkeep-evals: evals/ has no Markdown case file",
         ]
         for line in expected:
             self.assertIn(line, failures)
         by_skill = {line.split(":", 1)[0] for line in failures}
         self.assertEqual(by_skill, {f"skills/{n}" for n in
-                                    ["extra-key", "fenced-headings", "missing-heading", "name-mismatch", "no-evals",
-                                     "oversize-description", "wrong-level"]})
+                                    ["extra-key", "fenced-headings", "gitkeep-evals", "indented-fence", "missing-heading",
+                                     "name-mismatch", "nested-fence", "no-evals", "oversize-description",
+                                     "tilde-fence", "unclosed-comment", "wrong-level"]})
         self.assertTrue(any("skills/name-mismatch: skills-ref:" in f and "must match skill name" in f for f in failures))
         self.assertTrue(any("skills/oversize-description: skills-ref:" in f and "1024 character limit" in f for f in failures))
         self.assertTrue(any("skills/extra-key: skills-ref:" in f and "Unexpected fields" in f for f in failures))
@@ -181,14 +187,17 @@ class SkillChecks(unittest.TestCase):
     def test_lock_cooldown_rejects_a_package_newer_than_the_cutoff(self):
         self.assertEqual(
             verify.check_lock_cooldown(FIXTURES / "lock-too-new", []),
-            ["new-pkg 1.0: uploaded 2026-11-06T13:00:00Z, after 2026-11-03T00:00:00Z"],
+            [
+                "new-pkg 1.0: uploaded 2026-11-06T13:00:00+00:00, after 2026-11-03T00:00:00+00:00",
+                "sub-second 1.0: uploaded 2026-11-03T00:00:00.900000+00:00, after 2026-11-03T00:00:00+00:00",
+            ],
         )
 
     def test_lock_cooldown_rejects_undated_url_and_unpinned_git_sources(self):
         self.assertEqual(
             verify.check_lock_cooldown(FIXTURES / "lock-bad-sources", []),
             [
-                "undated 1.0: a registry file has no upload-time",
+                "undated 1.0: a registry file has no valid upload-time",
                 "direct-url 1.0: source ['url'] is not allowed",
                 "moved-git 0.1.0: git source does not match its pin in third-party.lock.toml",
             ],
