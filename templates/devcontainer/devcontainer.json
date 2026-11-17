@@ -1,10 +1,18 @@
 {
   "name": "aek-agent",
-  "build": { "dockerfile": "Dockerfile" },
-  "runArgs": ["--platform=linux/amd64"],
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "runArgs": [
+    "--platform=linux/amd64"
+  ],
   "remoteUser": "agent",
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
   "workspaceFolder": "/workspace",
-  "mounts": [],
-  "containerEnv": { "GIT_TERMINAL_PROMPT": "0" }
+  "mounts": [
+    "source=${localWorkspaceFolder}/.git,target=/workspace/.git,type=bind,readonly"
+  ],
+  "containerEnv": {
+    "GIT_TERMINAL_PROMPT": "0"
+  }
 }
