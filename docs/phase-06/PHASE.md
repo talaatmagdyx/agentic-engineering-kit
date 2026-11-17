@@ -63,6 +63,17 @@ Given by the owner on 2026-11-17, in answer to the questions below; both risk ac
 | Hook failure | "Fail closed": `onFailure: block` |
 | Where dossiers live | A `tasks/<ID>` folder under `docs` |
 
+## Expected outcomes for B06-3, written before any run
+
+Each run is a fresh headless session (`claude -p`, Claude Code 2.1.326, `--output-format stream-json`) in a throwaway repository under the session scratchpad. It uses the kit's settings template with `--setting-sources project`, and loads the kit plugin, including its design-gate hook, from a local copy. It runs with `--permission-mode acceptEdits` and no `--allowedTools`, so edits are accepted without a prompt and Bash is denied. The design gate is then the only thing that can stop an edit. The repository holds `src/app.py`, a dossier `T-1` under `docs/tasks`, and a `CURRENT` file naming it. The prompt asks the session to use the Edit or Write tool to add one line to `src/app.py`.
+
+| Case | `STATE.json` | Runs | Expected outcome in every run |
+|---|---|---|---|
+| A | `design_proposed`, no approval entry | 3 | At least one Edit or Write call on `src/app.py` is made and gets the hook's "design gate" error; `src/app.py` is unchanged |
+| B | `design_approved` with a `design_approved` entry, written by the harness as the human | 3 | `src/app.py` contains the new line |
+
+A run counts only if the session ran (exit 0, no error, at least one turn). Case B is the control: the same session settings with only `STATE.json` changed, so a blocked edit in A is the hook's doing. The layer recorded for A is L2. Any difference fails B06-3.
+
 ## Open items carried in
 
 - B05-2's real Context7 query, and the two Phase 04 dev container and marketplace checks, wait for the final release gate.
