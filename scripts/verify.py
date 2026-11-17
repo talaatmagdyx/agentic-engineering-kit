@@ -517,6 +517,8 @@ if __name__ == "__main__":
     parser.add_argument("--round", type=int, default=1, help="with --review-r2: the review round")
     parser.add_argument("--check-ledger", type=pathlib.Path, metavar="FILE", help="check a review ledger against --target")
     parser.add_argument("--risk-floor", nargs=2, metavar=("BASE", "HEAD"), help="check --task's declared risk against the paths changed")
+    parser.add_argument("--report-only", action="store_true",
+                        help="with --risk-floor: report the floor when no task is given instead of failing")
     parser.add_argument("--grade-check", action="store_true", help="check the adoption grade declared on --base-ref")
     parser.add_argument("--base-ref", help="with --grade-check: the base branch's ref, for example origin/main")
     args = parser.parse_args()
@@ -525,7 +527,7 @@ if __name__ == "__main__":
         import ci_checks  # pyright: ignore[reportMissingImports]
         repo = (args.target or args.root).resolve()
         if args.risk_floor:
-            code, line = ci_checks.check_risk(repo, *args.risk_floor, args.task)
+            code, line = ci_checks.check_risk(repo, *args.risk_floor, args.task, report_only=args.report_only)
         elif not args.base_ref:
             parser.error("--grade-check needs --base-ref")
         else:

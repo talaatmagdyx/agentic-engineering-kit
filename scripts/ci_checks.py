@@ -46,36 +46,54 @@ def risk_floor(paths, rules):
     return worst, reasons
 
 
-def check_risk(repo, base, head, task_id=None, rules=None):
+def declared_class(repo, rev, task_id):
+    found = DECLARED.search(git(repo, "cat-file", "blob", f"{rev}:docs/tasks/{task_id}/TASK.md") or "")
+    return found[1].lower() if found else None
+
+
+def check_risk(repo, base, head, task_id=None, rules=None, report_only=False):
+    """The task's class at HEAD must reach the path floor and the class the base already declared for it:
+    a pull request can raise its own task's class, never lower it. With no task, a floor above low fails
+    unless `report_only` (the kit's own CI, which has phases, not task dossiers)."""
     names = git(repo, "diff-tree", "-r", "--name-only", "--no-renames", base, head)
     if names is None:
         return 1, f"BLOCKED risk floor: {base}..{head} is not a range of commits"
     floor, reasons = risk_floor([n for n in names.splitlines() if n], rules or floor_rules())
     note = f"risk floor {floor}" + (f" ({'; '.join(reasons[:5])})" if reasons else "")
     if not task_id:
-        return 0, f"PASS    {note}; no task declared"
-    task = git(repo, "cat-file", "blob", f"{head}:docs/tasks/{task_id}/TASK.md")
-    declared = DECLARED.search(task or "")
+        if floor == "low" or report_only:
+            return 0, f"PASS    {note}; no task declared" + (" (report only)" if report_only else "")
+        return 1, f"FAIL    {note}; no task declared (docs/tasks/CURRENT), which a floor above low needs"
+    declared = declared_class(repo, head, task_id)
     if not declared:
         return 1, f"FAIL    {note}; docs/tasks/{task_id}/TASK.md declares no risk class"
-    if CLASSES.index(declared[1].lower()) < CLASSES.index(floor):
-        return 1, f"FAIL    {note}; the task declares {declared[1].lower()}, lower than the floor"
-    return 0, f"PASS    {note}; the task declares {declared[1].lower()}"
+    before = declared_class(repo, base, task_id)
+    if before and CLASSES.index(before) > CLASSES.index(floor):
+        floor, note = before, f"{note}; the base declares {before}"
+    if CLASSES.index(declared) < CLASSES.index(floor):
+        return 1, f"FAIL    {note}; the task declares {declared}, lower than {floor}"
+    return 0, f"PASS    {note}; the task declares {declared}"
 
 
-def rule_problems(rules):
-    """What a GitHub default branch's rules lack for an enforced grade (docs/09): a pull request with a
-    code owner's approval, a required status check, and no force push."""
-    by_type = {r.get("type"): r.get("parameters") or {} for r in rules}
+def rule_problems(rules, check="verify"):
+    """What a GitHub branch's rules lack for an enforced grade (docs/09): a pull request with a code owner's
+    approval that a later push dismisses, the `check` status required, and no force push. Rules of one type
+    from several rulesets all apply, so each requirement may come from any of them. Bypass actors are not
+    in this API's answer, so they are not checked."""
+    def params(kind):
+        return [r.get("parameters") or {} for r in rules if r.get("type") == kind]
+    reviews = params("pull_request")
     problems = []
-    review = by_type.get("pull_request")
-    if review is None or (review.get("required_approving_review_count") or 0) < 1:
+    if not any((p.get("required_approving_review_count") or 0) >= 1 for p in reviews):
         problems.append("no rule requires an approving review")
-    elif not review.get("require_code_owner_review"):
+    if not any(p.get("require_code_owner_review") for p in reviews):
         problems.append("approvals do not require a code owner")
-    if not (by_type.get("required_status_checks") or {}).get("required_status_checks"):
-        problems.append("no rule requires a status check")
-    if "non_fast_forward" not in by_type:
+    if not any(p.get("dismiss_stale_reviews_on_push") for p in reviews):
+        problems.append("a push after approval does not dismiss it")
+    contexts = {c.get("context") for p in params("required_status_checks") for c in p.get("required_status_checks") or []}
+    if check not in contexts:
+        problems.append(f"no rule requires the {check} status check")
+    if not params("non_fast_forward"):
         problems.append("force pushes are not blocked")
     return problems
 
@@ -95,13 +113,13 @@ def check_grade(repo, base_ref, fetch_rules=github_rules):
     revision = (REVISION.search(manifest) or [None, "none"])[1]
     if grades[0] == "advisory":
         return 0, f"PASS    grade advisory on {base_ref}, kit revision {revision}; the host enforces nothing (docs/09)"
-    repository, branch = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("AEK_DEFAULT_BRANCH", "main")
-    if not repository:
-        return 1, "FAIL    grade enforced, but the host's rules cannot be read here (GITHUB_REPOSITORY is unset)"
+    repository, branch = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("AEK_BRANCH")
+    if not repository or not branch:
+        return 1, "FAIL    grade enforced, but the host's rules cannot be read here (GITHUB_REPOSITORY or AEK_BRANCH is unset)"
     rules = fetch_rules(repository, branch)
     if rules is None:
         return 1, f"FAIL    grade enforced, but the rules of {repository}@{branch} could not be read"
-    problems = rule_problems(rules)
+    problems = rule_problems(rules, os.environ.get("AEK_CHECK", "verify"))
     if problems:
         return 1, f"FAIL    grade enforced, but {repository}@{branch}: {'; '.join(problems)}"
     return 0, f"PASS    grade enforced on {base_ref}, kit revision {revision}; the host's rules match"

@@ -15,7 +15,8 @@ import ci_checks  # noqa: E402  # pyright: ignore[reportMissingImports]
 
 IDENT = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
 ENFORCED_RULES = [
-    {"type": "pull_request", "parameters": {"required_approving_review_count": 1, "require_code_owner_review": True}},
+    {"type": "pull_request", "parameters": {"required_approving_review_count": 1, "require_code_owner_review": True,
+                                            "dismiss_stale_reviews_on_push": True}},
     {"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": "verify"}]}},
     {"type": "non_fast_forward"},
 ]
@@ -59,7 +60,23 @@ class RiskFloor(unittest.TestCase):
         code, line = ci_checks.check_risk(self.repo, self.base, head, "T-1", self.rules)
         self.assertEqual(code, 1)
         self.assertIn("risk floor high (.github/workflows/ci.yml: CI configuration)", line)
-        self.assertIn("declares low, lower than the floor", line)
+        self.assertIn("declares low, lower than high", line)
+
+    def test_a_floor_above_low_needs_a_task_unless_report_only(self):
+        head = commit(self.repo, {"app.py": "x = 2\n"})
+        code, line = ci_checks.check_risk(self.repo, self.base, head, None, self.rules)
+        self.assertEqual(code, 1)
+        self.assertIn("no task declared", line)
+        self.assertEqual(ci_checks.check_risk(self.repo, self.base, head, None, self.rules, report_only=True)[0], 0)
+        docs = commit(self.repo, {"README.md": "# r2\n"})
+        self.assertEqual(ci_checks.check_risk(self.repo, head, docs, None, self.rules)[0], 0)
+
+    def test_a_pull_request_cannot_lower_the_class_its_base_declares(self):
+        base = commit(self.repo, {"docs/tasks/T-1/TASK.md": "# T-1\n\n- Risk: high\n"})
+        head = commit(self.repo, {"docs/tasks/T-1/TASK.md": "# T-1\n\n- Risk: low\n", "README.md": "# r2\n"})
+        code, line = ci_checks.check_risk(self.repo, base, head, "T-1", self.rules)
+        self.assertEqual(code, 1)
+        self.assertIn("the base declares high", line)
 
     def test_a_task_at_or_above_the_floor_passes_and_a_missing_class_fails(self):
         head = commit(self.repo, {"README.md": "# r2\n"})
@@ -101,7 +118,8 @@ class Grade(unittest.TestCase):
 
     def test_an_enforced_grade_needs_the_host_rules_it_claims(self):
         commit(self.repo, {"aek.yaml": "adoption_grade: enforced\nkit_revision: " + "a" * 40 + "\n"})
-        os.environ["GITHUB_REPOSITORY"] = "owner/repo"
+        self.assertIn("AEK_BRANCH", ci_checks.check_grade(self.repo, "main", lambda r, b: ENFORCED_RULES)[1])
+        os.environ.update(GITHUB_REPOSITORY="owner/repo", AEK_BRANCH="main")
         try:
             self.assertEqual(ci_checks.check_grade(self.repo, "main", lambda r, b: ENFORCED_RULES)[0], 0)
             for drop, problem in ((0, "approving review"), (1, "status check"), (2, "force pushes")):
@@ -109,11 +127,19 @@ class Grade(unittest.TestCase):
                 code, line = ci_checks.check_grade(self.repo, "main", lambda r, b, rules=rules: rules)
                 self.assertEqual(code, 1, drop)
                 self.assertIn(problem, line)
-            weak = [{**ENFORCED_RULES[0], "parameters": {"required_approving_review_count": 1}}, *ENFORCED_RULES[1:]]
-            self.assertIn("code owner", ci_checks.check_grade(self.repo, "main", lambda r, b: weak)[1])
+            for key, problem in (("require_code_owner_review", "code owner"), ("dismiss_stale_reviews_on_push", "dismiss")):
+                weak = [{**ENFORCED_RULES[0], "parameters": {**ENFORCED_RULES[0]["parameters"], key: False}}, *ENFORCED_RULES[1:]]
+                self.assertIn(problem, ci_checks.check_grade(self.repo, "main", lambda r, b, weak=weak: weak)[1])
+            other = [ENFORCED_RULES[0], {"type": "required_status_checks",
+                                         "parameters": {"required_status_checks": [{"context": "lint"}]}}, ENFORCED_RULES[2]]
+            self.assertIn("verify status check", ci_checks.check_grade(self.repo, "main", lambda r, b: other)[1])
+            # Two rulesets: one requires a code owner, the other dismisses stale approvals; both apply.
+            split = [{"type": "pull_request", "parameters": {"required_approving_review_count": 1, "require_code_owner_review": True}},
+                     {"type": "pull_request", "parameters": {"dismiss_stale_reviews_on_push": True}}, *ENFORCED_RULES[1:]]
+            self.assertEqual(ci_checks.check_grade(self.repo, "main", lambda r, b: split)[0], 0)
             self.assertIn("could not be read", ci_checks.check_grade(self.repo, "main", lambda r, b: None)[1])
         finally:
-            del os.environ["GITHUB_REPOSITORY"]
+            del os.environ["GITHUB_REPOSITORY"], os.environ["AEK_BRANCH"]
 
 
 if __name__ == "__main__":

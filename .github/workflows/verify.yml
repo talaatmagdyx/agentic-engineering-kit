@@ -86,7 +86,7 @@ jobs:
         run: |
           if [ -n "$BASE_REF" ]; then base="origin/$BASE_REF"; elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then base="$BEFORE"; else base="HEAD~1"; fi
           uv run python -P scripts/verify.py --grade-check --base-ref "$base"
-          uv run python -P scripts/verify.py --risk-floor "$base" HEAD
+          uv run python -P scripts/verify.py --risk-floor "$base" HEAD --report-only
 
       - name: Workflow lint (actionlint 1.7.12, checksum verified)
         run: |

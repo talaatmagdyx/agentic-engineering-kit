@@ -1,11 +1,15 @@
 # AEK consumer CI for GitHub (docs/08, docs/09; B10-1). Copy to .github/workflows/aek-verify.yml.
 #
 # The kit revision and the adoption grade are read from the BASE branch's aek.yaml, never from the pull
-# request, and the kit is checked out at that revision into .aek-kit: its scripts, schemas, Semgrep rules
-# and risk-floor map never come from the pull request. This workflow file itself does, so on an
-# enforced-grade repository `.github/**` must need a code owner's review (docs/09); without that a pull
-# request can edit its own gate. A first-adoption pull request has no aek.yaml on its base and fails here:
-# it needs human review like any policy change.
+# request, and the kit is checked out at that revision into .aek-kit: the kit's scripts, schemas, Semgrep
+# rules and risk-floor map never come from the pull request. Everything else does, and only required code
+# owner review (docs/09) keeps it honest: this workflow file, the consumer's own tool configuration
+# (pyproject.toml, ruff and pyright settings, conftest.py), its tests, docs/tasks/CURRENT, each TASK.md's
+# declared class and the review ledgers. The Python profile runs the pull request's tests, which can alter
+# anything later in the job, so it runs last. A first-adoption pull request has no aek.yaml on its base and
+# fails here: it needs human review like any policy change.
+#
+# Not yet run on any consumer repository (docs/phase-10/PHASE.md, B10-1).
 #
 # Replace KIT_OWNER. A private kit needs a read-only token for the kit checkout (docs/09). Secrets are not
 # used anywhere else. Pinned to the same action SHAs as the kit's own CI.
@@ -39,7 +43,8 @@ jobs:
           manifest="$(git show "origin/$BASE_REF:aek.yaml")" || { echo "no aek.yaml on $BASE_REF: first adoption needs human review" >&2; exit 1; }
           revision="$(printf '%s\n' "$manifest" | sed -n 's/^kit_revision:[[:space:]]*\([0-9a-f]\{40\}\).*/\1/p')"
           [ -n "$revision" ] || { echo "aek.yaml on $BASE_REF has no kit_revision" >&2; exit 1; }
-          task="$(git show "HEAD:docs/tasks/CURRENT" 2>/dev/null | tr -d '[:space:]')" || task=""
+          # The pull request names its task; a floor above low with no task fails the risk floor step.
+          task="$(git show "HEAD:docs/tasks/CURRENT" 2>/dev/null | tr -d '[:space:]')"
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
           echo "task=$task" >> "$GITHUB_OUTPUT"
 
@@ -73,16 +78,12 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
           TASK: ${{ steps.base.outputs.task }}
+          AEK_BRANCH: ${{ github.base_ref }}
+          AEK_CHECK: verify  # this job's name, which the enforced grade requires as a status check
           GH_TOKEN: ${{ github.token }}
         run: |
           uv run --project .aek-kit python -P .aek-kit/scripts/verify.py --grade-check --base-ref "origin/$BASE_REF" --target .
           uv run --project .aek-kit python -P .aek-kit/scripts/verify.py --risk-floor "origin/$BASE_REF" HEAD ${TASK:+--task "$TASK"} --target .
-
-      - name: Python profile
-        run: |
-          uv run --project .aek-kit python -P .aek-kit/scripts/verify.py --profile python --target . \
-            --tools-project .aek-kit --evidence "$RUNNER_TEMP/evidence.json"
-          cat "$RUNNER_TEMP/evidence.json"
 
       - name: Review ledgers
         run: |
@@ -90,3 +91,9 @@ jobs:
             [ -e "$ledger" ] || continue
             uv run --project .aek-kit python -P .aek-kit/scripts/verify.py --check-ledger "$ledger" --target . || exit 1
           done
+
+      - name: Python profile (runs the pull request's tests, so last)
+        run: |
+          uv run --project .aek-kit python -P .aek-kit/scripts/verify.py --profile python --target . \
+            --tools-project .aek-kit --evidence "$RUNNER_TEMP/evidence.json"
+          cat "$RUNNER_TEMP/evidence.json"
