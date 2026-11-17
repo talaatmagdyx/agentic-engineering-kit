@@ -78,17 +78,17 @@ pin = ""
 endpoint = "https://mcp.context7.com/mcp"
 license = "MIT (client); backend not open source"
 status = "adopted"
-scope = "MCP plugin mode only, for version-sensitive documentation (docs/03)"
-permissions = "Remote MCP server: receives query text and library names; returns documentation that is treated as untrusted"
+scope = "MCP plugin mode only, for version-sensitive documentation (docs/03): Upstash plugin context7 1.0.4 from context7-marketplace, pinned by marketplace ref ceaf5f91f48949eaa6e4da5e66f3f59d1b44556d"
+permissions = "Remote MCP server, signed in by OAuth: receives the tool parameters the model writes (query text, library names and IDs), the OAuth token, client name and version headers, and an encrypted client-IP assertion; returns documentation that is treated as untrusted"
 attribution = "Not redistributed"
-evaluation_id = "phase-00"
-reviewer = "agent research, re-checked in Phase 02; owner decision recorded in the phase record"
+evaluation_id = "phase-05"
+reviewer = "agent research, re-checked in Phases 02 and 05; owner decision recorded in the phase record"
 ships_hooks = false
 ships_mcp = true
 ships_mods = false
 min_host_version = ""
 owner = "project owner"
-last_evaluated = 2026-11-16
+last_evaluated = 2026-11-17
 
 [[upstream]]
 name = "obra/superpowers"
