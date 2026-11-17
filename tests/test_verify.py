@@ -105,18 +105,20 @@ class LockAndGradeChecks(unittest.TestCase):
             ["aek.yaml is missing, so the adoption grade is undeclared"],
         )
 
-    def test_shadowing_rejects_stdlib_names_and_pth_files(self):
-        failures = verify.check_shadowing(FIXTURES / "shadowing", [])
+    def test_import_paths_reject_every_shadowing_form(self):
+        failures = verify.check_import_paths(FIXTURES / "shadowing", [])
         self.assertEqual(
-            sorted(failures),
-            sorted([
-                "tests/tomllib.py: shadows a standard-library or start-up module",
-                "evil.pth: shadows a standard-library or start-up module",
-            ]),
+            failures,
+            [
+                "tests/tomllib: not allowed on the import path",
+                "tests/tomllib.py: not allowed on the import path",
+                "tests/tomllib.pyc: not allowed on the import path",
+                "scripts/extra.py: not allowed on the import path",
+            ],
         )
 
-    def test_repository_has_no_shadowing_module(self):
-        self.assertEqual(verify.check_shadowing(ROOT, []), [])
+    def test_repository_import_paths_are_clean(self):
+        self.assertEqual(verify.check_import_paths(ROOT, []), [])
 
     def test_repository_declares_advisory(self):
         self.assertEqual(verify.GRADE.findall((ROOT / "aek.yaml").read_text()), ["advisory"])

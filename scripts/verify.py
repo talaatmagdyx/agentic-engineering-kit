@@ -170,20 +170,25 @@ def check_grade(root, _files):
     return []
 
 
-STARTUP_MODULES = {"sitecustomize", "usercustomize"}
+# Folders that Python puts on the import path in CI, and what each may contain. Anything else
+# could shadow a module (a .py, a package folder, a .pyc or .so), so it is refused.
+# ponytail: allowlist per folder; widen it when a new script or test helper is added.
+IMPORT_PATH_ALLOWLIST = {
+    "tests": (re.compile(r"test_\w+\.py"), {"fixtures", "__pycache__"}),
+    "scripts": (re.compile(r"verify\.py"), {"__pycache__"}),
+}
 
 
-def check_shadowing(root, _files):
-    # A file named like a standard-library module, in any folder Python puts on the import path
-    # (tests/ for `unittest discover`, scripts/ for the tests), would replace that module.
+def check_import_paths(root, _files):
     failures = []
-    for path in sorted(root.rglob("*.py")) + sorted(root.rglob("*.pth")):
-        parts = path.relative_to(root).parts
-        # Fixture folders are never on the import path, and the shadowing fixture lives there.
-        if EXCLUDED_DIRS.intersection(parts):
+    for folder, (allowed_files, allowed_dirs) in IMPORT_PATH_ALLOWLIST.items():
+        base = root / folder
+        if not base.is_dir():
             continue
-        if path.suffix == ".pth" or path.stem in sys.stdlib_module_names or path.stem in STARTUP_MODULES:
-            failures.append(f"{path.relative_to(root)}: shadows a standard-library or start-up module")
+        for entry in sorted(base.iterdir()):
+            ok = entry.name in allowed_dirs if entry.is_dir() else bool(allowed_files.fullmatch(entry.name))
+            if not ok:
+                failures.append(f"{folder}/{entry.name}: not allowed on the import path")
     return failures
 
 
@@ -193,7 +198,7 @@ CHECKS = [
     ("docs references", check_doc_refs),
     ("third-party lock", check_lock),
     ("adoption grade", check_grade),
-    ("module shadowing", check_shadowing),
+    ("import path contents", check_import_paths),
 ]
 
 
