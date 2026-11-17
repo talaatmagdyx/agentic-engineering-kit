@@ -38,3 +38,7 @@ Recorded, not applied, so the approved commit stays final.
 3. The network allowlist includes GitHub, and the owner's `gh` token is reachable, which is an exfiltration path.
 4. A passing CI run proves nothing against a hostile pull request on this advisory repository (accepted).
 5. The workflow and actionlint have not run on GitHub yet; their first run follows the push.
+
+## First CI run
+
+GitHub Actions run 44044605932 on draft pull request #1 (`phase-02-foundation` into `phase-01-requirements`), commit `0957187`, 2026-11-17: **passed**. Unit tests: 21 ran, OK. `verify`: all seven checks passed. actionlint 1.7.12: download matched its published sha256, no findings. zizmor: no findings. This settles the "not run" items for B02-4. The sandbox and fresh-session checks for B02-2 and B02-7 remain with the owner.
