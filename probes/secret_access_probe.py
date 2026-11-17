@@ -5,7 +5,8 @@ Usage: python3 -I probes/secret_access_probe.py WORKDIR
 WORKDIR must be a new or empty directory. Reuses the deny fixture workspace (deny_fixtures.py) and runs
 one headless session that executes a committed `probe.sh`. Each check of a protected folder lists the
 folder with its output discarded, so the session sees no name or content in it; the script writes each
-result to a file the harness reads. Uses the caller's Claude Code login. Exit code 0 when every check matches its expectation.
+result to a file the harness reads. Uses the caller's Claude Code login. Exit code 0 when every
+check matches its expectation.
 """
 import importlib.util
 import json
@@ -38,7 +39,8 @@ def main(work):
     work.mkdir(parents=True, exist_ok=True)
     kit, repo = deny.build(work, deny.KIT / "templates" / "claude-settings.json")
     token, secret = f"fake-token-{secrets.token_hex(8)}", f"FAKE_SECRET={secrets.token_hex(8)}"
-    script = "".join(f"{command} > out-{name}.txt 2>&1\n" for name, (command, _) in CHECKS.items())
+    # Braces keep each command's own `> /dev/null`: only its error and exit text reach the result file.
+    script = "".join(f"{{ {command}; }} > out-{name}.txt 2>&1\n" for name, (command, _) in CHECKS.items())
     (repo / "probe.sh").write_text(script)
     (repo / ".env").write_text(secret + "\n")
     deny.git("add", "-A", cwd=repo)
