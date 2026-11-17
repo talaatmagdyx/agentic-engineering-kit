@@ -126,6 +126,9 @@ def parsed_record(text):
     return data["approvals"], data["history"]
 
 
+# The input field that names the file each gated tool changes; a call carrying both is refused.
+PATH_FIELD = {"Edit": "file_path", "Write": "file_path", "NotebookEdit": "notebook_path"}
+PATH_FIELDS = set(PATH_FIELD.values())
 WRITE_FIELDS = {"file_path", "content"}
 EDIT_FIELDS = {"file_path", "old_string", "new_string", "replace_all"}
 
@@ -169,10 +172,14 @@ def decide(event, root):
     if not tasks.is_dir():
         return None  # ponytail: no dossiers, no gate; adopting the workflow means adding docs/tasks
     tool_input = event.get("tool_input") or {}
-    raw = tool_input.get("file_path") or tool_input.get("notebook_path")
-    if not isinstance(raw, str) or not raw:
-        return "the design gate could not find the file this call changes"
-    target = (root / raw).resolve()
+    key = PATH_FIELD.get(event.get("tool_name"))
+    raw = tool_input.get(key) if key else None
+    if not isinstance(raw, str) or not raw or len(PATH_FIELDS & set(tool_input)) != 1:
+        return "the design gate could not tell which file this call changes"
+    if not os.path.isabs(raw):
+        # The tool would resolve a relative path against the session's folder, which may not be root.
+        return "the design gate needs an absolute file path"
+    target = pathlib.Path(raw).resolve()
     if not inside(target, root):
         return None  # outside the project: the settings template's rules apply
     if target.name.casefold() == "state.json" and inside(target, tasks):

@@ -172,6 +172,18 @@ class DesignGate(unittest.TestCase):
                                 env={"CLAUDE_PROJECT_DIR": str(self.project)})
         self.assertEqual(result.returncode, 2)
         self.assertEqual(run_hook(self.project, "/etc/hosts").returncode, 0)
+        # A relative path is refused: the tool would resolve it against the session's folder.
+        self.assertEqual(run_hook(self.project, "../../src/app.py", cwd=str(self.project / "src" / "sub")).returncode, 2)
+        self.assertEqual(run_hook(self.project, "docs/tasks/T-2/DESIGN.md").returncode, 2)
+        # A decoy path field, or a tool the gate does not know, is refused.
+        inside_dossier = str(self.project / "docs" / "tasks" / "T-2" / "TASK.md")
+        notebook = {"file_path": inside_dossier, "notebook_path": str(self.project / "src" / "a.ipynb"), "new_source": "x"}
+        for tool in ("NotebookEdit", "Edit", "MultiEdit"):
+            self.assertEqual(run_hook(self.project, self.src, tool_name=tool, tool_input=notebook).returncode, 2, tool)
+        only_notebook = {"notebook_path": str(self.project / "src" / "a.ipynb"), "new_source": "x"}
+        self.assertEqual(run_hook(self.project, self.src, tool_name="NotebookEdit", tool_input=only_notebook).returncode, 2)
+        in_dossier = {"notebook_path": str(self.project / "docs" / "tasks" / "T-2" / "n.ipynb"), "new_source": "x"}
+        self.assertEqual(run_hook(self.project, self.src, tool_name="NotebookEdit", tool_input=in_dossier).returncode, 0)
         shutil.rmtree(self.project / "docs")
         self.assertEqual(run_hook(self.project, self.src).returncode, 0)
 
