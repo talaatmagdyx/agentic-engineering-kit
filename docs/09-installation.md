@@ -68,7 +68,7 @@ adoption_grade: enforced   # declared by a human: enforced | advisory
 
 The manifest holds only what `verify` and CI read. Gate lists, review rounds and protected paths come from the pinned kit revision and from the host's configuration; they are not repeated here.
 
-From a checkout of the kit, `verify.py --install REV --owner OWNER --target DIR` writes `aek.yaml` without the grade, copies `.claude/settings.json` and `.github/workflows/aek-verify.yml` from the templates at REV, and stamps each copy in `aek.copies.json`. The same command with a newer or older SHA upgrades or rolls back. `--consumer-check --target DIR` fails on a channel mismatch or a drifted copy, and the CI template runs it. `--uninstall --target DIR` removes the manifest, the stamps and every unmodified copy, and reports a modified one.
+From a checkout of the kit, `verify.py --install REV --owner OWNER --target DIR` writes `aek.yaml` without the grade, copies `.claude/settings.json` and `.github/workflows/aek-verify.yml` from the templates at REV, and stamps each copy in `aek.copies.json`. The same command with a newer or older SHA upgrades or rolls back. `--consumer-check --target DIR` fails on a channel mismatch, or when a copy is not exactly what the kit's template renders at the pinned revision; the CI template runs it, but the pull request controls that workflow file, so code-owner review stays the control. `--uninstall --target DIR` removes the manifest, the stamps and every unmodified copy, and reports a modified one.
 
 ## Claude Code adapter
 

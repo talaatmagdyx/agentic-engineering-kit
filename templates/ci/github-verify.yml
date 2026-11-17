@@ -53,6 +53,7 @@ jobs:
           repository: KIT_OWNER/agentic-engineering-kit
           ref: ${{ steps.base.outputs.revision }}
           path: .aek-kit
+          fetch-depth: 0  # the consumer check renders the templates at the pull request's revision too
           persist-credentials: false
 
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3

@@ -21,6 +21,7 @@ NO_HOOKS = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"]
 COPIES = {".claude/settings.json": "templates/claude-settings.json",
           ".github/workflows/aek-verify.yml": "templates/ci/github-verify.yml"}
 STAMPS, MANIFEST = "aek.copies.json", "aek.yaml"
+OWNER, SHA, FULL = re.compile(r"[A-Za-z0-9-]+"), re.compile(r"[0-9a-f]{64}"), re.compile(r"[0-9a-f]{40}")
 REVISION = re.compile(r"^aek_revision:\s*\"?([0-9a-f]{40})\"?\s*(?:#.*)?$", re.M)
 
 
@@ -40,9 +41,10 @@ def resolve(kit, rev):
 
 
 def render(text, rev, owner):
+    # KIT_OWNER first: OWNER/... is a substring of it.
     return (text.replace("KIT_REVISION_FULL_40_CHARACTER_SHA", rev)
-                .replace("OWNER/agentic-engineering-kit", f"{owner}/agentic-engineering-kit")
-                .replace("KIT_OWNER/agentic-engineering-kit", f"{owner}/agentic-engineering-kit"))
+                .replace("KIT_OWNER/agentic-engineering-kit", f"{owner}/agentic-engineering-kit")
+                .replace("OWNER/agentic-engineering-kit", f"{owner}/agentic-engineering-kit"))
 
 
 def unsafe(target, rel):
@@ -56,8 +58,18 @@ def unsafe(target, rel):
 
 
 def load_stamps(target):
-    path = target / STAMPS
-    return json.loads(path.read_text()) if path.exists() else {"owner": None, "copies": {}}
+    """The consumer's stamps, kept only where they name one of COPIES with a well-formed stamp: the file is
+    the consumer's to edit, so it never decides which paths are touched."""
+    try:
+        data = json.loads((target / STAMPS).read_text())
+    except (OSError, ValueError):
+        data = {}
+    data = data if isinstance(data, dict) else {}
+    copies = data.get("copies") if isinstance(data.get("copies"), dict) else {}
+    owner = data.get("owner") if isinstance(data.get("owner"), str) and OWNER.fullmatch(data["owner"]) else None
+    return {"owner": owner, "copies": {rel: s for rel, s in copies.items() if rel in COPIES and isinstance(s, dict)
+                                       and isinstance(s.get("copy_sha256"), str) and SHA.fullmatch(s["copy_sha256"])
+                                       and isinstance(s.get("revision"), str) and FULL.fullmatch(s["revision"])}}
 
 
 def write_manifest(target, rev):
@@ -79,7 +91,7 @@ def install(target, rev, owner=None, kit=KIT):
         return 1, [f"BLOCKED {rev} is not a commit of the kit"]
     stamps = load_stamps(target)
     owner = owner or stamps.get("owner")
-    if not owner or not re.fullmatch(r"[A-Za-z0-9-]+", owner):
+    if not owner or not OWNER.fullmatch(owner):
         return 1, ["BLOCKED --owner is needed on the first install (the kit's GitHub owner)"]
     blocked = [p for p in (unsafe(target, rel) for rel in [*COPIES, STAMPS, MANIFEST]) if p]
     if blocked:
@@ -111,8 +123,10 @@ def install(target, rev, owner=None, kit=KIT):
     return code, lines
 
 
-def check(target):
-    """(code, lines): both channels name one revision and every stamped copy is as it was written."""
+def check(target, kit=KIT):
+    """(code, lines): both channels name one revision, and each copy is byte for byte what the kit's
+    template renders at that revision. The stamps are not trusted here: only their owner is used, and a
+    changed owner changes the expected copies too, so it shows in review of `aek.copies.json`."""
     problems = []
     manifest = (target / MANIFEST).read_text() if (target / MANIFEST).exists() else ""
     found = REVISION.findall(manifest)
@@ -126,14 +140,17 @@ def check(target):
         ref = None
     if ref != revision:
         problems.append(f"the channels differ: {MANIFEST} names {revision}, the marketplace ref is {ref}")
-    for rel, stamp in load_stamps(target)["copies"].items():
-        path = target / rel
+    owner = load_stamps(target)["owner"]
+    if not owner:
+        problems.append(f"{STAMPS} names no owner")
+    for rel, template in COPIES.items():
+        path, source = target / rel, git_blob(kit, revision, template) if revision else None
         if unsafe(target, rel) or not path.is_file():
             problems.append(f"{rel}: missing or not a plain file")
-        elif sha256(path.read_bytes()) != stamp["copy_sha256"]:
-            problems.append(f"{rel}: changed since it was copied at {stamp['revision'][:12]}")
-        elif stamp["revision"] != revision:
-            problems.append(f"{rel}: copied at {stamp['revision'][:12]}, not the pinned revision")
+        elif revision and source is None:
+            problems.append(f"{rel}: {template} at {revision[:12]} is not in this kit checkout")
+        elif owner and source is not None and path.read_bytes() != render(source.decode(), revision, owner).encode():
+            problems.append(f"{rel}: not the kit's copy at {revision[:12]} (changed, or the consumer's own)")
     if problems:
         return 1, [f"FAIL    consumer: {p}" for p in problems]
     return 0, [f"PASS    consumer: both channels name {revision}; no copy has drifted"]

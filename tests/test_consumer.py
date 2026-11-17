@@ -54,6 +54,40 @@ class Consumer(unittest.TestCase):
         self.assertEqual((self.target / WORKFLOW).read_text(), "mine\n")
         self.assertIn(f"REPORT  {WORKFLOW}: exists and is not a kit copy; skipped", lines)
         self.assertNotIn(WORKFLOW, json.loads((self.target / "aek.copies.json").read_text())["copies"])
+        self.assertTrue(any("the consumer's own" in p for p in consumer.check(self.target)[1]))
+
+    def test_the_rendered_files_name_the_owner_and_leave_no_placeholder(self):
+        consumer.install(self.target, self.new, "acme")
+        workflow, settings = (self.target / WORKFLOW).read_text(), (self.target / SETTINGS).read_text()
+        self.assertIn("repository: acme/agentic-engineering-kit", workflow)
+        for text in (workflow, settings):
+            self.assertNotIn("OWNER/agentic-engineering-kit", text)
+            self.assertNotIn("KIT_REVISION", text)
+
+    def test_rewritten_stamps_do_not_hide_a_changed_copy(self):
+        consumer.install(self.target, self.old, "acme")
+        settings = self.target / SETTINGS
+        settings.write_text(settings.read_text().replace('"defaultMode": "default"', '"defaultMode": "acceptEdits"'))
+        stamps = json.loads((self.target / "aek.copies.json").read_text())
+        stamps["copies"][SETTINGS]["copy_sha256"] = consumer.sha256(settings.read_bytes())
+        (self.target / "aek.copies.json").write_text(json.dumps(stamps))
+        self.assertTrue(any(SETTINGS in p for p in consumer.check(self.target)[1]))
+        del stamps["copies"][SETTINGS]
+        (self.target / "aek.copies.json").write_text(json.dumps(stamps))
+        self.assertEqual(consumer.check(self.target)[0], 1)
+
+    def test_stamps_never_choose_what_uninstall_removes(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        victim = pathlib.Path(outside.name) / "victim"
+        victim.write_text("")
+        consumer.install(self.target, self.old, "acme")
+        stamps = json.loads((self.target / "aek.copies.json").read_text())
+        empty = {"revision": self.old, "copy_sha256": consumer.sha256(b"")}
+        stamps["copies"].update({str(victim): empty, f"../{pathlib.Path(outside.name).name}/victim": empty})
+        (self.target / "aek.copies.json").write_text(json.dumps(stamps))
+        consumer.uninstall(self.target)
+        self.assertTrue(victim.exists())
 
     def test_upgrade_replaces_unmodified_copies_reports_modified_ones_and_rolls_back(self):
         consumer.install(self.target, self.old, "acme")
@@ -64,7 +98,8 @@ class Consumer(unittest.TestCase):
         self.assertIn(self.new, (self.target / SETTINGS).read_text())
         code, problems = consumer.check(self.target)
         self.assertEqual(code, 1)
-        self.assertIn(f"FAIL    consumer: {WORKFLOW}: changed since it was copied at {self.old[:12]}", problems)
+        self.assertIn(f"FAIL    consumer: {WORKFLOW}: not the kit's copy at {self.new[:12]} (changed, or the consumer's own)",
+                      problems)
         (self.target / WORKFLOW).write_text((self.target / WORKFLOW).read_text().replace("# mine\n", ""))
         self.assertEqual(consumer.install(self.target, self.new)[0], 0)
         self.assertEqual(consumer.check(self.target)[0], 0)

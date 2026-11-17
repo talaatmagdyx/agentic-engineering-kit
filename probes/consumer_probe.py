@@ -83,14 +83,18 @@ def main(work, r1, r2):
            and f"aek_revision: {r1}" in manifest and not re.search(r"(?m)^adoption_grade:", manifest))
 
     code, lines = consumer.check(app)
-    record("P3", "pass, both channels R1", lines, code == 0 and r1 in lines[0])
+    record("P3", "fail on the workflow only, the consumer's own file; channels agree on R1", lines,
+           code == 1 and len(lines) == 1 and WORKFLOW in lines[0] and "the consumer's own" in lines[0])
 
     settings_before = (app / SETTINGS).read_bytes()
     (app / WORKFLOW).unlink()
     code, lines = consumer.install(app, r1)
     stamps = json.loads((app / "aek.copies.json").read_text())["copies"]
-    record("P4", "workflow written and stamped; settings unchanged", lines,
-           code == 0 and WORKFLOW in stamps and (app / SETTINGS).read_bytes() == settings_before)
+    check_code, check_lines = consumer.check(app)
+    record("P4", "workflow written, stamped, checks out acme/...; settings unchanged; check passes",
+           [lines, check_lines], code == 0 and WORKFLOW in stamps and (app / SETTINGS).read_bytes() == settings_before
+           and "repository: acme/agentic-engineering-kit" in (app / WORKFLOW).read_text()
+           and check_code == 0 and r1 in check_lines[0])
 
     (app / SETTINGS).write_bytes(settings_before.replace(r1.encode(), b"0" * 40))
     code, lines = consumer.check(app)
