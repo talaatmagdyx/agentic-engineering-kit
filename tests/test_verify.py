@@ -158,6 +158,30 @@ class LockAndGradeChecks(unittest.TestCase):
         self.assertEqual(verify.GRADE.findall((ROOT / "aek.yaml").read_text()), ["advisory"])
 
 
+class SkillChecks(unittest.TestCase):
+    def test_each_invalid_skill_fails_for_its_reason(self):
+        failures = verify.check_skills(FIXTURES / "skills-invalid", [])
+        expected = [
+            "skills/extra-key: non-standard frontmatter key when_to_use",
+            "skills/missing-heading: missing heading ## Permissions",
+            "skills/no-evals: evals/ is missing or empty",
+        ]
+        for line in expected:
+            self.assertIn(line, failures)
+        by_skill = {line.split(":", 1)[0] for line in failures}
+        self.assertEqual(by_skill, {f"skills/{n}" for n in
+                                    ["extra-key", "missing-heading", "name-mismatch", "no-evals", "oversize-description"]})
+        self.assertTrue(any("skills/name-mismatch: skills-ref:" in f and "must match skill name" in f for f in failures))
+        self.assertTrue(any("skills/oversize-description: skills-ref:" in f and "1024 character limit" in f for f in failures))
+        self.assertTrue(any("skills/extra-key: skills-ref:" in f and "Unexpected fields" in f for f in failures))
+
+    def test_missing_skills_folder_fails(self):
+        self.assertEqual(verify.check_skills(FIXTURES / "broken-link", []), ["skills/ has no skill folders"])
+
+    def test_repository_skills_meet_the_contract(self):
+        self.assertEqual(verify.check_skills(ROOT, []), [])
+
+
 class CleanFixture(unittest.TestCase):
     def test_clean_fixture_passes_every_check(self):
         root = FIXTURES / "clean"
