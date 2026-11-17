@@ -518,7 +518,10 @@ if __name__ == "__main__":
         import review  # pyright: ignore[reportMissingImports]
         repo = (args.target or args.root).resolve()
         if args.review_brief:
-            print(review.brief(repo, *args.review_brief, args.task))
+            try:
+                print(review.brief(repo, *args.review_brief, args.task))
+            except ValueError as error:
+                sys.exit(f"BLOCKED review brief: {error}")
             sys.exit(0)
         if args.review_r2:
             if not args.ledger:

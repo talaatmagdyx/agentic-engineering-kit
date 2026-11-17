@@ -56,10 +56,10 @@ def names(text):
     return [name for name in text.split("\0") if name]
 
 
-def head_tree(repo):
-    """({path: (mode, object id)} for every file in HEAD, [submodule paths]), from the object store."""
+def head_tree(repo, rev="HEAD"):
+    """({path: (mode, object id)} for every file in `rev`, [submodule paths]), from the object store."""
     entries, submodules = {}, []
-    for line in names(git(repo, "ls-tree", "-r", "-z", "--full-tree", "HEAD")):
+    for line in names(git(repo, "ls-tree", "-r", "-z", "--full-tree", rev)):
         meta, path = line.split("\t", 1)
         mode, kind, oid = meta.split()
         if kind == "blob":
