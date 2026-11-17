@@ -80,6 +80,7 @@ Given on 2026-11-17 through the question dialog.
 |---|---|---|---|
 | B04-2 | `66b6970` | The three roles declare `tools: Read, Grep, Glob`; `verify` refused all three before the change ("no tools list, so the role inherits every tool"); four invalid role fixtures fail for their stated reason. The live refusal of an edit is part of B04-5 | Done, live proof pending |
 | B04-1, B04-4 | the B04-1 commit | `claude plugin validate --json .` passes on macOS 2.1.326 and in a `linux/amd64` Ubuntu 24.04 container with the CI binary, read-only; `verify` refused this machine at 2.1.323 ("Claude Code 2.1.323 is older than the required 2.1.324") and passes at 2.1.326; 35 tests OK; zizmor and actionlint 1.7.12 report nothing | Done locally; first CI run pending |
+| B04-7 | the B04-7 commit | Built from `templates/devcontainer/` (Ubuntu 24.04 pinned by digest, Claude Code 2.1.326 by sha256, `linux/amd64`) with only the workspace mounted. On the host the same `git push --dry-run` to the GitHub remote authenticated; inside the container it failed: `fatal: could not read Username for 'https://github.com': terminal prompts disabled`, exit 128. No `~/.ssh` and no credential-like environment variables inside. Built and run with plain `docker`, not VS Code, so VS Code's forwarding stays unknown (U9) | Done |
 
 ## Deviations
 
