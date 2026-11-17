@@ -40,7 +40,7 @@ Do not invoke it before tests pass, on code the task did not change, or on tests
 ## Failure modes
 
 - A behavior change: the parity gate fails; revert.
-- An edit outside the task's files or to tests: the scope check fails; revert.
+- An edit outside the task's files or to tests: revert it. Until the scope check (B08-2) exists, this rests on the reviewer.
 - A host's bundled simplifier used as an accelerator changes behavior: the same parity gate applies, and the evidence records the host version (ADR-010).
 
 ## Permissions

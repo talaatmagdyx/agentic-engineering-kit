@@ -1,6 +1,8 @@
 ---
 name: example-skill
 description: A valid fixture skill. Use it only in tests.
+metadata:
+  owner: fixture
 ---
 
 # Fixture skill

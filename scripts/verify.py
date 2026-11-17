@@ -218,6 +218,8 @@ REQUIRED_SKILL_HEADINGS = [
     "When to invoke", "Inputs", "Preconditions", "Steps", "Expected artifacts", "Failure modes", "Permissions",
 ]
 TOP_LEVEL_KEY = re.compile(r"^([A-Za-z0-9_-]+)\s*:", re.M)
+# A fenced block, ``` or ~~~, up to its closing fence or the end of the text.
+FENCE = re.compile(r"^(```|~~~).*?(?:^\1[ \t]*$|\Z)", re.M | re.S)
 
 
 def skill_lint_failures(skill_dir):
@@ -229,11 +231,12 @@ def skill_lint_failures(skill_dir):
     frontmatter, body = text[4:].split("\n---\n", 1)
     failures = [f"{label}: non-standard frontmatter key {key}"
                 for key in TOP_LEVEL_KEY.findall(frontmatter) if key not in STANDARD_SKILL_KEYS]
-    headings = set(re.findall(r"^## (.+?)\s*$", body, re.M))
+    visible = re.sub(r"<!--.*?-->", "", FENCE.sub("", body), flags=re.S)
+    headings = set(re.findall(r"^## (.+?)\s*$", visible, re.M))
     failures += [f"{label}: missing heading ## {h}" for h in REQUIRED_SKILL_HEADINGS if h not in headings]
     evals = skill_dir / "evals"
-    if not evals.is_dir() or not any(p.is_file() for p in evals.iterdir()):
-        failures.append(f"{label}: evals/ is missing or empty")
+    if not evals.is_dir() or not any(p.suffix == ".md" and p.is_file() for p in evals.iterdir()):
+        failures.append(f"{label}: evals/ has no Markdown case file")
     return failures
 
 
@@ -258,6 +261,32 @@ def check_skills(root, _files):
     return failures
 
 
+def check_lock_cooldown(root, _files):
+    """Every registry package in uv.lock was uploaded on or before the exclude-newer cutoff.
+
+    `exclude-newer` limits what `uv lock` resolves; this check also covers a hand-edited uv.lock,
+    which `uv sync --locked` would install. Git sources have no upload time and are listed by
+    full commit SHA in third-party.lock.toml instead.
+    """
+    path = root / "uv.lock"
+    if not path.exists():
+        return ["uv.lock is missing"]
+    lock = tomllib.loads(path.read_text())
+    cutoff = lock.get("options", {}).get("exclude-newer")
+    if not isinstance(cutoff, str):
+        return ["uv.lock: [options] exclude-newer is not set"]
+    failures = []
+    for package in lock.get("package", []):
+        files = ([package["sdist"]] if "sdist" in package else []) + package.get("wheels", [])
+        if "registry" in package.get("source", {}) and not files:
+            failures.append(f"{package['name']} {package.get('version')}: no files to date")
+        # ISO 8601 timestamps in UTC compare correctly as strings.
+        late = [f["upload-time"] for f in files if f.get("upload-time", "") > cutoff]
+        if late:
+            failures.append(f"{package['name']} {package.get('version')}: uploaded {max(late)}, after {cutoff}")
+    return failures
+
+
 CHECKS = [
     ("markdown lint", check_lint),
     ("relative links", check_links),
@@ -267,6 +296,7 @@ CHECKS = [
     ("import path contents", check_import_paths),
     ("committed bytecode", check_tracked_bytecode),
     ("skills", check_skills),
+    ("dependency age", check_lock_cooldown),
 ]
 
 

@@ -27,12 +27,12 @@ Do not invoke it for pure domain logic; it is not blocked when Context7 is unava
 1. Read the library name and version from the lockfile and write the exact question.
 2. Resolve the library with `resolve-library-id`, then fetch documentation with `query-docs`.
 3. Compare each important claim with the upstream project's official documentation or source at that version.
-4. Record references, version, exact behavior, limitations and unanswered questions in the research ledger.
+4. Return the research ledger: references, version, exact behavior, limitations and unanswered questions.
 5. If Context7 is unavailable, use official versioned documentation and mark the fallback. Never invent an API.
 
 ## Expected artifacts
 
-- `docs/research/<task>-sdk.md` with verified, inferred and unknown facts, URLs, versions and the access date.
+- The content of `docs/research/<task>-sdk.md`, returned for the caller to write: verified, inferred and unknown facts, URLs, versions and the access date.
 
 ## Failure modes
 
@@ -42,4 +42,4 @@ Do not invoke it for pure domain logic; it is not blocked when Context7 is unava
 
 ## Permissions
 
-The Context7 MCP tools and reading tools. Writing only the research ledger. No code changes, no package installation.
+The Context7 MCP tools and reading tools only; no edit tools (`docs/04`, Researcher). The caller writes the ledger. The only network access it needs is the configured Context7 MCP endpoint; MCP calls are not filtered by the sandbox (`docs/07`). No code changes, no package installation.

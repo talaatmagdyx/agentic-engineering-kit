@@ -164,16 +164,28 @@ class SkillChecks(unittest.TestCase):
         expected = [
             "skills/extra-key: non-standard frontmatter key when_to_use",
             "skills/missing-heading: missing heading ## Permissions",
-            "skills/no-evals: evals/ is missing or empty",
+            "skills/no-evals: evals/ has no Markdown case file",
+            "skills/fenced-headings: missing heading ## Permissions",
+            "skills/wrong-level: missing heading ## Steps",
         ]
         for line in expected:
             self.assertIn(line, failures)
         by_skill = {line.split(":", 1)[0] for line in failures}
         self.assertEqual(by_skill, {f"skills/{n}" for n in
-                                    ["extra-key", "missing-heading", "name-mismatch", "no-evals", "oversize-description"]})
+                                    ["extra-key", "fenced-headings", "missing-heading", "name-mismatch", "no-evals",
+                                     "oversize-description", "wrong-level"]})
         self.assertTrue(any("skills/name-mismatch: skills-ref:" in f and "must match skill name" in f for f in failures))
         self.assertTrue(any("skills/oversize-description: skills-ref:" in f and "1024 character limit" in f for f in failures))
         self.assertTrue(any("skills/extra-key: skills-ref:" in f and "Unexpected fields" in f for f in failures))
+
+    def test_lock_cooldown_rejects_a_package_newer_than_the_cutoff(self):
+        self.assertEqual(
+            verify.check_lock_cooldown(FIXTURES / "lock-too-new", []),
+            ["new-pkg 1.0: uploaded 2026-11-06T13:00:00Z, after 2026-11-03T00:00:00Z"],
+        )
+
+    def test_repository_lock_meets_the_cutoff(self):
+        self.assertEqual(verify.check_lock_cooldown(ROOT, []), [])
 
     def test_missing_skills_folder_fails(self):
         self.assertEqual(verify.check_skills(FIXTURES / "broken-link", []), ["skills/ has no skill folders"])

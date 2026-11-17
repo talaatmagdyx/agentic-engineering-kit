@@ -15,6 +15,7 @@ dev = [
 
 [tool.uv]
 required-version = ">=0.12"
-# Two-week rule: ignore packages uploaded after this date. Move it forward deliberately, never to today.
+# Two-week rule: `uv lock` resolves no package uploaded after this date, and verify checks uv.lock
+# against it. Git sources are exempt. Move it forward deliberately, never to today.
 exclude-newer = "2026-11-03T00:00:00Z"
 package = false
