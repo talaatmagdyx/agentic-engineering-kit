@@ -51,13 +51,13 @@ Run 2 (`consumer-run-2.json`, R2 `ec48fae`) matched nine steps. P5 shows DIFF: t
 
 ## Evidence
 
-Run 1: `python3 -I probes/consumer_probe.py <work> 3153ca9 a95ba9c`, on 2026-11-18, evidence in `consumer-run-1.json` beside this file. All ten steps match.
+Run 3, the judged run: `python3 -I probes/consumer_probe.py <work> 3153ca9 ec48fae` on 2026-11-18, with the probe at `31ddead`; evidence in `consumer-run-3.json` beside this file. All ten steps match. Runs 1 and 2 are kept beside it and superseded.
 
 | Item | Evidence | State |
 |---|---|---|
-| B11-4 | `scripts/consumer.py`, `tests/test_consumer.py`: an existing file is untouched, reported and not stamped (also P2); a symlinked `.claude` is blocked and nothing is written through it; a bad revision or owner is blocked; `aek.yaml` gets no grade | Done |
-| B11-1 | P2, P3: after `--install 3153ca9`, `--consumer-check` reads "both channels name 3153ca9…"; P5: a changed `ref` fails as a channel mismatch and a drifted copy | Done; the Claude channel is compared as data |
-| B11-2 | P6: the upgrade to `a95ba9c` moved the settings file and `aek.yaml`, reported the locally edited workflow and left it, and the check failed until it was restored; P7: on the upgrade branch the template's base step read `3153ca9` from `main`, not the pull request's `a95ba9c`; P8: the rollback to `3153ca9` put every copy back byte for byte; P9: with no `aek.yaml` on the base the step exited 1 with "first adoption needs human review", before any kit gate | Done |
+| B11-4 | `scripts/consumer.py`, `tests/test_consumer.py`: an existing file is untouched, reported and not stamped (also P2), and fails the check as the consumer's own; the rendered files name the owner and keep no placeholder; stamps naming paths outside the kit's copies are ignored, so uninstall leaves a file outside the target; rewriting or deleting a stamp does not hide a changed copy; a symlinked `.claude` is blocked and nothing is written through it; a bad revision or owner is blocked; `aek.yaml` gets no grade | Done |
+| B11-1 | P2 to P4: after `--install 3153ca9` the check fails only on the consumer's own workflow; once the kit's copy is written (checking out `acme/agentic-engineering-kit`) it reads "both channels name 3153ca9…"; P5: a changed `ref` fails as a channel mismatch and a drifted copy | Done; the Claude channel is compared as data |
+| B11-2 | P6: the upgrade to `ec48fae` moved the settings file and `aek.yaml`, reported the locally edited workflow and left it, and the check failed until it was restored; P7: on the upgrade branch the template's base step read `3153ca9` from `main`, not the pull request's `ec48fae`; P8: the rollback to `3153ca9` put every copy back byte for byte; P9: with no `aek.yaml` on the base the step exited 1 with "first adoption needs human review", before any kit gate | Done |
 | B11-3 | P10: `--uninstall` removed the two copies, `aek.copies.json` and `aek.yaml`; `calc.py` and `test_calc.py` were left, and their test passed before the install and after the uninstall | Done |
 
 ## Deviations
