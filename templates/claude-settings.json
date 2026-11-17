@@ -20,6 +20,11 @@
       "Bash(git push *)",
       "Bash(git push)",
       "Bash(git -C * push *)",
+      "Bash(git * push*)",
+      "Bash(git send-pack*)",
+      "Bash(git * send-pack*)",
+      "Bash(sh -c *)",
+      "Bash(bash -c *)",
       "Bash(gh pr merge *)",
       "Bash(gh api *)"
     ],
