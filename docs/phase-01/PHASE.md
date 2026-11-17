@@ -3,7 +3,7 @@
 - **Status:** work complete; awaiting the owner's decision at the exit gate. Phase 02 has not been started.
 - **Branch:** `phase-01-requirements`, stacked on `phase-00-research`. Nothing was pushed or merged; no remote exists.
 - **Dates:** 2026-11-16 to 2026-11-17.
-- **Review:** one round of independent review returned "request changes". Its findings were applied and have **not** been re-reviewed (see Independent review).
+- **Review:** independent review rounds continue until both reviewers approve the same commit, at the owner's instruction (see Independent review).
 
 ## Entry gate and dependencies
 
@@ -25,7 +25,7 @@ Specification documents only: `README.md` and `docs/**`. Backlog items B01-1 to 
 
 One writer on one branch.
 
-- **Changed:** `README.md`; `docs/01` to `docs/10`, `docs/12` to `docs/15`; the header and eight rows of `docs/phase-00/BACKLOG.md` (B02-5, B02-6, B02-8, B04-5, B10-2, B10-3, B12-2 and the status lines).
+- **Changed:** `README.md`; `docs/01` to `docs/10`, `docs/12` to `docs/15`; the status lines and nine rows of `docs/phase-00/BACKLOG.md` (B02-5, B02-6, B02-8, B04-5, B09-4, B10-2, B10-3, B11-2, B12-2); the status line of `docs/phase-00/DESIGN_CORRECTIONS.md`.
 - **Added:** four files in `docs/decisions/`; this record.
 - **Untouched:** `docs/11`, and everything listed under non-scope.
 
@@ -37,14 +37,17 @@ All are specification; none is implemented.
 |---|---|---|
 | Task state machine | `awaiting_push_approval` and `awaiting_merge_approval` replace `awaiting_approval`; `draft_pr` now precedes `ci_verified`; approval `merge_approved` added | `docs/05` |
 | Consumer manifest | Reduced to `aek_revision`, `profile`, `adoption_grade` | `docs/09` |
-| Evidence fields | `profile` and `tool` added; this list is the single source | `docs/08` |
+| Evidence fields | `adoption_grade`, `profile` and `tool` added; this list is the single source | `docs/08` |
+| Adoption grade | A human attestation in `aek.yaml`; CI reads it and the kit revision from the base branch; `verify` fails when it is undeclared | `docs/09` |
+| Risk classes | CI configuration, policy files and gate definitions are High risk. On an advisory repository High and Critical tasks need a per-task `risk_accepted` record and R3 review | `docs/05`, `docs/07`, `docs/09` |
+| Human approval | Counts only for the commit it was given on; only approvals from code owners or default reviewers count on an enforced host | `docs/08`, `docs/09` |
 | Findings ledger | `reviewed_sha` added | `docs/08` |
 | Lock manifest | `pin_type`, `min_host_version`, hooks/MCP/mods flags added | `docs/03`, `docs/12` |
 | Requirements tables | "Enforcing layer" and "Evidence" columns added | `docs/15` |
 
 ## Tests
 
-Documents have no executable tests yet; Markdown lint arrives in Phase 02. A throwaway script ran six mechanical checks instead. It is not part of the repository, so **these results cannot be reproduced from the repository**; they are a statement of what was run, last on commit `77cbdf0`. Its output was: `files checked: 21  ADRs: 4  backlog items: 59` and `PASS`.
+Documents have no executable tests yet; Markdown lint arrives in Phase 02. A throwaway script ran six mechanical checks instead. It is not part of the repository, so **these results cannot be reproduced from the repository**; they are a statement of what was run. It was re-run after every fix commit, most recently on `0edd9bb`, with the output `files checked: 21  ADRs: 4  backlog items: 59` and `PASS`.
 
 | Check | Result |
 |---|---|
@@ -88,6 +91,8 @@ Documents have no executable tests yet; Markdown lint arrives in Phase 02. A thr
 | `bc5c1ac` | Add the Phase 01 record | — |
 | `7caa047` | Apply the findings of the Phase 01 independent review | Review |
 | `77cbdf0` | Add four upstream candidates to the inventory as pilot candidates | Owner request |
+| `b1fb336` | Record the Phase 01 review outcome, owner decisions and new upstream pins | — |
+| `0edd9bb` | Apply the findings of the second Phase 01 review round | Review |
 
 ## Re-verification of code-host facts
 
@@ -179,6 +184,7 @@ Each correction is one commit, which makes it reviewable on its own. Reverting o
 | 2026-11-17 | "Karpathy skills, Ponytail, Matt pocock skill, EVC. Add also" | "EVC" means ECC, Everything Claude Code |
 | 2026-11-17 | Role of those four upstreams | Inventory and pilot; none installed, none a dependency |
 | 2026-11-17 | Which Ponytail version to approve | 4.7.0 only |
+| 2026-11-17 | Run a second review round, or approve as is? | "Inspentend reivewr should review until both agree with change": independent reviewers keep reviewing until both agree. This replaces the three-round limit in `docs/05` for this phase |
 
 **Correction to my own question.** When I asked about Ponytail I said version 4.7.0 has three hooks. It has two; the third, a subagent hook, arrived in 5.x. The approval stands for 4.7.0 as installed.
 
@@ -194,6 +200,15 @@ Added at the owner's request. Metadata recorded with `gh api` on 2026-11-17; fil
 | `affaan-m/ECC` | MIT | v2.2.3, 2026-10-01 | `d2ef2680594f9a17526a6e1a2e18b3d242c5d17b` | As in RESEARCH 7.7. Its skills include `tdd-workflow`, `python-testing`, `verification-loop` and `security-review` |
 
 ## Independent review
+
+Each round uses two new fresh-context reviewers on one commit. A reviewer approves when it finds no defect of medium severity or higher; low-severity notes do not block. The loop ends when both approve the same commit, and nothing is edited after that.
+
+| Round | Commit | Fidelity and architecture | Security |
+|---|---|---|---|
+| 1 | `bc5c1ac` | request changes | request changes |
+| 2 | `b1fb336` | request changes | request changes |
+
+### Round 1
 
 Two fresh-context reviewers examined commit `bc5c1ac`: one for fidelity and architecture (A), one for security (S). Both were instructed to work read-only and were not tool-restricted. **Both returned "request changes"; neither raised a blocker.**
 
@@ -222,9 +237,33 @@ Two fresh-context reviewers examined commit `bc5c1ac`: one for fidelity and arch
 | A10 | Low | ADR-008's revisit trigger was already met; ADR-010 cited a phase the backlog does not support | Fixed |
 | A11 | Low | Six leftovers, and one rule in ADR-011 that no correction called for | Fixed. Kept: the git submodule fallback, which comes from the original specification |
 
-**Not re-reviewed:** the fixes in `7caa047`, the additions in `77cbdf0` and this record. A second round was not run.
+### Round 2
 
-What the security reviewer said the owner must know before approving:
+Two new reviewers examined commit `b1fb336`. Both returned "request changes". Of the round-1 findings, the fidelity reviewer judged A1, S5 and S8 partly resolved and the rest resolved; the security reviewer judged S4, S5, S6 and S8 partly resolved and the rest resolved. Neither found a blocker or a high-severity defect.
+
+| ID | Severity | Finding | Disposition in commit `0edd9bb` |
+|---|---|---|---|
+| A2-1, S2-5 | Medium | Making CI and policy files High risk, while an advisory repository may not run High-risk tasks, barred most of Phase 02 on the kit's own repository | Fixed: an advisory repository runs High or Critical tasks only with a per-task `risk_accepted` record and R3 review (`docs/05`, `07`, `09`, ADR-008). **Put to the owner at the exit gate** |
+| S2-1 | Medium | Two threat rows claimed L3 without its conditions. Branch-limited CI secrets need GitHub Pro or above for private repositories (re-checked directly) | Fixed: `docs/07` |
+| S2-2 | Medium | `--setting-sources user` still loads user-level hooks and plugins, so the headless reviewer would run the owner's user-level Ponytail | Fixed: `docs/07`, `docs/08`, ADR-011, B09-4 now plants user-level hooks and plugins. The mechanism is chosen and proven in Phase 09 |
+| A2-2, S2-4 | Low | Statements still without a layer, or stated as guarantees | Fixed: `docs/02`, `04`, `07`, `08`, `13`, `README.md` |
+| A2-3 | Low | "Contracts changed" in this record was stale | Fixed |
+| A2-4, S4 | Low | Nothing built or tested the comparison of a declared grade with the host's settings | Fixed: B10-2 |
+| A2-5 | Low | Semgrep was listed as a non-Python tool | Fixed: `docs/06` |
+| A2-6, S2-3 | Low | The Ponytail row left out that its hooks steer a settings edit, that its own marketplace tracks 5.x, and that `6da37bf` is 43 commits after the `v4.7.0` tag (all re-checked directly) | Fixed: `docs/03` |
+| A2-7 | Low | Nothing said how upgrade and first-adoption pull requests are checked | Fixed: `docs/09`, B11-2 |
+| A2-8 | Low | Two stale status lines | Fixed: `README.md`, DESIGN_CORRECTIONS |
+| S2-6 | Low | Two relaxations were not called out | Recorded below |
+| S2-7 | Low | Four threat rows cited fixtures that did not test them; the mechanism that stops a write collaborator's approval counting was not named | Fixed: `docs/07`, `docs/09`, B04-5, B02-8 |
+
+Two changes in Phase 01 relax earlier drafts, and are called out here as the security reviewer asked:
+
+- ADR-011 no longer contains the rule "If the R2 hardening cannot be proven, Medium-risk work falls back to R3". No approved correction called for it. The same rule now sits in backlog item B09-4 as the outcome if the fixture fails.
+- `docs/06` no longer says the profile "never calls a globally installed tool". Non-Python tools are pinned by version and by the `sha256` of their release archive, and `verify` checks both.
+
+The Phase 00 documents keep their approved wording, such as "admin or bypass rights"; this record lists where Phase 01 refined it.
+
+What the round-1 security reviewer said the owner must know before approving:
 
 1. On the kit's repository, only instructions and local best-effort rules stand between the agent and the default branch.
 2. The agent runs as the owner's operating-system user, so the owner's admin credential is reachable. GitHub Pro alone would not make the repository enforced.
@@ -251,6 +290,6 @@ Roadmap: "Human-approved vision, acceptance criteria and ADRs".
 
 1. Approve or reject the vision with the recorded owner decisions (`docs/01`), the acceptance criteria (`docs/15`), and ADR-008 to ADR-011.
 2. **The kit repository's risk.** While it is private on GitHub Free, the agent's machine account can push to the default branch and merge its own pull requests, and backlog item B02-8 cannot show that push being rejected. Choose one: accept that risk for the kit's own repository; move to GitHub Pro before B02-8, which adds protection the owner can still switch off; or make the repository public or move it to an organisation.
-3. Whether to run a second review round on the fixes before approving.
+3. **Per-task risk acceptance.** On the advisory kit repository, Phase 02 tasks that touch CI or policy files are High risk, so each needs the owner's `risk_accepted` record and R3 review. Approve this rule, or choose another way to run them.
 4. Phase 02 creates the license, lint, a first `verify` entry point and CI. It also needs things only the owner can do or authorise: creating the remote repository, the first push, and the agent's machine account.
 5. Still open: native Windows; where the kit lives so that other teams' repositories can use its CI gates (Phase 10).
