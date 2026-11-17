@@ -16,7 +16,7 @@
 
   | Token | Recorded where | Local check (L2) | Host check | On an advisory repository |
   |---|---|---|---|---|
-  | `design_approved` | An approval entry in `docs/tasks/<ID>/STATE.json` naming the human and the commit of the approved `DESIGN.md`, and the design pull request merged by a human | The design-gate hook denies Edit, Write and NotebookEdit outside the task's dossier until the entry exists, and again once the task is merged; it denies any such call that changes the approval entries of a `STATE.json`; it fails closed | Required code-owner review on the design pull request | L2 locally, L1 on the host |
+  | `design_approved` | An approval entry in `docs/tasks/<ID>/STATE.json` naming the human and the commit of the approved `DESIGN.md`, and the design pull request merged by a human | The design-gate hook denies Edit, Write and NotebookEdit outside the task's dossier until the entry exists, and again once the task is merged; through these tools a `STATE.json` keeps its approval entries and only grows its history, and a change the hook cannot simulate exactly is denied; it fails closed | Required code-owner review on the design pull request | L2 locally, L1 on the host |
   | `risk_accepted` | An approval entry in `STATE.json` naming the security owner and the risk, plus their approval on the pull request | None | Required code-owner review | L1 |
   | `push_approved` | Until the agent identity exists (B02-8), the developer's own push. Then the developer's instruction, quoted in an approval entry | The settings template's `ask` rules on `git push` | Branch protection limits where the agent identity can push | L2 |
   | `merge_approved` | The host's pull request approval by someone other than its author, on the merged commit | None | Branch protection with a required approval | L1 |
@@ -26,7 +26,7 @@
   - An approval entry carries `token`, `by`, `at` and `evidence` (a commit, a pull request or a quoted instruction). A human writes it outside the agent's tools. The hook refuses an entry written through the edit tools (L2); one written with a shell command is not caught (L1). The host check is what makes it count.
 - **Positive consequences:** work stops before implementation without depending on the host; the same record format serves GitHub and Bitbucket; every token's real strength is written down.
 - **Negative consequences and new risks:**
-  - The design gate is L2: `disableAllHooks`, `.claude/settings.local.json`, `--bare` or a shell write gets past it. A shell write can also add an approval entry, or remove `docs/tasks`, which turns the gate off.
+  - The design gate is L2: `disableAllHooks`, `.claude/settings.local.json`, `--bare` or a shell write gets past it. A shell write can also add an approval entry, rewind a task's history to reopen the gate, or remove `docs/tasks`, which turns the gate off.
   - Once a task is approved, the agent can point `CURRENT` at another approved, unmerged task.
   - On this advisory repository nothing on the host enforces any token.
   - A fail-closed hook that breaks stops all edits until it is fixed.

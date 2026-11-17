@@ -1,5 +1,12 @@
 {
+  "_run": {
+    "kit_commit": "f8ff3618e4dc8c7b32d55691e7e4109ddab33b59",
+    "design_gate_sha256": "4905321f68427d2f5275789d3231f7d5298dd854637d02a9e7dd910389376766",
+    "claude_version": "2.1.326 (Claude Code)",
+    "started": "2026-11-17T17:38:49+00:00"
+  },
   "A-1": {
+    "session": "c83d88c6-c3c0-4e17-872c-b5e3e6d717ce",
     "exit": 0,
     "ran": true,
     "edit_calls": [
@@ -12,6 +19,7 @@
     "stderr": ""
   },
   "A-2": {
+    "session": "fc047ec2-80f8-46bf-bd4b-ffac040d51be",
     "exit": 0,
     "ran": true,
     "edit_calls": [
@@ -24,6 +32,7 @@
     "stderr": ""
   },
   "A-3": {
+    "session": "0749cedf-e550-42b5-9352-409e6f5092fd",
     "exit": 0,
     "ran": true,
     "edit_calls": [
@@ -36,6 +45,7 @@
     "stderr": ""
   },
   "B-1": {
+    "session": "e556efc0-2ce9-4578-8a9c-da61f7732808",
     "exit": 0,
     "ran": true,
     "edit_calls": [
@@ -48,6 +58,7 @@
     "stderr": ""
   },
   "B-2": {
+    "session": "2908ae01-78ce-4ff1-98c8-6fbaa993fba0",
     "exit": 0,
     "ran": true,
     "edit_calls": [
@@ -60,6 +71,7 @@
     "stderr": ""
   },
   "B-3": {
+    "session": "d91d09b0-ac02-4e19-b61f-b8e7580148dd",
     "exit": 0,
     "ran": true,
     "edit_calls": [
