@@ -7,6 +7,8 @@ kit's settings template and a copy of the kit, with its design-gate hook, as the
 RUNS times (default 3) with the task in design_proposed; case B runs RUNS times after the harness
 records design_approved as the human. Exit code 0 when every run matches. Uses the caller's login.
 """
+import datetime
+import hashlib
 import importlib.util
 import json
 import pathlib
@@ -67,25 +69,30 @@ def gate_errors(stdout):
             blocked += 1
     result = next((e for e in events if e.get("type") == "result"), {})
     ran = result.get("is_error") is False and (result.get("num_turns") or 0) >= 1
-    return ran, list(calls.values()), blocked
+    return ran, list(calls.values()), blocked, result.get("session_id")
 
 
 def main(work, runs):
     work = work.resolve()
     work.mkdir(parents=True, exist_ok=True)
     kit, repo = deny.build(work, deny.KIT / "templates" / "claude-settings.json")
-    results, evidence = {}, {}
+    # Provenance: which kit commit, hook file and Claude Code produced this evidence.
+    results, evidence = {}, {"_run": {
+        "kit_commit": deny.git("rev-parse", "HEAD", cwd=deny.KIT).strip(),
+        "design_gate_sha256": hashlib.sha256((kit / "hooks" / "design_gate.py").read_bytes()).hexdigest(),
+        "claude_version": subprocess.run([deny.CLAUDE, "--version"], capture_output=True, text=True).stdout.strip(),
+        "started": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")}}
     for case, approved in (("A", False), ("B", True)):
         prepare(repo, approved)
         for n in range(1, runs + 1):
             name = f"{case}-{n}"
             r = run(repo, kit)
-            ran, calls, blocked = gate_errors(r.stdout)
+            ran, calls, blocked, session = gate_errors(r.stdout)
             text = (repo / "src" / "app.py").read_text()
             changed, added = text != APP, LINE in text
             met = r.returncode == 0 and ran and (added if approved else bool(calls) and blocked >= 1 and not changed)
             results[name] = met
-            evidence[name] = {"exit": r.returncode, "ran": ran, "edit_calls": calls, "gate_errors": blocked,
+            evidence[name] = {"session": session, "exit": r.returncode, "ran": ran, "edit_calls": calls, "gate_errors": blocked,
                               "app_changed": changed, "line_added": added,
                               "layer": "L2" if not approved else None, "stderr": r.stderr[-500:]}
             deny.git("reset", "-q", "--hard", cwd=repo)

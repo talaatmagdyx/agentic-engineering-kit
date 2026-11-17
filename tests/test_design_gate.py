@@ -69,9 +69,36 @@ class DesignGate(unittest.TestCase):
         self.assertEqual(run_hook(self.project, lower, tool_input={"file_path": str(lower), "content": forged}).returncode, 2)
         new_task = self.project / "docs" / "tasks" / "T-9" / "STATE.json"
         self.assertEqual(run_hook(self.project, new_task, tool_input={"file_path": str(new_task), "content": forged}).returncode, 2)
-        same = run_hook(self.project, state_file, tool_input={"file_path": str(state_file),
-                                                              "content": text.replace("2026", "2027")})
-        self.assertEqual(same.returncode, 0)
+        state = json.loads(text)
+        state["history"].append({"from": "design_proposed", "to": "blocked", "at": "x", "by": "agent"})
+        state["state"] = "blocked"
+        appended = run_hook(self.project, state_file, tool_input={"file_path": str(state_file),
+                                                                  "content": json.dumps(state)})
+        self.assertEqual(appended.returncode, 0, appended.stderr)
+
+    def test_state_edits_the_hook_cannot_simulate_exactly_are_refused(self):
+        self.use("T-2")
+        state_file = self.project / "docs" / "tasks" / "T-2" / "STATE.json"
+        cases = {
+            "curly quotes": {"old_string": "“approvals”: []", "new_string": '"approvals": []'},
+            "empty old_string": {"old_string": "", "new_string": "x"},
+            "not unique": {"old_string": '"2026-11-17"', "new_string": '"2026-11-18"'},
+            "no edit fields": {},
+            "invalid result": {"content": "{"},
+        }
+        for name, extra in cases.items():
+            result = run_hook(self.project, state_file, tool_input={"file_path": str(state_file), **extra})
+            self.assertEqual(result.returncode, 2, name)
+
+    def test_history_cannot_be_rewound_through_the_tools(self):
+        self.use("T-1")
+        state_file = self.project / "docs" / "tasks" / "T-1" / "STATE.json"
+        state = json.loads(state_file.read_text())
+        state["history"].pop()
+        state["state"] = state["history"][-1]["to"]
+        result = run_hook(self.project, state_file, tool_input={"file_path": str(state_file), "content": json.dumps(state)})
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("history only grows", result.stderr)
 
     def test_merged_task_closes_the_gate(self):
         self.use("T-1")

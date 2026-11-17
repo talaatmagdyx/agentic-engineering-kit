@@ -5,8 +5,8 @@ Usage: python3 -I hooks/design_gate.py   (reads the hook's JSON on stdin)
 Active only in a project that has `docs/tasks`. The active task is named in `docs/tasks/CURRENT`.
 Before that task's `STATE.json` records `design_approved`, an edit is allowed only inside the
 task's own dossier; any other edit inside the project is denied with exit code 2, and the gate
-closes again once the task is merged. No call through these tools may change the approval entries
-of any `STATE.json`. This is L2: `disableAllHooks`, a local settings file, `--bare` or a shell write
+closes again once the task is merged. Through these tools a `STATE.json` keeps its approval
+entries unchanged and its history only grows. This is L2: `disableAllHooks`, a local settings file, `--bare` or a shell write
 gets past it.
 
 The state rules here are also used by `scripts/verify.py` to check every dossier.
@@ -112,29 +112,47 @@ def inside(path, base):
     return False
 
 
-def approvals_in(text):
+def parsed_record(text):
+    """(approvals, history) from STATE.json text, or None when it is not a readable record."""
     try:
         data = json.loads(text)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, RecursionError):
         return None
-    return data.get("approvals") if isinstance(data, dict) else None
+    if not isinstance(data, dict) or not isinstance(data.get("approvals"), list) \
+            or not isinstance(data.get("history"), list):
+        return None
+    return data["approvals"], data["history"]
 
 
-def changes_approvals(tool_input, target):
-    """Whether this Edit or Write would change the approval entries of a STATE.json."""
+def state_edit_problem(tool_input, target):
+    """Why an Edit or Write of a STATE.json is refused, or None. Through these tools the approval
+    entries never change and the history only grows; anything the hook cannot simulate exactly is
+    refused."""
+    new_file = not target.exists()
     try:
-        old = target.read_text()
+        old = "" if new_file else target.read_text()
     except (OSError, ValueError):
-        old = ""
+        return "STATE.json cannot be read, so a human repairs it"
     if isinstance(tool_input.get("content"), str):
         new = tool_input["content"]
     else:
         a, b = tool_input.get("old_string"), tool_input.get("new_string")
-        if not isinstance(a, str) or not isinstance(b, str):
-            return False
-        new = old.replace(a, b) if tool_input.get("replace_all") else old.replace(a, b, 1)
-    after = approvals_in(new)
-    return after is not None and after != (approvals_in(old) or [])
+        if not isinstance(a, str) or not isinstance(b, str) or not a:
+            return "a STATE.json change must be a Write or an Edit with old_string and new_string"
+        count = old.count(a)
+        if count == 0 or (count > 1 and not tool_input.get("replace_all")):
+            return "old_string must match STATE.json exactly, once unless replace_all is set"
+        new = old.replace(a, b)
+    after, before = parsed_record(new), ([], []) if new_file else parsed_record(old)
+    if after is None:
+        return "the new STATE.json must be valid JSON with approvals and history lists"
+    if before is None:
+        return "STATE.json is not a readable record, so a human repairs it"
+    if after[0] != before[0]:
+        return "approval entries in STATE.json are written by a human, not through this tool (ADR-012)"
+    if after[1][:len(before[1])] != before[1]:
+        return "STATE.json history only grows: earlier steps cannot be changed or removed"
+    return None
 
 
 def decide(event, root):
@@ -149,8 +167,10 @@ def decide(event, root):
     target = (root / raw).resolve()
     if not inside(target, root):
         return None  # outside the project: the settings template's rules apply
-    if target.name.casefold() == "state.json" and inside(target, tasks) and changes_approvals(tool_input, target):
-        return "approval entries in STATE.json are written by a human, not through this tool (ADR-012)"
+    if target.name.casefold() == "state.json" and inside(target, tasks):
+        problem = state_edit_problem(tool_input, target)
+        if problem:
+            return problem
     current = tasks / "CURRENT"
     task_id = current.read_text().strip() if current.is_file() else ""
     if not TASK_ID.match(task_id):
