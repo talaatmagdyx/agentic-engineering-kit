@@ -9,6 +9,7 @@ license = "Apache-2.0"
 [dependency-groups]
 dev = [
     "pymarkdownlnt==0.9.41",
+    "zizmor==1.32.0",
 ]
 
 [tool.uv]
