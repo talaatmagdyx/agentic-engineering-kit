@@ -1,6 +1,6 @@
 # Phase 09 — Independent review and finding ledger
 
-- **Status:** in progress. Started 2026-11-17 under the owner's standing decision for Phases 08 to 12 (`docs/phase-08/PHASE.md`, "Owner decisions").
+- **Status:** closed and merged on 2026-11-18 (`docs/phase-09/REVIEW.md`). Started 2026-11-17 under the owner's standing decision for Phases 08 to 12 (`docs/phase-08/PHASE.md`, "Owner decisions").
 - **Branch:** `phase-09-review`, from `main` at `936d2ee`.
 - **Repository grade:** advisory (`aek.yaml`).
 
