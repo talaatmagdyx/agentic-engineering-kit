@@ -38,11 +38,29 @@ Each entry is a `risk_accepted` approval under the security exception process (`
 
 B03-4 changes two skills in `skills/`, which are kit content, not CI configuration, policy or gate definitions. It is Medium risk: no risk acceptance is needed, and it gets the interim R3 review (`docs/08`).
 
+## Owner decisions during Phase 03
+
+| Date | Question | Answer |
+|---|---|---|
+| 2026-11-17 | Start Phase 03? | "Yes" |
+| 2026-11-17 | How to confirm the risk acceptances? | "I'll edit them first", then "Please start" with the file unchanged; read as confirmation as drafted |
+| 2026-11-17 | The skill check fails all four skills, but B03-4 upgrades two. What about the other two? | "Upgrade all four now" |
+
 ## Exit criteria
 
-| Item | State |
-|---|---|
-| B03-1 | Re-check and U6 done; pin not started |
-| B03-2 to B03-4 | Not started |
-| Review | Not started |
-| Human approval | Pending |
+| Item | Commit | Exit evidence | State |
+|---|---|---|---|
+| B03-1 | `b28238b` | `skills-ref` 0.1.0 installed from `agentskills/agentskills` at `83021e2` (`uv.lock` records the commit); `uv run skills-ref validate` reports all four skills valid. U6 answered above | Done |
+| B03-2 | `ffb94bb` | `scripts/verify.py` runs `skills-ref validate` and the kit lint on every skill; `PASS skills` on the tree | Done |
+| B03-3 | `3b44333` | `uv run python -P -m unittest discover -s tests`: each invalid fixture fails for its stated reason, the clean skill fixture passes, a missing `skills/` fails; 24 tests OK | Done |
+| B03-4 | `6ccf34c` | All four skills meet the contract and pass both validators | Done |
+| Review | — | — | Not started |
+| Human approval | — | — | Pending |
+
+Deviations from the item text, for the reviewers:
+
+- **B03-1 also added a two-week rule to `pyproject.toml`** (`exclude-newer = "2026-11-03T00:00:00Z"`), because `skills-ref` pulled in `click` 8.5.1, uploaded eleven days earlier. The rule moved `click` to 8.5.0 and applies to every future dependency. The date must be moved forward deliberately. It was not in the B03-1 risk-acceptance scope ("no other dependency").
+- `skills-ref` brought three new packages: `strictyaml` 1.7.3 (MIT, 2023-03-10), `python-dateutil` 4.0.0 (BSD-3-Clause, 2026-11-01) and `tzdata` 2026.6 (Apache-2.0, 2026-10-28), besides `click` 8.5.0 (BSD-3-Clause).
+- **B03-4 upgraded four skills, not two**, by owner decision. `context7-research` and `independent-review` will be revisited in Phases 05 and 09.
+- B03-3 has five fixtures, not four: a fifth, with no `evals/` folder, tests the `evals/` requirement that B03-2 added from `docs/02`.
+- The kit lint requires the headings by exact name at level two; `docs/03` lists them as prose. The exact names are in "Contract the lint enforces" above.
