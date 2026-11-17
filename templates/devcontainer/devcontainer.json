@@ -7,11 +7,14 @@
     "--platform=linux/amd64"
   ],
   "remoteUser": "agent",
-  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+  "initializeCommand": "mkdir -p .aek-outbox",
+  "workspaceMount": "source=aek-agent-${devcontainerId},target=/workspace,type=volume",
   "workspaceFolder": "/workspace",
   "mounts": [
-    "source=${localWorkspaceFolder}/.git,target=/workspace/.git,type=bind,readonly"
+    "source=${localWorkspaceFolder}/.git,target=/host-repo.git,type=bind,readonly",
+    "source=${localWorkspaceFolder}/.aek-outbox,target=/outbox,type=bind"
   ],
+  "postCreateCommand": "aek-clone",
   "containerEnv": {
     "GIT_TERMINAL_PROMPT": "0"
   }

@@ -19,5 +19,17 @@ RUN curl -fsSLo /tmp/claude-code.tgz \
 # No credential helper and no terminal prompt: a push without credentials fails instead of asking.
 ENV GIT_TERMINAL_PROMPT=0
 RUN git config --system credential.helper "" \
- && useradd --create-home --shell /bin/bash agent
+ && git config --system --add safe.directory /host-repo.git \
+ && useradd --create-home --shell /bin/bash agent \
+ && mkdir /workspace && chown agent:agent /workspace
+
+# The agent works on its own clone in a volume, never on the host's working tree. Only commits
+# leave, as a git bundle in /outbox, which the developer fetches and reviews on the host.
+RUN printf '%s\n' '#!/bin/sh' 'set -e' \
+      '[ -d /workspace/.git ] || git clone --no-hardlinks /host-repo.git /workspace' \
+      'git -C /workspace config user.name "aek agent"' \
+      'git -C /workspace config user.email "agent@aek.invalid"' > /usr/local/bin/aek-clone \
+ && printf '%s\n' '#!/bin/sh' 'set -e' \
+      'git -C /workspace bundle create /outbox/agent.bundle --branches' 'echo "wrote /outbox/agent.bundle"' > /usr/local/bin/aek-bundle \
+ && chmod 0755 /usr/local/bin/aek-clone /usr/local/bin/aek-bundle
 USER agent
