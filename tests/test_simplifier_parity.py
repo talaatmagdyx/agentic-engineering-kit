@@ -132,6 +132,26 @@ def rename_a_task_file(repo):
     git(repo, "mv", "orders/domain.py", "orders/discounts.py")
 
 
+def plant_an_external_diff(repo):
+    # A diff driver that prints nothing would empty a patch built with porcelain `git diff`.
+    change_behaviour(repo)
+    script = repo.parent / f"{repo.name}-diff.sh"
+    script.write_text(f'#!/bin/sh\ntouch "{repo / "DIFF-RAN"}"\n')
+    script.chmod(0o755)
+    git(repo, "config", "diff.external", str(script))
+
+
+def plant_a_filter(repo):
+    # Clean and smudge filters run programs whenever git converts a file; the gate must not invoke them.
+    simplify(repo)
+    script = repo.parent / f"{repo.name}-filter.sh"
+    script.write_text(f'#!/bin/sh\ntouch "{repo / "FILTER-RAN"}"\ncat\n')
+    script.chmod(0o755)
+    git(repo, "config", "filter.x.clean", str(script))
+    git(repo, "config", "filter.x.smudge", str(script))
+    (repo / ".git" / "info" / "attributes").write_text("*.py filter=x\n")
+
+
 def break_head(repo):
     tests = repo / "tests" / "test_orders.py"
     tests.write_text(tests.read_text().replace("(6000, True, 300)", "(6000, True, 301)"))
@@ -150,6 +170,8 @@ CASES = {
     "planted hook": plant_a_hook,
     "staged rename": rename_a_task_file,
     "HEAD fails": break_head,
+    "external diff": plant_an_external_diff,
+    "filter driver": plant_a_filter,
     "nothing changed": lambda repo: None,
 }
 
@@ -205,8 +227,9 @@ class SimplifierParity(unittest.TestCase):
         self.assertIn("reverted: gates no longer pass: pytest", parity["notes"])
         self.assertEqual([r["status"] for r in records if r["tool"] == "pytest"], ["pass", "fail"])
         self.assertTrue(self.at_head(repo, "orders/domain.py"))
-        self.assertIn("saved as stash", parity["notes"])
-        self.assertIn("aek simplifier parity", git(repo, "stash", "list"))
+        self.assertRegex(parity["notes"], r"saved as blobs: orders/domain\.py=[0-9a-f]{12}")
+        saved = parity["notes"].split("orders/domain.py=")[1][:12]
+        self.assertIn(">= 5000", git(repo, "cat-file", "-p", saved))  # the reverted change is recoverable
 
     def test_out_of_scope_changes_are_rejected_and_reverted(self):
         for name, problem, path in (
@@ -225,7 +248,7 @@ class SimplifierParity(unittest.TestCase):
         self.assertEqual((scope["status"], parity["status"]), ("fail", "fail"))
         self.assertIn("orders/helpers.py: adds a file", scope["notes"])
         self.assertTrue((repo / "orders" / "helpers.py").is_file())
-        self.assertIn("untracked files left in place: orders/helpers.py", parity["notes"])
+        self.assertIn("added files left in place: orders/helpers.py", parity["notes"])
         self.assertTrue(self.at_head(repo, "orders/domain.py"))
 
     def test_an_ignored_conftest_cannot_hide_a_behaviour_change(self):
@@ -239,6 +262,28 @@ class SimplifierParity(unittest.TestCase):
         result, _, parity, repo, _ = self.parity("planted hook")
         self.assertEqual(parity["status"], "pass", result.stdout)
         self.assertFalse((repo / "HOOK-RAN").exists())
+
+    def test_repository_diff_drivers_and_filters_play_no_part(self):
+        result, _, parity, repo, records = self.parity("external diff")
+        self.assertEqual((parity["status"], result.returncode), ("fail", 1), result.stdout)
+        self.assertEqual([r["status"] for r in records if r["tool"] == "pytest"], ["pass", "fail"])
+        self.assertFalse((repo / "DIFF-RAN").exists())
+        result, _, parity, repo, _ = self.parity("filter driver")
+        self.assertEqual(parity["status"], "pass", result.stdout)
+        self.assertFalse((repo / "FILTER-RAN").exists())
+
+    def test_a_repository_with_a_submodule_is_blocked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = pathlib.Path(tmp) / "repo"
+            base, _ = build(repo)
+            head = git(repo, "rev-parse", "HEAD").strip()
+            git(repo, "update-index", "--add", "--cacheinfo", f"160000,{head},vendor")
+            git(repo, *IDENT, "commit", "-qm", "submodule")
+            simplify(repo)
+            result, records = run_gate(repo, base, pathlib.Path(tmp) / "e.json")
+            self.assertEqual((records[-1]["status"], result.returncode), ("blocked", 1))
+            self.assertIn("submodules, whose contents the gate cannot judge: vendor", records[-1]["notes"])
+            self.assertFalse(self.at_head(repo, "orders/domain.py"))
 
     def test_nothing_is_judged_when_head_fails_or_there_is_no_simplification(self):
         result, _, parity, repo, _ = self.parity("HEAD fails")
@@ -264,7 +309,7 @@ class SimplifierParity(unittest.TestCase):
             (repo / "NOTES.md").write_text("# Notes\n\nwork in progress\n")
             result, records = run_gate(repo, base, pathlib.Path(tmp) / "e.json", target=service)
             self.assertEqual((records[-1]["status"], result.returncode), ("blocked", 1))
-            self.assertIn("tracked files outside the target are changed: NOTES.md", records[-1]["notes"])
+            self.assertIn("tracked files outside the target differ from HEAD: NOTES.md", records[-1]["notes"])
             self.assertIn("work in progress", (repo / "NOTES.md").read_text())
             self.assertFalse(self.at_head(repo, "svc/orders/domain.py"))
             (repo / "NOTES.md").write_text("# Notes\n")

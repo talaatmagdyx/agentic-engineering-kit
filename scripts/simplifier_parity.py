@@ -3,26 +3,30 @@
 Used through `scripts/verify.py --simplifier-parity TASK_BASE --target DIR --evidence FILE`.
 
 The task's implementation is committed at HEAD, and TASK_BASE is the commit it started from, an
-ancestor of HEAD. The simplification is the uncommitted change to tracked files inside the target,
-staged or not. The run:
+ancestor of HEAD. The simplification is how the files inside the target differ, byte for byte, from
+HEAD. The run:
 
-1. refuses to judge (`blocked`) when TASK_BASE is not a proper ancestor of HEAD, when tracked files
-   outside the target are changed, or when there is no simplification;
-2. checks scope: the simplification may only modify files the task changed, never a test file, and
-   may not add, delete, rename or change the type of a file; an untracked file in the target is refused;
-3. runs the Python profile on HEAD and on HEAD with the simplification's diff applied, each in a clean
-   temporary worktree, so ignored or untracked files in the developer's tree play no part;
-4. passes only when the scope is clean and both runs pass every gate. Otherwise, if HEAD passed, the
-   simplification is reverted: it is first saved as a stash, then every tracked path it changed is
-   restored to HEAD. Nothing is ever deleted; an untracked file it added is left and named.
+1. refuses to judge (`blocked`) when TASK_BASE is not a proper ancestor of HEAD, when a tracked file
+   outside the target differs from HEAD, or when there is no simplification;
+2. refuses to judge a repository with submodules, whose contents are not in its object store;
+3. checks scope: the simplification may only modify files the task changed, never a test file, and
+   may not add, delete or change the type or mode of a file;
+4. runs the Python profile on HEAD's files and on HEAD's files with the simplification's files laid
+   over them, each written from git's object store into a fresh temporary folder;
+5. passes only when the scope is clean and both runs pass every gate. Otherwise, if HEAD passed, the
+   simplification is reverted: each changed file is first saved as a git blob, then HEAD's bytes are
+   written back and its index entry reset. Nothing is deleted; an added file is left and named.
 
-Every git command runs with hooks and fsmonitor off, so repository configuration cannot run code.
+The repository's own git configuration plays no part in what is judged: no checkout, diff, patch,
+stash, filter, diff driver or hook is used. Files are compared and restored from raw bytes.
 """
 import hashlib
 import json
+import os
 import pathlib
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 
@@ -32,33 +36,101 @@ import python_profile as profile
 
 # A path is a test file when it sits under a tests/, test/ or testing/ folder or is named like one.
 TEST_FILE = re.compile(r"(^|/)(tests?/|testing/|tests?\.py$|test_[^/]*\.py$|[^/]*_tests?\.py$|conftest\.py$)")
-SAFE = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "--literal-pathspecs"]
+SAFE = [*profile.NO_HOOKS, "--literal-pathspecs"]
 
 
 def git(repo, *args, check=True):
-    return subprocess.run(["git", *SAFE, "-C", str(repo), *args], capture_output=True, text=True, check=check,
-                          errors="surrogateescape").stdout
+    """A git command's output as text."""
+    result = subprocess.run(["git", *SAFE, "-C", str(repo), *args], capture_output=True, check=check)
+    return result.stdout.decode(errors="surrogateescape")
 
 
-def git_bytes(repo, *args):
-    return subprocess.run(["git", *SAFE, "-C", str(repo), *args], capture_output=True, check=True).stdout
+def git_data(repo, *args, data):
+    """A git command fed `data` on stdin; its output as bytes."""
+    return subprocess.run(["git", *SAFE, "-C", str(repo), *args], capture_output=True, check=True, input=data).stdout
 
 
 def names(text):
     return [name for name in text.split("\0") if name]
 
 
-def changes(repo, *pathspec):
-    """(status letter, path) for every tracked change against HEAD, staged or not, renames split in two."""
-    fields = names(git(repo, "diff", "--no-renames", "--name-status", "-z", "HEAD", "--", *pathspec))
-    return list(zip(fields[0::2], fields[1::2]))
+def head_tree(repo):
+    """({path: (mode, object id)} for every file in HEAD, [submodule paths]), from the object store."""
+    entries, submodules = {}, []
+    for line in names(git(repo, "ls-tree", "-r", "-z", "--full-tree", "HEAD")):
+        meta, path = line.split("\t", 1)
+        mode, kind, oid = meta.split()
+        if kind == "blob":
+            entries[path] = (mode, oid)
+        else:
+            submodules.append(path)
+    return entries, submodules
 
 
-def scope_problems(changed_by_task, tracked, untracked):
-    problems = [f"{path}: adds a file" for path in untracked]
+def blobs(repo, oids):
+    """{object id: bytes}, read in one `cat-file --batch` call, which applies no filter."""
+    out = git_data(repo, "cat-file", "--batch", data="".join(f"{oid}\n" for oid in oids).encode())
+    contents, at = {}, 0
+    for oid in oids:
+        header_end = out.index(b"\n", at)
+        size = int(out[at:header_end].split()[2])
+        contents[oid] = out[header_end + 1:header_end + 1 + size]
+        at = header_end + 1 + size + 1
+    return contents
+
+
+def blob_id(data, algorithm):
+    digest = hashlib.new(algorithm)
+    digest.update(b"blob %d\0" % len(data))
+    digest.update(data)
+    return digest.hexdigest()
+
+
+def mode_of(path):
+    if path.is_symlink():
+        return "120000"
+    return "100755" if os.stat(path).st_mode & stat.S_IXUSR else "100644"
+
+
+def raw_bytes(path):
+    return os.readlink(path).encode(errors="surrogateescape") if path.is_symlink() else path.read_bytes()
+
+
+def differences(repo, head, algorithm, paths):
+    """(status, path) for each HEAD path, among `paths`, that the working tree no longer matches."""
+    found = []
+    for path in paths:
+        mode, oid = head[path]
+        here = repo / path
+        if not here.is_symlink() and not here.is_file():
+            found.append(("D", path))
+        elif mode_of(here) != mode:
+            found.append(("T", path))
+        elif blob_id(raw_bytes(here), algorithm) != oid:
+            found.append(("M", path))
+    return found
+
+
+def write_tree(folder, head, contents):
+    """HEAD's files, written from the object store into `folder`, then made a fresh git repository so the
+    profile finds its root there. The new repository has no hooks, config or history of its own."""
+    for path, (mode, oid) in head.items():
+        dest = folder / path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if mode == "120000":
+            os.symlink(contents[oid].decode(errors="surrogateescape"), dest)
+        else:
+            dest.write_bytes(contents[oid])
+            if mode == "100755":
+                dest.chmod(0o755)
+    subprocess.run(["git", *SAFE, "init", "-q", "--template=", str(folder)], check=True, capture_output=True)
+
+
+def scope_problems(changed_by_task, tracked, added):
+    problems = [f"{path}: adds a file" for path in added]
     for status, path in tracked:
         if status != "M":
-            problems.append(f"{path}: {'adds' if status == 'A' else 'deletes' if status == 'D' else 'changes the type of'} a file")
+            problems.append(f"{path}: {'deletes' if status == 'D' else 'changes the type or mode of'} a file")
         elif path not in changed_by_task:
             problems.append(f"{path}: not changed by the task")
         if TEST_FILE.search(path):
@@ -76,19 +148,28 @@ def profile_records(target, tools_project, label):
     return records
 
 
-def revert(repo, tracked):
-    """Save the simplification as a stash, then restore every tracked path it changed to HEAD. A path
-    that is not in HEAD is only unstaged, never deleted. Returns the stash commit."""
-    saved = git(repo, "stash", "create", "aek simplifier parity: reverted simplification").strip()
-    if saved:
-        git(repo, "stash", "store", "-m", "aek simplifier parity: reverted simplification", saved)
-    in_head = [p for _, p in tracked if subprocess.run(["git", *SAFE, "-C", str(repo), "cat-file", "-e", f"HEAD:{p}"],
-                                                       capture_output=True).returncode == 0]
-    if in_head:
-        git(repo, "restore", "--source=HEAD", "--staged", "--worktree", "--", *in_head)
-    new = [p for _, p in tracked if p not in in_head]
-    if new:
-        git(repo, "restore", "--staged", "--", *new)
+def revert(repo, head, contents, tracked, staged_new):
+    """Save each changed file as a blob, write HEAD's bytes back and reset its index entry; unstage files
+    HEAD does not have. Nothing is deleted. Returns 'path=blob' for each saved file."""
+    saved = []
+    for _, path in tracked:
+        here = repo / path
+        if here.is_symlink() or here.is_file():
+            oid = git_data(repo, "hash-object", "-w", "--no-filters", "--stdin", data=raw_bytes(here)).decode().strip()
+            saved.append(f"{path}={oid[:12]}")
+            here.unlink()
+        mode, head_oid = head[path]
+        here.parent.mkdir(parents=True, exist_ok=True)
+        if mode == "120000":
+            os.symlink(contents[head_oid].decode(errors="surrogateescape"), here)
+        else:
+            here.write_bytes(contents[head_oid])
+            here.chmod(0o755 if mode == "100755" else 0o644)
+    index = "".join(f"{head[p][0]} {head[p][1]}\t{p}\0" for _, p in tracked)
+    if index:
+        git_data(repo, "update-index", "-z", "--index-info", data=index.encode(errors="surrogateescape"))
+    if staged_new:
+        git(repo, "update-index", "--force-remove", "--", *staged_new)
     return saved
 
 
@@ -101,59 +182,62 @@ def record(shared, tool, command, status, summary, started):
             "status": status, "notes": summary}
 
 
+def write_evidence(evidence_file, records):
+    evidence = {"schema_version": 1, "records": records}
+    jsonschema.validate(evidence, json.loads(profile.SCHEMA.read_text()))
+    evidence_file.write_text(json.dumps(evidence, indent=2) + "\n")
+
+
 def run(target, task_base, evidence_file, tools_project=profile.KIT):
     target, tools_project = target.resolve(), tools_project.resolve()
     repo = pathlib.Path(git(target, "rev-parse", "--show-toplevel").strip())
     inner = target.relative_to(repo)
-    scope_spec = str(inner) if str(inner) != "." else "."
+    prefix = "" if str(inner) == "." else f"{inner.as_posix()}/"
     shared = profile.context(target, None)
     host = shutil.which("claude")
     version = subprocess.run([host, "--version"], capture_output=True, text=True).stdout.strip() if host else "absent"
     started = profile.now()
 
-    head = git(repo, "rev-parse", "HEAD").strip()
+    head_sha = git(repo, "rev-parse", "HEAD").strip()
     base = git(repo, "rev-parse", "--verify", "--end-of-options", f"{task_base}^{{commit}}", check=False).strip()
-    is_ancestor = bool(base) and base != head and subprocess.run(
-        ["git", *SAFE, "-C", str(repo), "merge-base", "--is-ancestor", base, head]).returncode == 0
-    tracked = changes(repo, scope_spec)
-    inside = {path for _, path in tracked}
-    outside = sorted({path for _, path in changes(repo)} - inside)
-    skip = {str(evidence_file.resolve().relative_to(repo))} if evidence_file.resolve().is_relative_to(repo) else set()
-    untracked = [p for p in names(git(repo, "ls-files", "--others", "--exclude-standard", "-z", "--", scope_spec))
-                 if p not in skip]
+    is_ancestor = bool(base) and base != head_sha and subprocess.run(
+        ["git", *SAFE, "-C", str(repo), "merge-base", "--is-ancestor", base, head_sha]).returncode == 0
+    algorithm = git(repo, "rev-parse", "--show-object-format").strip() or "sha1"
+    head, submodules = head_tree(repo)
+    tracked = differences(repo, head, algorithm, [p for p in head if p.startswith(prefix)])
+    outside = differences(repo, head, algorithm, [p for p in head if not p.startswith(prefix)])
+    skip = {evidence_file.resolve().relative_to(repo).as_posix()} if evidence_file.resolve().is_relative_to(repo) else set()
+    listed = set(names(git(repo, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", prefix or ".")))
+    staged_new = sorted(p for p in listed if p not in head and (repo / p).exists() and p not in skip
+                        and p in set(names(git(repo, "ls-files", "-z", "--cached", "--", prefix or "."))))
+    added = sorted(p for p in listed if p not in head and p not in skip)
 
     blocked = ("the task base is not a commit before HEAD" if not is_ancestor else
-               f"tracked files outside the target are changed: {', '.join(outside)}" if outside else
-               "there is no simplification to check" if not tracked and not untracked else "")
+               f"the repository has submodules, whose contents the gate cannot judge: {', '.join(submodules)}"
+               if submodules else
+               f"tracked files outside the target differ from HEAD: {', '.join(p for _, p in outside)}" if outside else
+               "there is no simplification to check" if not tracked and not added else "")
     if blocked:
         note = f"{blocked}; agent host: Claude Code {version}"
-        evidence = {"schema_version": 1, "records": [record(shared, "simplifier-parity", "simplifier parity",
-                                                            "blocked", note, started)]}
-        jsonschema.validate(evidence, json.loads(profile.SCHEMA.read_text()))
-        evidence_file.write_text(json.dumps(evidence, indent=2) + "\n")
+        write_evidence(evidence_file, [record(shared, "simplifier-parity", "simplifier parity", "blocked", note, started)])
         print(f"BLOCKED simplifier parity: {note}")
         return 1
 
-    changed_by_task = set(names(git(repo, "diff", "--name-only", "-z", base, head)))
-    problems = scope_problems(changed_by_task, tracked, untracked)
+    changed_by_task = set(names(git(repo, "diff-tree", "-r", "-z", "--name-only", "--no-commit-id", base, head_sha)))
+    problems = scope_problems(changed_by_task, tracked, added)
     scope = record(shared, "simplifier-scope", f"simplifier scope against {base[:12]}", "fail" if problems else "pass",
                    "; ".join(problems) or f"{len(tracked)} files, all changed by the task and none a test", started)
 
-    patch = git_bytes(repo, "diff", "--binary", "HEAD", "--", scope_spec)
+    contents = blobs(repo, sorted({oid for _, oid in head.values()}))
     with tempfile.TemporaryDirectory() as tmp:
         trees = {label: pathlib.Path(tmp) / label for label in ("head", "simplified")}
-        try:
-            for tree in trees.values():
-                git(repo, "worktree", "add", "--detach", "--quiet", str(tree), head)
-            if patch:
-                subprocess.run(["git", *SAFE, "-C", str(trees["simplified"]), "apply", "--binary", "-"],
-                               input=patch, capture_output=True, check=True)
-            before = profile_records(trees["head"] / inner, tools_project, "before simplification")
-            after = profile_records(trees["simplified"] / inner, tools_project, "after simplification")
-        finally:
-            for tree in trees.values():
-                git(repo, "worktree", "remove", "--force", "--force", str(tree), check=False)
-            git(repo, "worktree", "prune", check=False)
+        for tree in trees.values():
+            write_tree(tree, head, contents)
+        for status, path in tracked:
+            if status == "M":
+                (trees["simplified"] / path).write_bytes((repo / path).read_bytes())
+        before = profile_records(trees["head"] / inner, tools_project, "before simplification")
+        after = profile_records(trees["simplified"] / inner, tools_project, "after simplification")
 
     head_passed = all(r["status"] == "pass" for r in before)
     passed = not problems and head_passed and all(r["status"] == "pass" for r in after)
@@ -164,16 +248,13 @@ def run(target, task_base, evidence_file, tools_project=profile.KIT):
         status, note = "pass", "the scope is clean and HEAD and the simplification both pass every gate"
     else:
         failed = sorted({r["tool"] for r in after if r["status"] != "pass"})
-        saved = revert(repo, tracked)
+        saved = revert(repo, head, contents, tracked, staged_new)
         status = "fail"
         note = "reverted: " + ("; ".join(problems) if problems else f"gates no longer pass: {', '.join(failed)}")
-        note += f"; saved as stash {saved[:12]}" if saved else ""
-        note += f"; untracked files left in place: {', '.join(untracked)}" if untracked else ""
+        note += f"; saved as blobs: {', '.join(saved)}" if saved else ""
+        note += f"; added files left in place: {', '.join(added)}" if added else ""
     note += f"; agent host: Claude Code {version}"
     parity = record(shared, "simplifier-parity", f"simplifier parity against {base[:12]}", status, note, parity_started)
-
-    evidence = {"schema_version": 1, "records": [*before, scope, *after, parity]}
-    jsonschema.validate(evidence, json.loads(profile.SCHEMA.read_text()))
-    evidence_file.write_text(json.dumps(evidence, indent=2) + "\n")
+    write_evidence(evidence_file, [*before, scope, *after, parity])
     print(f"{status.upper():7} simplifier parity: {note}")
     return 0 if passed else 1

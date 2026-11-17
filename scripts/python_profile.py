@@ -33,7 +33,9 @@ SCHEMA = KIT / "schemas" / "evidence.schema.json"
 GRADE = re.compile(r"^adoption_grade:\s*(enforced|advisory)\s*(?:#.*)?$", re.M)
 HOME = str(pathlib.Path.home())
 STREAM_HEAD = b"aek secrets stream\n"
-# Every git command runs with hooks and fsmonitor off, so repository configuration cannot run code.
+# Every git command runs with hooks and fsmonitor off. That does not cover filter drivers in a
+# repository's own config, which `git status` can run: on an untrusted repository, run the profile
+# through the simplifier parity gate or in CI, whose copies have no repository config.
 NO_HOOKS = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"]
 SCANNED = re.compile(rb"scanned ~(\d+) bytes")
 
