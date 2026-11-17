@@ -21,7 +21,7 @@ Round 2's fix also corrected one Low in the evidence: PHASE.md said the template
 |---|---|---|
 | Code r1, security r2 | `profiles/risk-floor.toml` | `docs/*` matches at any depth (`fnmatch`'s `*` crosses `/`), so state files, ledgers and any code under `docs/` floor as low; limit the low class to documentation suffixes |
 | Code r1 | `profiles/risk-floor.toml` | The floor map itself is not high |
-| Security r1 | `profiles/risk-floor.toml` | `docs/CODEOWNERS` floors low; `uv.toml`, Semgrep rule files, `.python-version` and `sitecustomize.py` floor medium |
+| Security r1 | `profiles/risk-floor.toml` | A `CODEOWNERS` file under `docs` floors low; `uv.toml`, Semgrep rule files, `.python-version` and `sitecustomize.py` floor medium |
 | Code r1 | `.github/workflows/verify.yml` | The `HEAD~1` fallback fails on a root commit |
 | Code r1 | `tests/` | No CLI tests for `--risk-floor`, `--report-only` and `--grade-check` |
 | Security r1 | `docs/phase-10/secret-access-run-2.json` | Records no Claude Code version, date or kit SHA |
