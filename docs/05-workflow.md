@@ -14,7 +14,7 @@ Alternate paths: `blocked`, `changes_requested`, `escalated`, `cancelled`. Only 
 | `merge_approved` | Merge | A human other than the pull request's author |
 | `release_approved` | Release | Release owner |
 
-Where each approval is recorded, and which enforcement layer backs it, is defined in Phase 06.
+Where each approval is recorded, and which enforcement layer backs it, is defined in `docs/decisions/ADR-012-approval-tokens.md`.
 
 ## Push model
 
