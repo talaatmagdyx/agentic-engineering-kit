@@ -103,11 +103,26 @@ def check_lock(root, _files):
     return failures
 
 
+GRADE = re.compile(r"^adoption_grade:\s*(\S+)\s*(?:#.*)?$", re.M)
+
+
+def check_grade(root, _files):
+    # ponytail: one-key line parse; switch to a YAML parser when aek.yaml grows nested keys.
+    path = root / "aek.yaml"
+    if not path.exists():
+        return ["aek.yaml is missing, so the adoption grade is undeclared"]
+    grades = GRADE.findall(path.read_text())
+    if len(grades) != 1 or grades[0] not in {"enforced", "advisory"}:
+        return [f"aek.yaml: adoption_grade must be declared once as enforced or advisory, found {grades}"]
+    return []
+
+
 CHECKS = [
     ("markdown lint", check_lint),
     ("relative links", check_links),
     ("docs references", check_doc_refs),
     ("third-party lock", check_lock),
+    ("adoption grade", check_grade),
 ]
 
 

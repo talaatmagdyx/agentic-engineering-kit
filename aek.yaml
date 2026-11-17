@@ -1,0 +1,8 @@
+# Adoption manifest (docs/09). This repository is the kit itself, so it pins no kit revision
+# and has no language profile yet.
+#
+# adoption_grade is a human attestation, never written by the agent. Declared advisory by the
+# owner on 2026-11-17 (docs/phase-01/REVIEW.md, exit item 2): on GitHub Free the repository
+# cannot use branch protection or rulesets, which the GitHub API confirms with
+# "Upgrade to GitHub Pro or make this repository public to enable this feature."
+adoption_grade: advisory

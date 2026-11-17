@@ -42,6 +42,20 @@ class VerifyChecks(unittest.TestCase):
     def test_lock_missing_file_fails(self):
         self.assertEqual(verify.check_lock(FIXTURES / "broken-link", []), ["third-party.lock.toml is missing"])
 
+    def test_grade_rejects_unknown_value(self):
+        failures = verify.check_grade(FIXTURES / "grade-invalid", [])
+        self.assertEqual(len(failures), 1)
+        self.assertIn("enforced-ish", failures[0])
+
+    def test_grade_missing_manifest_fails(self):
+        self.assertEqual(
+            verify.check_grade(FIXTURES / "broken-link", []),
+            ["aek.yaml is missing, so the adoption grade is undeclared"],
+        )
+
+    def test_repository_declares_advisory(self):
+        self.assertEqual(verify.GRADE.findall((ROOT / "aek.yaml").read_text()), ["advisory"])
+
     def test_repository_lock_is_valid(self):
         self.assertEqual(verify.check_lock(ROOT, []), [])
 
