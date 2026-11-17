@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "extraKnownMarketplaces": {
+    "aek": {
+      "source": {
+        "source": "github",
+        "repo": "OWNER/agentic-engineering-kit",
+        "ref": "KIT_REVISION_FULL_40_CHARACTER_SHA"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "aek@aek": true
+  },
+  "permissions": {
+    "defaultMode": "default",
+    "disableAutoMode": "disable",
+    "disableBypassPermissionsMode": "disable",
+    "ask": [
+      "Bash(git push *)",
+      "Bash(git push)",
+      "Bash(git -C * push *)",
+      "Bash(gh pr merge *)",
+      "Bash(gh api *)"
+    ],
+    "deny": [
+      "Edit(/.github/**)",
+      "Edit(/bitbucket-pipelines.yml)",
+      "Edit(/.claude/**)",
+      "Edit(/.mcp.json)",
+      "Edit(/AGENTS.md)",
+      "Edit(/CLAUDE.md)",
+      "Edit(/CODEOWNERS)",
+      "Edit(/aek.yaml)",
+      "Edit(~/.claude/**)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.git-credentials)",
+      "Read(~/.netrc)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "network": {
+      "allowedDomains": [
+        "github.com",
+        "api.github.com",
+        "*.githubusercontent.com"
+      ]
+    },
+    "filesystem": {
+      "denyRead": [
+        "~/.ssh",
+        "~/.aws",
+        "~/.gnupg",
+        "~/.config/gh",
+        "~/.git-credentials",
+        "~/.netrc"
+      ],
+      "denyWrite": [
+        "./.github",
+        "./bitbucket-pipelines.yml",
+        "./.claude",
+        "./.mcp.json",
+        "./AGENTS.md",
+        "./CLAUDE.md",
+        "./CODEOWNERS",
+        "./aek.yaml",
+        "~/.claude"
+      ]
+    }
+  }
+}

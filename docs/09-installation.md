@@ -46,7 +46,7 @@ On GitHub all three are protected by required human code-owner review. On Bitbuc
 The consumer records **one kit revision**, a full commit SHA, in `aek.yaml`. Two channels deliver that same revision.
 
 1. **CI channel, authoritative and agent-neutral:** the pipeline fetches the kit's gate definitions at the pinned SHA. The mechanism for each host is proven in Phase 10.
-2. **Claude channel:** a plugin delivered through a kit marketplace entry whose `sha` equals the same revision, declared in the consumer's committed `.claude/settings.json`. Plugin skills are namespaced, so they cannot collide with other commands.
+2. **Claude channel:** the kit plugin, delivered through the kit marketplace registered in the consumer's committed `.claude/settings.json` with its `ref` set to the same revision. Plugin skills are namespaced, so they cannot collide with other commands.
 
 Other agents read the same `skills/` directories at the pinned revision.
 
@@ -72,8 +72,9 @@ The manifest holds only what `verify` and CI read. Gate lists, review rounds and
 
 - Root `CLAUDE.md` begins with the import `@AGENTS.md` and then holds concise always-on rules and references, not an encyclopedia. Without the import Claude Code reads `CLAUDE.md` alone and the policy in `AGENTS.md` is not loaded. Keep the file under 200 lines.
 - Skills arrive through the kit plugin from `skills/<name>/SKILL.md`, namespaced by the plugin's name. They are targeted, progressively loaded reusable tasks.
-- Roles arrive through the plugin from `agents/<role>.md`. Each defines a bounded role and restricts its tools.
-- `.claude/settings.json` configures the host's supported tool permissions and hooks **after checking the installed version's schema**.
+- Roles arrive through the plugin from the kit's `.claude/agents/<role>.md`, which its `plugin.json` lists. Each is read-only and declares `tools: Read, Grep, Glob`; `verify` fails a role without that list.
+- `.claude/settings.json` is copied from `templates/claude-settings.json` and checked against the installed version's schema. It registers the kit marketplace with `ref` set to the kit revision's full SHA (Claude Code 2.1.324 or later), enables the `aek` plugin, disables auto and bypass modes, asks before a push, a merge or a `gh api` call, denies edits of CI configuration, policy files and `~/.claude`, denies reads of credential files, and turns on the sandbox with `failIfUnavailable`. Every rule is L2: `.claude/settings.local.json` outranks it, and only managed settings lock it (`docs/07`). Replace `OWNER` and the revision placeholder, and add the profile's package registries to `allowedDomains`.
+- A consumer that installs no hooks of its own may add `"disableAllHooks": true`. It stops user, project, local and plugin hooks and third-party mods, but not built-in mods, and it also stops hooks the kit may ship later.
 - Context7: the MCP plugin mode only, never the CLI setup mode; verify connectivity and privacy. Use a nonsecret example query.
 - Code Simplifier: the kit's `code-simplification` skill, optionally accelerated by the bundled `/simplify`; run only on changed non-test code after tests pass. The Anthropic `code-simplifier` plugin is not enabled.
 - Code Review: the kit's tool-restricted reviewer roles on every host. They read a diff file produced by the gate step and return findings, which the caller writes to the ledger. The bundled `/code-review` and the Anthropic Code Review plugin are optional extras, never the gate.
