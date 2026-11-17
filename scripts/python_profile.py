@@ -46,7 +46,9 @@ def gates(target, tools_project, lock_root, files, sources, no_baseline):
         ("lint", "ruff", ["ruff", "check", "--no-cache", "--no-force-exclude", *files], True, False),
         ("format", "ruff", ["ruff", "format", "--check", "--no-cache", "--no-force-exclude", *files], True, False),
         # A baseline file the target cannot write: the target's own .basedpyright/baseline.json would hide errors.
-        ("types", "basedpyright", ["basedpyright", "--outputjson", "--baselinefile", no_baseline, *files], True, False),
+        # The locked interpreter, so basedpyright never runs a `.venv/bin/python` it finds in the target.
+        ("types", "basedpyright", ["basedpyright", "--outputjson", "--pythonpath", str(tools_project / ".venv" / "bin" / "python"),
+                                   "--baselinefile", no_baseline, *files], True, False),
         ("secrets", "gitleaks", ["gitleaks", "dir", ".", "--no-banner", "--redact", "--exit-code", "1"], False, False),
         ("dependency audit", "osv-scanner", ["osv-scanner", "scan", "source", "--lockfile", str(lock)], False, False),
         ("static analysis", "semgrep",

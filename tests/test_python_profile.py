@@ -108,6 +108,16 @@ def start_a_name_with_a_space(target):
     (target / " leading.py").write_text('x: int = "s"\n')
 
 
+def plant_a_virtual_environment(target):
+    # basedpyright would run a .venv/bin/python it finds in the target; this one leaves a marker if run.
+    bin_dir = target / ".venv" / "bin"
+    bin_dir.mkdir(parents=True)
+    (target / ".venv" / "pyvenv.cfg").write_text("home = /usr/bin\n")
+    python = bin_dir / "python"
+    python.write_text(f'#!/bin/sh\ntouch "{target / "MARKER"}"\nexec "{sys.executable}" "$@"\n')
+    python.chmod(0o755)
+
+
 def break_import_contract(target):
     path = target / "orders" / "domain.py"
     path.write_text(path.read_text().replace(
@@ -153,7 +163,8 @@ EXTRA = {"shadowed pytest": (shadow_pytest, "tests"),
          "stub hides the code": (hide_code_behind_a_stub, "types"),
          "file named like an option": (name_a_file_like_an_option, "lint"),
          "errors in a baseline": (hide_errors_in_a_baseline, "types"),
-         "no contracts": (empty_the_contracts, "import contracts")}
+         "no contracts": (empty_the_contracts, "import contracts"),
+         "planted virtual environment": (plant_a_virtual_environment, None)}
 
 
 def run_profile(target, evidence, *extra, env=None):
@@ -176,10 +187,12 @@ class PythonProfile(unittest.TestCase):
             shutil.copytree(SERVICE, target, ignore=shutil.ignore_patterns("__pycache__", ".*_cache"))
             shutil.copy2(ROOT / "uv.lock", target / "uv.lock")  # the lock that governs the service
             mutate(target)
-            return name, run_profile(target, work / f"{target.name}.json")
+            return name, (*run_profile(target, work / f"{target.name}.json"), (target / "MARKER").exists())
 
         with concurrent.futures.ThreadPoolExecutor() as pool:
-            cls.runs = dict(pool.map(one, {**CASES, **EXTRA}.items()))
+            results = dict(pool.map(one, {**CASES, **EXTRA}.items()))
+        cls.runs = {name: result[:3] for name, result in results.items()}
+        cls.marked = {name for name, result in results.items() if result[3]}
 
     @classmethod
     def tearDownClass(cls):
@@ -258,6 +271,11 @@ class PythonProfile(unittest.TestCase):
         self.assertEqual(statuses, {**dict.fromkeys(GATES, "pass"), "import contracts": "blocked"},
                          result.stdout + result.stderr)
         self.assertEqual(records[7]["notes"], "import-linter found no contracts, so nothing was checked")
+
+    def test_no_gate_runs_an_interpreter_from_the_target(self):
+        result, statuses, _ = self.runs["planted virtual environment"]
+        self.assertEqual(statuses, dict.fromkeys(GATES, "pass"), result.stdout + result.stderr)
+        self.assertEqual(self.marked, set())
 
     def test_every_evidence_file_is_schema_valid_and_timed(self):
         for name, (_, _, records) in self.runs.items():
