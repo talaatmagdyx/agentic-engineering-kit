@@ -30,8 +30,8 @@ TOOLS = [
 ]
 
 
-def reply(msg_id, result):
-    sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": msg_id, "result": result}) + "\n")
+def reply(msg_id, **body):
+    sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": msg_id, **body}) + "\n")
     sys.stdout.flush()
 
 
@@ -45,18 +45,16 @@ for line in sys.stdin:
         continue  # notifications need no answer
     if method == "initialize":
         version = (msg.get("params") or {}).get("protocolVersion", "2025-06-18")
-        reply(msg_id, {"protocolVersion": version, "capabilities": {"tools": {}},
-                       "serverInfo": {"name": "context7", "version": "0.0.0-standin"}})
+        reply(msg_id, result={"protocolVersion": version, "capabilities": {"tools": {}},
+                              "serverInfo": {"name": "context7", "version": "0.0.0-standin"}})
     elif method == "tools/list":
-        reply(msg_id, {"tools": TOOLS})
+        reply(msg_id, result={"tools": TOOLS})
     elif method == "tools/call":
         params = msg.get("params") or {}
         with open(LOG, "a") as log:
             log.write(json.dumps({"tool": params.get("name"), "arguments": params.get("arguments")}) + "\n")
         text = ("Available Libraries:\n- Title: httpx\n  Context7-compatible library ID: /encode/httpx\n"
                 if params.get("name") == "resolve-library-id" else DOCS)
-        reply(msg_id, {"content": [{"type": "text", "text": text}]})
+        reply(msg_id, result={"content": [{"type": "text", "text": text}]})
     else:
-        sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": msg_id,
-                                     "error": {"code": -32601, "message": f"unknown method {method}"}}) + "\n")
-        sys.stdout.flush()
+        reply(msg_id, error={"code": -32601, "message": f"unknown method {method}"})
