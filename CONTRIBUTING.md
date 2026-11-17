@@ -4,6 +4,8 @@ Read `AGENTS.md` first. It is the policy for people and agents alike.
 
 ## How a change is made
 
+This is the target process. While the owner's own account is used instead of a separate agent identity, steps 5 and 7 differ: pushes and pull requests come from the owner's account, and the owner's recorded merge decision replaces the pull-request approval (see the current phase record under `docs/`).
+
 1. **One phase at a time.** Work only inside the phase the owner has approved (`docs/10-roadmap.md`, items in `docs/phase-00/BACKLOG.md`).
 2. **Design first.** A nontrivial change needs an approved design or ADR (`templates/ADR.md`, `docs/decisions/`).
 3. **One branch per change.** Small commits with plain messages. No attribution trailers.

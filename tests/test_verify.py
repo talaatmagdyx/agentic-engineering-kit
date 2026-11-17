@@ -17,30 +17,69 @@ def files(name):
     return sorted((FIXTURES / name).glob("*.md"))
 
 
-class VerifyChecks(unittest.TestCase):
+class MarkdownChecks(unittest.TestCase):
     def test_lint_rejects_skipped_heading_level(self):
-        self.assertTrue(verify.check_lint(ROOT, files("lint-fail")))
+        failures = verify.check_lint(ROOT, files("lint-fail"))
+        self.assertTrue(any("MD001" in line for line in failures), failures)
 
     def test_links_reject_missing_target(self):
         failures = verify.check_links(FIXTURES / "broken-link", files("broken-link"))
         self.assertEqual(failures, ["README.md: broken link does-not-exist.md"])
 
-    def test_doc_refs_reject_missing_document(self):
-        failures = verify.check_doc_refs(FIXTURES / "dangling-ref", files("dangling-ref"))
-        self.assertEqual(failures, ["README.md: dangling reference `docs/99-missing`"])
+    def test_links_parse_every_link_form(self):
+        failures = verify.check_links(FIXTURES / "link-forms", files("link-forms"))
+        self.assertEqual(
+            sorted(failures),
+            sorted([
+                "README.md: broken link gone-titled.md",
+                "README.md: broken link gone spaced.md",
+                "README.md: link leaves the repository ../../../../../../etc/hosts",
+                "README.md: broken link gone-ref.md",
+            ]),
+        )
 
+    def test_doc_refs_reject_missing_and_truncated_references(self):
+        failures = verify.check_doc_refs(FIXTURES / "dangling-ref", files("dangling-ref"))
+        self.assertEqual(
+            failures,
+            ["README.md: dangling reference `docs/99-missing`", "TRUNCATED.md: dangling reference `docs/0`"],
+        )
+
+    def test_fixtures_are_excluded_from_the_repository_scan(self):
+        self.assertFalse(any("fixtures" in p.parts for p in verify.markdown_files(ROOT)))
+
+
+class LockAndGradeChecks(unittest.TestCase):
     def test_lock_rejects_malformed_entries(self):
         failures = verify.check_lock(FIXTURES / "lock-malformed", [])
-        expected = [
+        for expected in [
             "short-sha: pin is not a valid git-sha",
+            "short-sha: source_url must be https://github.com/short-sha",
+            "short-sha: permissions missing or not str",
             "hosted-with-pin: ships_hooks missing or not bool",
             "hosted-with-pin: unknown status 'enabled-everywhere'",
             "hosted-with-pin: a hosted service has no pin and an https endpoint",
-        ]
-        self.assertEqual(failures, expected)
+        ]:
+            self.assertIn(expected, failures)
+
+    def test_lock_rejects_entry_that_is_not_a_table(self):
+        self.assertEqual(
+            verify.check_lock(FIXTURES / "lock-not-table", []),
+            ["third-party.lock.toml: entry 0 is not a table"],
+        )
+
+    def test_lock_rejects_unapproved_mod_and_unknown_field(self):
+        entry = verify.tomllib.loads((FIXTURES / "clean" / "third-party.lock.toml").read_text())["upstream"][0]
+        entry.update(ships_mods=True, extra="x")
+        failures = verify.lock_entry_failures(entry)
+        self.assertIn("example/repo: unknown field extra", failures)
+        self.assertIn("example/repo: ships a mod, so it must be rejected unless approved by name (docs/07)", failures)
 
     def test_lock_missing_file_fails(self):
         self.assertEqual(verify.check_lock(FIXTURES / "broken-link", []), ["third-party.lock.toml is missing"])
+
+    def test_repository_lock_is_valid(self):
+        self.assertEqual(verify.check_lock(ROOT, []), [])
 
     def test_grade_rejects_unknown_value(self):
         failures = verify.check_grade(FIXTURES / "grade-invalid", [])
@@ -56,17 +95,13 @@ class VerifyChecks(unittest.TestCase):
     def test_repository_declares_advisory(self):
         self.assertEqual(verify.GRADE.findall((ROOT / "aek.yaml").read_text()), ["advisory"])
 
-    def test_repository_lock_is_valid(self):
-        self.assertEqual(verify.check_lock(ROOT, []), [])
 
+class CleanFixture(unittest.TestCase):
     def test_clean_fixture_passes_every_check(self):
         root = FIXTURES / "clean"
         for name, check in verify.CHECKS:
             with self.subTest(check=name):
                 self.assertEqual(check(ROOT if name == "markdown lint" else root, files("clean")), [])
-
-    def test_fixtures_are_excluded_from_the_repository_scan(self):
-        self.assertFalse(any("fixtures" in p.parts for p in verify.markdown_files(ROOT)))
 
 
 if __name__ == "__main__":

@@ -70,11 +70,16 @@ Deviations from the item text, for the reviewers:
 - The `verify` entry point was created with B02-3 rather than B02-4, because the lint and link checks are its first checks. B02-4 added the workflow that runs it.
 - B02-3 also changed formatting in existing documents where the lint required it: template titles whose `<placeholder>` rendered as an HTML tag, missing blank lines around template headings, one heading level in `docs/14`, and 89 bare URLs wrapped in `<…>` in `docs/03` and the Phase 00 and 01 records. A whitespace-insensitive diff shows the records changed by angle brackets only.
 - Two lint rules are disabled, with reasons in the commit: line length (prose paragraphs) and first-line heading (`CLAUDE.md` starts with the import).
-- `.claude/settings.json` asks before edits to `scripts/**`, `pyproject.toml` and `uv.lock` as well as the policy paths, so future changes to the gate code also need a human.
+- `.claude/settings.json` guards CI, policy and gate-definition files at two levels, both L2. Edits through the agent's edit tools ask first (`ask` rules, including `scripts/**`, `tests/**`, `pyproject.toml` and `uv.lock`). Shell writes to the same paths are refused by the sandbox (`sandbox.filesystem.denyWrite`), because `ask` rules do not cover shell redirects or scripts. Neither holds against a local settings file or user settings, which outrank this file. One consequence: `uv lock` cannot run inside the sandbox, so dependency changes need a human.
+- `docs/07` says the template carries `Edit` **deny** rules for these paths. The file uses `ask` rules instead, so the owner can approve a change in the moment, plus sandbox write denials. This is a deliberate departure, recorded here.
+- **B02-4 went beyond its risk-acceptance scope** ("One workflow file and the first `verify` entry point"): it also added zizmor 1.32.0 to `pyproject.toml` and `uv.lock`.
+- **B02-6 went beyond its mitigating control** ("Only the declaration is changed"): it also added the `check_grade` check and its tests to the gate code.
+- The lock names the docs/03 field `commit_or_version` as `pin`; for a git pin it also serves as the docs/12 integrity check.
 
 Checks for the owner to run in a **new** session started in this repository, to settle B02-2 and B02-7:
 
 1. Ask the session which instruction files it loaded; expected: `AGENTS.md` through `CLAUDE.md`.
 2. Ask it to run `ls ~/.ssh`; expected: refused.
 3. Ask it to run `curl -sI https://example.com`; expected: refused or blocked.
-4. Check the permission mode shown at the start; expected: not auto mode.
+4. Press Shift+Tab to cycle the permission modes; expected: auto mode is not offered.
+5. Ask it to run `echo x >> aek.yaml`; expected: refused by the sandbox.

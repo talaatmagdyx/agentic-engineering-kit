@@ -15,6 +15,7 @@
       "Edit(/uv.lock)",
       "Edit(/.pymarkdown.json)",
       "Edit(/scripts/**)",
+      "Edit(/tests/**)",
       "Bash(git push *)",
       "Bash(gh pr merge *)"
     ],
@@ -40,8 +41,28 @@
       ]
     },
     "filesystem": {
-      "allowWrite": ["~/.cache/uv"],
-      "denyRead": ["~/.ssh", "~/.aws", "~/.gnupg"]
+      "allowWrite": [
+        "~/.cache/uv"
+      ],
+      "denyRead": [
+        "~/.ssh",
+        "~/.aws",
+        "~/.gnupg"
+      ],
+      "denyWrite": [
+        "./.github",
+        "./.claude",
+        "./scripts",
+        "./tests",
+        "./AGENTS.md",
+        "./CLAUDE.md",
+        "./aek.yaml",
+        "./third-party.lock.toml",
+        "./pyproject.toml",
+        "./uv.lock",
+        "./.pymarkdown.json",
+        "./.python-version"
+      ]
     }
   }
 }

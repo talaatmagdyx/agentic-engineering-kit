@@ -13,9 +13,14 @@ import shutil
 import subprocess
 import sys
 import tomllib
+from urllib.parse import unquote
 
 EXCLUDED_DIRS = {".git", ".venv", "node_modules", "fixtures"}
-LINK = re.compile(r"\]\(([^)\s#]+)(?:#[^)]*)?\)")
+# Inline link: ](target) or ](<target with spaces>), optionally followed by a title.
+INLINE_LINK = re.compile(r"\]\(\s*(<[^>\n]*>|[^)\s]+)(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*\)")
+# Reference definition: [label]: target
+REFERENCE_LINK = re.compile(r"^ {0,3}\[[^\]\n]+\]:\s*(<[^>\n]*>|\S+)", re.M)
+EXTERNAL = ("http://", "https://", "mailto:")
 DOC_REF = re.compile(r"`(docs/[A-Za-z0-9_./-]+)`")
 
 
@@ -37,13 +42,25 @@ def check_lint(root, files):
     return result.stdout.splitlines() or result.stderr.splitlines() or ["pymarkdown failed"]
 
 
+def link_targets(text):
+    for raw in INLINE_LINK.findall(text) + REFERENCE_LINK.findall(text):
+        target = raw[1:-1] if raw.startswith("<") else raw
+        if target.startswith(EXTERNAL):
+            continue
+        target = unquote(target.split("#", 1)[0])
+        if target:
+            yield target
+
+
 def check_links(root, files):
     failures = []
+    base = root.resolve()
     for path in files:
-        for target in LINK.findall(path.read_text()):
-            if target.startswith(("http://", "https://", "mailto:")):
-                continue
-            if not (path.parent / target).exists():
+        for target in link_targets(path.read_text()):
+            resolved = (path.parent / target).resolve()
+            if not resolved.is_relative_to(base):
+                failures.append(f"{path.relative_to(root)}: link leaves the repository {target}")
+            elif not resolved.exists():
                 failures.append(f"{path.relative_to(root)}: broken link {target}")
     return failures
 
@@ -52,8 +69,9 @@ def check_doc_refs(root, files):
     failures = []
     for path in files:
         for ref in set(DOC_REF.findall(path.read_text())):
-            # `docs/09` names docs/09-installation.md, so a reference may be a prefix.
-            if not list(root.glob(ref + "*")):
+            # `docs/09` names docs/09-installation.md, so a reference may stop before the title.
+            found = (root / ref).exists() or (root / f"{ref}.md").exists() or list(root.glob(f"{ref}-*"))
+            if not found:
                 failures.append(f"{path.relative_to(root)}: dangling reference `{ref}`")
     return failures
 
@@ -61,11 +79,43 @@ def check_doc_refs(root, files):
 LOCK_FILE = "third-party.lock.toml"
 LOCK_FIELDS = {
     "name": str, "source_url": str, "pin_type": str, "pin": str, "license": str, "status": str,
-    "scope": str, "ships_hooks": bool, "ships_mcp": bool, "ships_mods": bool,
-    "min_host_version": str, "owner": str, "last_evaluated": datetime.date,
+    "scope": str, "permissions": str, "ships_hooks": bool, "ships_mcp": bool, "ships_mods": bool,
+    "min_host_version": str, "attribution": str, "evaluation_id": str, "reviewer": str,
+    "owner": str, "last_evaluated": datetime.date,
 }
+OPTIONAL_FIELDS = {"endpoint"}
 STATUSES = {"adopted", "approved-pilot", "pilot", "reference", "deferred", "rejected"}
 PIN_FORMATS = {"git-sha": re.compile(r"[0-9a-f]{40}"), "sha256": re.compile(r"[0-9a-f]{64}")}
+
+
+def lock_entry_failures(entry):
+    label = entry.get("name", "unnamed entry")
+    failures = []
+    for field, kind in LOCK_FIELDS.items():
+        value = entry.get(field)
+        # A TOML datetime is a datetime.date subclass; the field must be a plain date.
+        if value is None or type(value) is not kind:
+            failures.append(f"{label}: {field} missing or not {kind.__name__}")
+    for field in sorted(set(entry) - set(LOCK_FIELDS) - OPTIONAL_FIELDS):
+        failures.append(f"{label}: unknown field {field}")
+    if entry.get("status") not in STATUSES:
+        failures.append(f"{label}: unknown status {entry.get('status')!r}")
+    if entry.get("ships_mods") is True and entry.get("status") != "rejected":
+        failures.append(f"{label}: ships a mod, so it must be rejected unless approved by name (docs/07)")
+    pin_type, pin = entry.get("pin_type"), entry.get("pin", "")
+    if pin_type == "hosted-service":
+        if pin or not str(entry.get("endpoint", "")).startswith("https://"):
+            failures.append(f"{label}: a hosted service has no pin and an https endpoint")
+    elif pin_type in PIN_FORMATS:
+        if not PIN_FORMATS[pin_type].fullmatch(str(pin)):
+            failures.append(f"{label}: pin is not a valid {pin_type}")
+        if "endpoint" in entry:
+            failures.append(f"{label}: endpoint is only for hosted services")
+        if pin_type == "git-sha" and entry.get("source_url") != f"https://github.com/{label}":
+            failures.append(f"{label}: source_url must be https://github.com/{label}")
+    else:
+        failures.append(f"{label}: unknown pin_type {pin_type!r}")
+    return failures
 
 
 def check_lock(root, _files):
@@ -78,28 +128,18 @@ def check_lock(root, _files):
         return [f"{LOCK_FILE}: {error}"]
     if lock.get("schema_version") != 1:
         return [f"{LOCK_FILE}: schema_version must be 1"]
+    entries = lock.get("upstream", [])
+    if not isinstance(entries, list) or not entries:
+        return [f"{LOCK_FILE}: no [[upstream]] entries"]
     failures, seen = [], set()
-    for index, entry in enumerate(lock.get("upstream", [])):
-        label = entry.get("name", f"entry {index}")
-        for field, kind in LOCK_FIELDS.items():
-            if not isinstance(entry.get(field), kind):
-                failures.append(f"{label}: {field} missing or not {kind.__name__}")
-        if label in seen:
-            failures.append(f"{label}: duplicate entry")
-        seen.add(label)
-        if entry.get("status") not in STATUSES:
-            failures.append(f"{label}: unknown status {entry.get('status')!r}")
-        pin_type, pin = entry.get("pin_type"), entry.get("pin", "")
-        if pin_type == "hosted-service":
-            if pin or not str(entry.get("endpoint", "")).startswith("https://"):
-                failures.append(f"{label}: a hosted service has no pin and an https endpoint")
-        elif pin_type in PIN_FORMATS:
-            if not PIN_FORMATS[pin_type].fullmatch(pin):
-                failures.append(f"{label}: pin is not a valid {pin_type}")
-        else:
-            failures.append(f"{label}: unknown pin_type {pin_type!r}")
-    if not seen:
-        failures.append(f"{LOCK_FILE}: no [[upstream]] entries")
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            failures.append(f"{LOCK_FILE}: entry {index} is not a table")
+            continue
+        failures += lock_entry_failures(entry)
+        if entry.get("name") in seen:
+            failures.append(f"{entry.get('name')}: duplicate entry")
+        seen.add(entry.get("name"))
     return failures
 
 
