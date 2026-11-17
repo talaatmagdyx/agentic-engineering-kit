@@ -85,7 +85,7 @@ A run counts only if the session ran (exit 0, no error, at least one turn). Case
 ## Deviations
 
 - **The hook ships in the kit plugin, not in the settings template.** The plan named `templates/claude-settings.json`, but a settings file in a consumer repository cannot point at a file inside the installed plugin. `hooks/hooks.json` registers it with `${CLAUDE_PLUGIN_ROOT}`, and `claude plugin validate` lists it. A consumer gets the gate by enabling the kit plugin, which the template already does.
-- **The gate is off in a repository with no `docs/tasks` folder**, so installing the plugin does not block a repository that has not adopted the workflow. Removing that folder with a shell command turns the gate off; this is the same L1 shell-write gap the owner accepted.
+- **The gate follows the file, not the session.** Every folder above the edited file that holds `docs/tasks` gates it, so a session started in a sub-folder, or editing another checkout of a repository that uses the workflow, is still gated. A file with no such folder above it is not gated, so installing the plugin does not block a repository that has not adopted the workflow. Removing that folder with a shell command turns the gate off; this is the same L1 shell-write gap the owner accepted.
 - **The active task is named in a `CURRENT` file under `docs/tasks`**, a mechanism the plan did not name. With no valid `CURRENT`, every edit in the project outside a dossier is denied.
 - **The hook needs `python3` on the `PATH`.** Without it the hook fails, and because it fails closed, every gated edit is denied.
 

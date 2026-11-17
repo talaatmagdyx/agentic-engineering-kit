@@ -187,6 +187,23 @@ class DesignGate(unittest.TestCase):
         shutil.rmtree(self.project / "docs")
         self.assertEqual(run_hook(self.project, self.src).returncode, 0)
 
+    def test_gate_follows_the_file_not_the_session_folder(self):
+        self.use("T-2")
+        sub = self.project / "pkg"
+        sub.mkdir()
+        self.assertEqual(run_hook(sub, sub / "a.py").returncode, 2)
+        self.assertEqual(run_hook(sub, self.src).returncode, 2)
+        state_file = self.project / "docs" / "tasks" / "T-2" / "STATE.json"
+        forged = state_file.read_text().replace(
+            '"approvals": []', '"approvals": [{"token": "design_approved", "by": "a", "at": "b", "evidence": "c"}]')
+        self.assertEqual(run_hook(sub, state_file, tool_input={"file_path": str(state_file), "content": forged}).returncode, 2)
+        # A nested docs/tasks inside the dossier does not take over from the outer one.
+        inner = self.project / "docs" / "tasks" / "T-2" / "docs" / "tasks"
+        (inner / "X").mkdir(parents=True)
+        (inner / "CURRENT").write_text("X\n")
+        self.assertEqual(run_hook(self.project, self.src).returncode, 2)
+        self.assertEqual(run_hook(self.project, state_file, tool_input={"file_path": str(state_file), "content": forged}).returncode, 2)
+
     def test_unreadable_input_fails_with_a_non_zero_exit(self):
         result = subprocess.run([sys.executable, "-I", str(HOOK)], input="not json", capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)

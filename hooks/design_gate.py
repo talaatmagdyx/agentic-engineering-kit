@@ -2,7 +2,8 @@
 
 Usage: python3 -I hooks/design_gate.py   (reads the hook's JSON on stdin)
 
-Active only in a project that has `docs/tasks`. The active task is named in `docs/tasks/CURRENT`.
+Active for any file that has a `docs/tasks` folder in a folder above it, wherever the session was
+started. The active task is named in `docs/tasks/CURRENT`.
 Before that task's `STATE.json` records `design_approved`, an edit is allowed only inside the
 task's own dossier; any other edit inside the project is denied with exit code 2, and the gate
 closes again once the task is merged. Through these tools a `STATE.json` keeps its approval
@@ -166,24 +167,32 @@ def state_edit_problem(tool_name, tool_input, target):
     return None
 
 
-def decide(event, root):
+def decide(event):
     """Return None to allow the call, or the reason to deny it."""
-    tasks = root / "docs" / "tasks"
-    if not tasks.is_dir():
-        return None  # ponytail: no dossiers, no gate; adopting the workflow means adding docs/tasks
     tool_input = event.get("tool_input") or {}
     key = PATH_FIELD.get(event.get("tool_name"))
     raw = tool_input.get(key) if key else None
     if not isinstance(raw, str) or not raw or len(PATH_FIELDS & set(tool_input)) != 1:
         return "the design gate could not tell which file this call changes"
     if not os.path.isabs(raw):
-        # The tool would resolve a relative path against the session's folder, which may not be root.
+        # The tool would resolve a relative path against the session's folder, which the hook cannot know.
         return "the design gate needs an absolute file path"
     target = pathlib.Path(raw).resolve()
-    if not inside(target, root):
-        return None  # outside the project: the settings template's rules apply
+    # Every folder above the file that holds docs/tasks gates it, wherever the session was started.
+    # ponytail: no docs/tasks above the file, no gate; adopting the workflow means adding docs/tasks.
+    for root in target.parents:
+        if (root / "docs" / "tasks").is_dir():
+            reason = gate(event.get("tool_name"), tool_input, target, root)
+            if reason:
+                return reason
+    return None
+
+
+def gate(tool_name, tool_input, target, root):
+    """The decision for one project root that holds docs/tasks and contains target."""
+    tasks = root / "docs" / "tasks"
     if target.name.casefold() == "state.json" and inside(target, tasks):
-        problem = state_edit_problem(event.get("tool_name"), tool_input, target)
+        problem = state_edit_problem(tool_name, tool_input, target)
         if problem:
             return problem
     current = tasks / "CURRENT"
@@ -204,9 +213,7 @@ def decide(event, root):
 
 
 def main():
-    event = json.load(sys.stdin)
-    root = pathlib.Path(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ".").resolve()
-    reason = decide(event, root)
+    reason = decide(json.load(sys.stdin))
     if reason:
         print(reason, file=sys.stderr)
         sys.exit(2)
