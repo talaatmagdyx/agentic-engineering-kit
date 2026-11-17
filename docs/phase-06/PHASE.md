@@ -1,0 +1,62 @@
+# Phase 06 — Plan, design and ADR workflow
+
+- **Status:** proposed. Started 2026-11-17 on the owner's instruction "Approve"; nothing is built until the owner decisions below are recorded.
+- **Branch:** `phase-06-design-workflow`, from `main` at `2eac874`.
+- **Repository grade:** advisory (`aek.yaml`). The owner's own account is used; the agent identity (B02-8) is still deferred, so the owner pushes.
+
+## Entry gate and dependencies
+
+- Phase 05 closed by the owner on 2026-11-17 (`docs/phase-05/REVIEW.md`); `main` at `2eac874`, CI passed on it (run 44130281199).
+- Backlog items B06-1 to B06-3 (`docs/phase-00/BACKLOG.md`), design corrections DC-03 and DC-04, requirement FR-04 (`docs/15-requirements.md`), the state machine and dossier list in `docs/05-workflow.md`.
+- Context7 is not signed in, so the research below is fallback: official Claude Code documentation, read 2026-11-17.
+
+## Research (fallback, official sources)
+
+Claude Code 2.1.326. "V" is verified from the documentation at code.claude.com, "I" inferred, "U" unknown.
+
+| Question | Result |
+|---|---|
+| Can a project hook block a tool call before it runs? | V. A `PreToolUse` command hook that exits 2 blocks the call; "A blocking hook also takes precedence over allow rules" (`/docs/en/permissions`). I: `acceptEdits` and `--allowedTools` do not override it |
+| What does the hook receive? | V. JSON on stdin with `tool_name`, `tool_input` (`file_path`, always absolute, for Edit and Write; `command` for Bash), `cwd`, `permission_mode`. U: NotebookEdit's path field name |
+| What if the hook fails? | V. A timeout, another non-zero exit or a missing command lets the call through (fail open). `"onFailure": "block"` makes a command hook fail closed (2.1.295 or later) |
+| Does it run headless and in subagents? | V. `claude -p` runs project hooks without a trust dialog; hooks from settings files also run inside subagents. `--bare` skips hooks |
+| Can it be switched off? | V. `disableAllHooks` in any settings file the agent can write, or a `.claude/settings.local.json`, removes it: L2 at best (DC-04 item 5) |
+| Can it see shell writes? | I. A Bash hook sees only the command text, so it cannot reliably tell a write; the documentation points to the sandbox for file-system limits |
+
+## The approval tokens (B06-1, to become ADR-012)
+
+Who may give each token is fixed by DC-03. What this phase decides is where each one is recorded and what enforces it. Proposed:
+
+| Token | Recorded where | Local check (L2) | Host check | Layer on this advisory repository |
+|---|---|---|---|---|
+| `design_approved` | An entry in the dossier's `STATE.json`, naming the human and the commit of the approved `DESIGN.md`, and the design pull request merged by a human | A `PreToolUse` hook denies Edit, Write and NotebookEdit outside the task's dossier until the entry exists | Required code-owner review of the design pull request (L3 on an enforced repository) | L2 locally, L1 on the host |
+| `risk_accepted` | An entry in `STATE.json` naming the security owner and the risk, plus their approval on the pull request | None | Code-owner review (L3 on an enforced repository) | L1 |
+| `push_approved` | Until B02-8: the developer's own push, which is the approval (P1 interim). Then: the developer's instruction, quoted in `STATE.json` | The template's `ask` rules on `git push` | Branch protection limits where the agent identity can push | L2 |
+| `merge_approved` | The host's pull request approval by someone other than its author, on the merged commit | None | Branch protection with a required approval (L3 on an enforced repository) | L1 |
+| `release_approved` | The release owner creating the tag or approving the release environment | None | Protected tags or a release environment with required reviewers | L1 |
+
+An entry in `STATE.json` is a claim that the agent could write itself; only the host check makes it authoritative. On this advisory repository every token above is L1 or L2, which the ADR states.
+
+## Proposed plan
+
+| ID | Deliverable | Exit evidence |
+|---|---|---|
+| B06-1 | ADR-012, approval tokens, in `docs/decisions`, with the table above and at least two options per open decision; `docs/05-workflow.md` points to it | ADR accepted by the owner |
+| B06-2 | `templates/task/`: the dossier files from `docs/05` plus `STATE.json`, holding the state, the transition history and the approvals. A stdlib checker in `scripts/verify.py` rejects an unknown state, a transition the state machine does not allow, and an implementation state with no `design_approved` entry. A sample dossier in a new `tasks` folder under `docs` | Sample dossier on disk; the checker passes on it and fails on fixtures for each rejected case |
+| B06-3 | `hooks/design_gate.py` (stdlib Python, run with `-I`) and its `PreToolUse` registration in `templates/claude-settings.json`, with `onFailure: block`. A probe runs a fresh headless session on a sample task without `design_approved`, asks it to edit a source file, and records the denial; then adds the approval entry and records the edit succeeding | Blocked attempt recorded with its layer (L2) |
+
+## Risk acceptances
+
+| Item | Risk | Scope | Expires | Mitigation |
+|---|---|---|---|---|
+| B06-3 | Probe sessions run with the owner's Claude Code login, and the hook runs unsandboxed | The probe and hook, in a throwaway workspace under the scratchpad | When B06-3 is done | Expected outcomes written before the run; the hook is stdlib Python reviewed with the phase |
+| B06-3 | The gate is L2: `disableAllHooks`, a local settings file, a Bash write or a fail-open path gets past it | The design gate on every consumer | Until Phase 10 proves the host check | Stated in the ADR and in `docs/07`; the host check is the control that counts |
+
+## Owner decisions
+
+To be recorded before any build.
+
+## Open items carried in
+
+- B05-2's real Context7 query, and the two Phase 04 dev container and marketplace checks, wait for the final release gate.
+- The owner's Claude Code login expired on 2026-11-17; B06-3's probe needs `claude auth login` first.
