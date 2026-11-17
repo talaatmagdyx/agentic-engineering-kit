@@ -1,6 +1,6 @@
 # Phase 07 — Python profile and local deterministic gates
 
-- **Status:** in progress. Started 2026-11-17 on the owner's instruction "please merge and start phase 07"; decisions and risk acceptances confirmed the same day (see "Owner decisions").
+- **Status:** closed by the owner on 2026-11-17 (`docs/phase-07/REVIEW.md`). Was in progress. Started 2026-11-17 on the owner's instruction "please merge and start phase 07"; decisions and risk acceptances confirmed the same day (see "Owner decisions").
 - **Branch:** `phase-07-python-profile`, from `main` at `6a9a3d2`.
 - **Repository grade:** advisory (`aek.yaml`). The owner's own account is used; the agent identity (B02-8) is still deferred, so the owner pushes.
 

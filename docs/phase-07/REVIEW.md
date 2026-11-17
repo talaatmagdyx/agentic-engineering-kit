@@ -63,4 +63,4 @@ Recorded, not applied, so the approved commit stays final.
 
 ## Exit decision
 
-Pending the owner.
+Given by the owner on 2026-11-17: "Please merge it", in answer to whether the Phase 07 exit is approved, keeping the Semgrep pin override, and the branch is pushed and merged. **Phase 07 is closed.** Acknowledged deviations: basedpyright replaces Pyright; Semgrep's pins on `mcp` and OpenTelemetry are overridden to clear six advisories, a combination Semgrep does not support; the tools live in the kit's lock; the reference service has no API endpoint; Gitleaks and OSV-Scanner are not version-checked locally; a `pass` from the import-contract and test gates means nothing on untrusted code. B07-3's CI failures and B07-5's CI timing come with the first CI run on `main`. `main` is fast-forwarded to this branch.
