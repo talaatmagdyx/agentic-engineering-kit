@@ -65,10 +65,10 @@ Given by the owner on 2026-11-17, in answer to the questions below; the risk acc
 | Item | Commit | Evidence | State |
 |---|---|---|---|
 | B07-1 | `2003d6c` | `schemas/evidence.schema.json` implements the `docs/08` field list, the five statuses, and three rules: `pass` needs exit code 0 and an output hash; `fail` needs a non-zero exit code; `blocked` and `not_run` have no exit code. The runner validates every file it writes. The three real runs below are valid, and `tests/test_python_profile.py` rejects twelve kinds of bad record | Done |
-| B07-2 | `97f0059` | `scripts/python_profile.py`, run through `scripts/verify.py --profile python`. Three local runs on `examples/python-service` at `97f0059`, after the round 6 review fixes, (`evidence-local-run-1.json` to `-3.json` beside this file): all nine gates `pass`, clean tree, grade advisory. CI runs the same command and prints its evidence | Done locally; CI runs on the pull request or on `main`, not on a branch push |
-| B07-3 | `97f0059` | Seven broken copies of the reference service, built at test time: format, type, test, import contract, secret, vulnerable dependency, and SQL built from strings. Each fails its own gate and passes the other eight. Three more copies plant a `pytest.py`, a `typing_extensions.py` or a compiled `typing_extensions.pyc` beside a broken test or contract; the import-contract and test gates are then `blocked`. Two more hide SQL built from strings in `node_modules/` and in a file over 1 MB; Semgrep still fails it, and basedpyright's skipped `node_modules` file blocks the types gate. Two more add a stub beside `orders/domain.py` (types `blocked`) and a file named like a Ruff option beside a lint error (lint `fail`). Two more hide a type error in a basedpyright baseline (types `fail`) and empty the import contracts (`blocked`). One plants a secret under `venv/lib/`, which `gitleaks dir` skips; the secrets gate fails. One plants a `.venv/bin/python` that would leave a marker if run; no gate runs it, and no fixture leaves a marker. One run inside a real git repository, with the lock one folder up, an ignored file, a deleted tracked file and a file whose name begins with a space, names the parent lock and fails only the types gate, on that file. The planted secret does not appear in the evidence | Done locally; CI runs on the pull request or on `main` |
-| B07-4 | `97f0059` | With Gitleaks and OSV-Scanner off `PATH`, their two gates are `blocked` with no exit code and the run exits 1. With a tools project that cannot sync, the sync is `fail` and the six gates that need its environment are `blocked`. A target with no Python files and no lock has every gate but the sync and the secrets scan `blocked` | Done |
-| B07-5 | `97f0059` | Every record has start and end times. Measured locally below | Done locally; CI timing comes with its first run |
+| B07-2 | `eae1f30` | `scripts/python_profile.py`, run through `scripts/verify.py --profile python`. Three local runs on `examples/python-service` at `eae1f30`, after the round 7 review fixes, (`evidence-local-run-1.json` to `-3.json` beside this file): all nine gates `pass`, clean tree, grade advisory. CI runs the same command and prints its evidence | Done locally; CI runs on the pull request or on `main`, not on a branch push |
+| B07-3 | `eae1f30` | Seven broken copies of the reference service, built at test time: format, type, test, import contract, secret, vulnerable dependency, and SQL built from strings. Each fails its own gate and passes the other eight. Three more copies plant a `pytest.py`, a `typing_extensions.py` or a compiled `typing_extensions.pyc` beside a broken test or contract; the import-contract and test gates are then `blocked`. Two more hide SQL built from strings in `node_modules/` and in a file over 1 MB; Semgrep still fails it, and basedpyright's skipped `node_modules` file blocks the types gate. Two more add a stub beside `orders/domain.py` (types `blocked`) and a file named like a Ruff option beside a lint error (lint `fail`). Two more hide a type error in a basedpyright baseline (types `fail`) and empty the import contracts (`blocked`). One plants a secret under `venv/lib/`, which `gitleaks dir` skips; the secrets gate fails. One plants a `.venv/bin/python` that would leave a marker if run; no gate runs it, and no fixture leaves a marker. One run inside a real git repository, with the lock one folder up, an ignored file, a deleted tracked file and a file whose name begins with a space, names the parent lock and fails only the types gate, on that file. The planted secret does not appear in the evidence | Done locally; CI runs on the pull request or on `main` |
+| B07-4 | `eae1f30` | With Gitleaks and OSV-Scanner off `PATH`, their two gates are `blocked` with no exit code and the run exits 1. With a tools project that cannot sync, the sync is `fail` and the six gates that need its environment are `blocked`. A target with no Python files and no lock has every gate but the sync and the secrets scan `blocked` | Done |
+| B07-5 | `eae1f30` | Every record has start and end times. Measured locally below | Done locally; CI timing comes with its first run |
 
 ### Gate runtime (B07-5)
 
@@ -76,16 +76,16 @@ Three runs on the reference service (six small files), macOS arm64, warm caches.
 
 | Gate | Median | Range |
 |---|---|---|
-| Locked sync | 0.04 | 0.04 to 0.05 |
-| Lint | 0.03 | 0.02 to 0.06 |
+| Locked sync | 0.05 | 0.03 to 0.05 |
+| Lint | 0.03 | 0.02 to 0.07 |
 | Format | 0.02 | 0.02 to 0.03 |
-| Types | 0.83 | 0.76 to 0.92 |
-| Secrets | 0.06 | 0.04 to 0.07 |
-| Dependency audit | 0.66 | 0.59 to 0.72 |
-| Static analysis | 3.36 | 3.17 to 3.54 |
-| Import contracts | 0.26 | 0.25 to 0.26 |
-| Tests | 0.53 | 0.50 to 0.60 |
-| **Total** | **5.84** | 5.44 to 6.13 |
+| Types | 0.80 | 0.79 to 1.11 |
+| Secrets | 0.05 | 0.04 to 0.09 |
+| Dependency audit | 0.58 | 0.58 to 0.74 |
+| Static analysis | 3.66 | 3.12 to 4.01 |
+| Import contracts | 0.30 | 0.27 to 0.32 |
+| Tests | 0.57 | 0.55 to 0.76 |
+| **Total** | **6.04** | 5.95 to 6.66 |
 
 These are floors for a tiny target, not a budget: Semgrep's start-up is most of the total, and the type check, tests and audit grow with the code and the lock. No SLO is set (NFR-07).
 
