@@ -24,6 +24,7 @@
 | 2026-11-17 | Which agent identity? | Machine account |
 | 2026-11-17 | How to confirm the risk acceptances? | "Confirm all six as drafted" |
 | 2026-11-17 | Machine account username | "Let's use same account now": the owner's own account is used instead, for now |
+| 2026-11-17 | Further ways for a pull request to fake the test gate without visibly editing a test | "Mark it accepted risk": review rounds treat a further variant as low, since diff review is the control on this advisory repository; other defects still block |
 
 What the last decision changes, until the agent identity exists:
 
