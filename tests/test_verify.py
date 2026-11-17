@@ -29,6 +29,22 @@ class VerifyChecks(unittest.TestCase):
         failures = verify.check_doc_refs(FIXTURES / "dangling-ref", files("dangling-ref"))
         self.assertEqual(failures, ["README.md: dangling reference `docs/99-missing`"])
 
+    def test_lock_rejects_malformed_entries(self):
+        failures = verify.check_lock(FIXTURES / "lock-malformed", [])
+        expected = [
+            "short-sha: pin is not a valid git-sha",
+            "hosted-with-pin: ships_hooks missing or not bool",
+            "hosted-with-pin: unknown status 'enabled-everywhere'",
+            "hosted-with-pin: a hosted service has no pin and an https endpoint",
+        ]
+        self.assertEqual(failures, expected)
+
+    def test_lock_missing_file_fails(self):
+        self.assertEqual(verify.check_lock(FIXTURES / "broken-link", []), ["third-party.lock.toml is missing"])
+
+    def test_repository_lock_is_valid(self):
+        self.assertEqual(verify.check_lock(ROOT, []), [])
+
     def test_clean_fixture_passes_every_check(self):
         root = FIXTURES / "clean"
         for name, check in verify.CHECKS:

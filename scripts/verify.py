@@ -6,11 +6,13 @@ Exit code 0 when every check passes, 1 when any check fails. A check that cannot
 (for example a missing tool) fails; it is never reported as passing.
 """
 import argparse
+import datetime
 import pathlib
 import re
 import shutil
 import subprocess
 import sys
+import tomllib
 
 EXCLUDED_DIRS = {".git", ".venv", "node_modules", "fixtures"}
 LINK = re.compile(r"\]\(([^)\s#]+)(?:#[^)]*)?\)")
@@ -56,7 +58,57 @@ def check_doc_refs(root, files):
     return failures
 
 
-CHECKS = [("markdown lint", check_lint), ("relative links", check_links), ("docs references", check_doc_refs)]
+LOCK_FILE = "third-party.lock.toml"
+LOCK_FIELDS = {
+    "name": str, "source_url": str, "pin_type": str, "pin": str, "license": str, "status": str,
+    "scope": str, "ships_hooks": bool, "ships_mcp": bool, "ships_mods": bool,
+    "min_host_version": str, "owner": str, "last_evaluated": datetime.date,
+}
+STATUSES = {"adopted", "approved-pilot", "pilot", "reference", "deferred", "rejected"}
+PIN_FORMATS = {"git-sha": re.compile(r"[0-9a-f]{40}"), "sha256": re.compile(r"[0-9a-f]{64}")}
+
+
+def check_lock(root, _files):
+    path = root / LOCK_FILE
+    if not path.exists():
+        return [f"{LOCK_FILE} is missing"]
+    try:
+        lock = tomllib.loads(path.read_text())
+    except tomllib.TOMLDecodeError as error:
+        return [f"{LOCK_FILE}: {error}"]
+    if lock.get("schema_version") != 1:
+        return [f"{LOCK_FILE}: schema_version must be 1"]
+    failures, seen = [], set()
+    for index, entry in enumerate(lock.get("upstream", [])):
+        label = entry.get("name", f"entry {index}")
+        for field, kind in LOCK_FIELDS.items():
+            if not isinstance(entry.get(field), kind):
+                failures.append(f"{label}: {field} missing or not {kind.__name__}")
+        if label in seen:
+            failures.append(f"{label}: duplicate entry")
+        seen.add(label)
+        if entry.get("status") not in STATUSES:
+            failures.append(f"{label}: unknown status {entry.get('status')!r}")
+        pin_type, pin = entry.get("pin_type"), entry.get("pin", "")
+        if pin_type == "hosted-service":
+            if pin or not str(entry.get("endpoint", "")).startswith("https://"):
+                failures.append(f"{label}: a hosted service has no pin and an https endpoint")
+        elif pin_type in PIN_FORMATS:
+            if not PIN_FORMATS[pin_type].fullmatch(pin):
+                failures.append(f"{label}: pin is not a valid {pin_type}")
+        else:
+            failures.append(f"{label}: unknown pin_type {pin_type!r}")
+    if not seen:
+        failures.append(f"{LOCK_FILE}: no [[upstream]] entries")
+    return failures
+
+
+CHECKS = [
+    ("markdown lint", check_lint),
+    ("relative links", check_links),
+    ("docs references", check_doc_refs),
+    ("third-party lock", check_lock),
+]
 
 
 def run(root):

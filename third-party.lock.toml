@@ -1,0 +1,178 @@
+# Third-party skills, plugins and services evaluated for the kit (docs/03, docs/12).
+#
+# Listing an upstream here does not install or enable it; `status` says what is allowed.
+# Pins were recorded with `gh api` in Phase 00 (docs/phase-00/RESEARCH.md, section 4) and
+# Phase 01 (docs/phase-01/PHASE.md, "Additional upstream candidates").
+# Build tools are pinned where they are used: Python tools in uv.lock, GitHub Actions and
+# actionlint in .github/workflows/verify.yml.
+#
+# status: adopted | approved-pilot | pilot | reference | deferred | rejected
+# pin_type: git-sha (40 lowercase hex) | sha256 (64 hex) | hosted-service (no pin; endpoint)
+
+schema_version = 1
+
+[[upstream]]
+name = "agentskills/agentskills"
+source_url = "https://github.com/agentskills/agentskills"
+pin_type = "git-sha"
+pin = "83021e2be457a9b6679148719c1f6074f0ad975e"
+license = "Apache-2.0"
+status = "adopted"
+scope = "Agent Skills specification; skills-ref validator, run only in CI or the sandbox"
+ships_hooks = false
+ships_mcp = false
+ships_mods = false
+min_host_version = ""
+owner = "project owner"
+last_evaluated = 2026-11-16
+
+[[upstream]]
+name = "anthropics/skills"
+source_url = "https://github.com/anthropics/skills"
+pin_type = "git-sha"
+pin = "e4bb5d960d87126ff3b3a8af1a104b7db67560ba"
+license = "Apache-2.0 per skill folder; no repository licence"
+status = "reference"
+scope = "Example skills; read for format only"
+ships_hooks = false
+ships_mcp = false
+ships_mods = false
+min_host_version = ""
+owner = "project owner"
+last_evaluated = 2026-11-16
+
+[[upstream]]
+name = "anthropics/claude-plugins-official"
+source_url = "https://github.com/anthropics/claude-plugins-official"
+pin_type = "git-sha"
+pin = "f59aa2e6dd7d93e45910afcb7569d73b375f31f7"
+license = "Apache-2.0"
+status = "reference"
+scope = "code-simplifier and code-review plugins; not enabled (ADR-010, docs/03)"
+ships_hooks = false
+ships_mcp = false
+ships_mods = false
+min_host_version = "2.1.324"
+owner = "project owner"
+last_evaluated = 2026-11-16
+
+[[upstream]]
+name = "upstash/context7"
+source_url = "https://github.com/upstash/context7"
+pin_type = "hosted-service"
+pin = ""
+endpoint = "https://mcp.context7.com/mcp"
+license = "MIT (client); backend not open source"
+status = "adopted"
+scope = "MCP plugin mode only, for version-sensitive documentation (docs/03)"
+ships_hooks = false
+ships_mcp = true
+ships_mods = false
+min_host_version = ""
+owner = "project owner"
+last_evaluated = 2026-11-16
+
+[[upstream]]
+name = "obra/superpowers"
+source_url = "https://github.com/obra/superpowers"
+pin_type = "git-sha"
+pin = "22f0b463e7a5e579904dd6211a520321035526f7"
+license = "MIT"
+status = "pilot"
+scope = "test-driven-development and systematic-debugging folders only, in the Phase 12 pilot"
+ships_hooks = true
+ships_mcp = false
+ships_mods = false
+min_host_version = ""
+owner = "project owner"
+last_evaluated = 2026-11-16
+
+[[upstream]]
+name = "trailofbits/skills"
+source_url = "https://github.com/trailofbits/skills"
+pin_type = "git-sha"
+pin = "149d7b21f4067765b82e67029730b42d228ef4b4"
+license = "CC-BY-SA-4.0"
+status = "reference"
+scope = "Optional per-plugin installs (differential-review, insecure-defaults); never copied"
+ships_hooks = true
+ships_mcp = true
+ships_mods = false
+min_host_version = "2.1.324"
+owner = "project owner"
+last_evaluated = 2026-11-16
+
+[[upstream]]
+name = "getsentry/skills"
+source_url = "https://github.com/getsentry/skills"
+pin_type = "git-sha"
+pin = "a582c51ee29d0f35e6ac321340796f77d43da733"
+license = "Apache-2.0"
+status = "deferred"
+scope = "No gap identified that needs it"
+ships_hooks = false
+ships_mcp = false
+ships_mods = false
+min_host_version = ""
+owner = "project owner"
+last_evaluated = 2026-11-16
+
+[[upstream]]
+name = "affaan-m/ECC"
+source_url = "https://github.com/affaan-m/ECC"
+pin_type = "git-sha"
+pin = "d2ef2680594f9a17526a6e1a2e18b3d242c5d17b"
+license = "MIT"
+status = "pilot"
+scope = "Selected skill folders only; the plugin is never installed whole"
+ships_hooks = true
+ships_mcp = false
+ships_mods = false
+min_host_version = ""
+owner = "project owner"
+last_evaluated = 2026-11-17
+
+[[upstream]]
+name = "multica-ai/andrej-karpathy-skills"
+source_url = "https://github.com/multica-ai/andrej-karpathy-skills"
+pin_type = "git-sha"
+pin = "2c606141936f1eeef17fa3043a72095b4765b9c2"
+license = "MIT declared in the plugin manifest and skill; no licence file"
+status = "pilot"
+scope = "karpathy-guidelines skill"
+ships_hooks = false
+ships_mcp = false
+ships_mods = false
+min_host_version = ""
+owner = "project owner"
+last_evaluated = 2026-11-17
+
+[[upstream]]
+name = "mattpocock/skills"
+source_url = "https://github.com/mattpocock/skills"
+pin_type = "git-sha"
+pin = "5863806dd4e15c63174bee4e7515a4256792ecfa"
+license = "MIT"
+status = "pilot"
+scope = "tdd, diagnosing-bugs and code-review folders; setup-matt-pocock-skills not run unreviewed"
+ships_hooks = false
+ships_mcp = false
+ships_mods = false
+min_host_version = ""
+owner = "project owner"
+last_evaluated = 2026-11-17
+
+[[upstream]]
+name = "DietrichGebert/ponytail"
+source_url = "https://github.com/DietrichGebert/ponytail"
+pin_type = "git-sha"
+pin = "6da37bfa7d0282522c7785759f4d2f1544015354"
+license = "MIT"
+status = "approved-pilot"
+scope = "Version 4.7.0 at this commit only; 5.x (subagent hook and mod) not approved"
+ships_hooks = true
+ships_mcp = false
+ships_mods = false
+min_host_version = ""
+owner = "project owner"
+last_evaluated = 2026-11-17

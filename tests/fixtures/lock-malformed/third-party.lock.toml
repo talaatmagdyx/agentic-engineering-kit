@@ -1,0 +1,31 @@
+schema_version = 1
+
+[[upstream]]
+name = "short-sha"
+source_url = "https://example.invalid/a"
+pin_type = "git-sha"
+pin = "22f0b46"
+license = "MIT"
+status = "pilot"
+scope = "fixture"
+ships_hooks = false
+ships_mcp = false
+ships_mods = false
+min_host_version = ""
+owner = "fixture"
+last_evaluated = 2026-11-17
+
+[[upstream]]
+name = "hosted-with-pin"
+source_url = "https://example.invalid/b"
+pin_type = "hosted-service"
+pin = "abc"
+license = "MIT"
+status = "enabled-everywhere"
+scope = "fixture"
+ships_hooks = "no"
+ships_mcp = false
+ships_mods = false
+min_host_version = ""
+owner = "fixture"
+last_evaluated = 2026-11-17
