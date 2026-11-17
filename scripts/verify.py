@@ -1,6 +1,7 @@
 """Deterministic checks for the kit repository.
 
 Usage: uv run python -P scripts/verify.py [--root PATH]
+       uv run python -P scripts/verify.py --profile python --target DIR --evidence FILE
 
 Exit code 0 when every check passes, 1 when any check fails. A check that cannot run
 (for example a missing tool) fails; it is never reported as passing.
@@ -177,7 +178,7 @@ def check_grade(root, _files):
 # ponytail: allowlist per folder; widen it when a new script or test helper is added.
 IMPORT_PATH_ALLOWLIST = {
     "tests": (re.compile(r"test_\w+\.py"), {"fixtures", "__pycache__"}),
-    "scripts": (re.compile(r"verify\.py"), {"__pycache__"}),
+    "scripts": (re.compile(r"(verify|python_profile)\.py"), {"__pycache__"}),
 }
 
 
@@ -480,4 +481,16 @@ def run(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Deterministic checks for the kit repository.")
     parser.add_argument("--root", type=pathlib.Path, default=pathlib.Path(__file__).resolve().parent.parent)
-    sys.exit(run(parser.parse_args().root.resolve()))
+    parser.add_argument("--profile", choices=["python"], help="run a language profile's gates instead of the repository checks")
+    parser.add_argument("--target", type=pathlib.Path, help="with --profile: the folder the gates run on")
+    parser.add_argument("--evidence", type=pathlib.Path, help="with --profile: where to write the evidence file")
+    parser.add_argument("--tools-project", type=pathlib.Path, help="with --profile: the uv project whose lock pins the tools")
+    parser.add_argument("--task", help="with --profile: the task dossier's ID")
+    args = parser.parse_args()
+    if args.profile:
+        if not args.target or not args.evidence:
+            parser.error("--profile needs --target and --evidence")
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+        import python_profile  # pyright: ignore[reportMissingImports]
+        sys.exit(python_profile.run(args.target, args.evidence, args.tools_project or python_profile.KIT, args.task))
+    sys.exit(run(args.root.resolve()))

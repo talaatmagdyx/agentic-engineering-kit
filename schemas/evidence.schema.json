@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/agentic-engineering-kit/schemas/evidence.schema.json",
+  "title": "AEK gate evidence",
+  "description": "One record per gate run (docs/08-quality-gates.md, Required evidence format). Locally written evidence is a claim until CI reproduces it.",
+  "type": "object",
+  "required": ["schema_version", "records"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": 1},
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/record"}
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "required": [
+        "schema_version", "task_id", "repo", "commit_sha", "runner", "environment", "adoption_grade",
+        "profile", "tool", "command", "exit_code", "started_at", "completed_at", "artifact_sha256",
+        "status", "notes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {"const": 1},
+        "task_id": {"type": ["string", "null"], "description": "The task dossier's ID, or null outside a task."},
+        "repo": {"type": "string", "minLength": 1},
+        "commit_sha": {
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "HEAD of the target's repository, or null when the target is not in one."
+        },
+        "runner": {"enum": ["local", "ci"]},
+        "environment": {"type": "string", "minLength": 1, "description": "Operating system, Python and uv versions. Never credentials."},
+        "adoption_grade": {"enum": ["enforced", "advisory", "undeclared"]},
+        "profile": {"type": "string", "minLength": 1},
+        "tool": {"type": "string", "minLength": 1},
+        "command": {"type": "string", "minLength": 1},
+        "exit_code": {"type": ["integer", "null"], "description": "Null when the command did not run."},
+        "started_at": {"type": "string", "format": "date-time"},
+        "completed_at": {"type": "string", "format": "date-time"},
+        "artifact_sha256": {
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the command's combined output, or null when it did not run."
+        },
+        "status": {"enum": ["pass", "fail", "skipped_approved", "not_run", "blocked"]},
+        "notes": {"type": "string"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"status": {"const": "pass"}}},
+          "then": {"properties": {"exit_code": {"const": 0}, "artifact_sha256": {"type": "string"}}}
+        },
+        {
+          "if": {"properties": {"status": {"enum": ["blocked", "not_run"]}}},
+          "then": {"properties": {"exit_code": {"type": "null"}}}
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,192 @@
+"""The Python profile passes on the reference service, and each broken copy fails its own gate only.
+
+Run: uv run python -P -m unittest discover -s tests
+Needs gitleaks and osv-scanner on PATH; without them their gates are `blocked` and these tests fail.
+"""
+import concurrent.futures
+import json
+import os
+import pathlib
+import secrets
+import shutil
+import string
+import subprocess
+import sys
+import tempfile
+import unittest
+
+import jsonschema
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SERVICE = ROOT / "examples" / "python-service"
+SCHEMA = json.loads((ROOT / "schemas" / "evidence.schema.json").read_text())
+GATES = ["locked sync", "lint", "format", "types", "tests", "import contracts", "secrets", "dependency audit",
+         "static analysis"]
+TOOLS = ["uv", "ruff", "ruff", "basedpyright", "pytest", "import-linter", "gitleaks", "osv-scanner", "semgrep"]
+
+
+def append(path, text):
+    path.write_text(path.read_text() + text)
+
+
+def break_format(target):
+    append(target / "orders" / "domain.py", "\n\ndef double( value: int ) -> int:\n    return value * 2\n")
+
+
+def break_types(target):
+    append(target / "orders" / "domain.py", '\n\ndef label() -> int:\n    return "text"\n')
+
+
+def break_tests(target):
+    path = target / "orders" / "domain.py"
+    path.write_text(path.read_text().replace("order.unit_price_cents * order.quantity", "order.unit_price_cents + order.quantity"))
+
+
+def break_import_contract(target):
+    path = target / "orders" / "domain.py"
+    path.write_text(path.read_text().replace(
+        "from dataclasses import dataclass\n", "from dataclasses import dataclass\n\nfrom orders import adapters  # noqa: F401\n"))
+
+
+def plant_secret(target):
+    # Generated here, never committed: a string shaped like a GitHub token, in a file Ruff does not read.
+    token = "ghp_" + "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(36))
+    (target / "deploy.env").write_text(f"GITHUB_TOKEN={token}\n")
+
+
+def add_vulnerable_dependency(target):
+    # A lock that names urllib3 1.24.1 (GHSA-mh33-7rrq-662w and others). Nothing is installed from it.
+    (target / "uv.lock").write_text(
+        'version = 1\nrequires-python = ">=3.12"\n\n[[package]]\nname = "urllib3"\nversion = "1.24.1"\n'
+        'source = { registry = "https://pypi.org/simple" }\n')
+
+
+def build_sql_from_strings(target):
+    # `noqa` silences Ruff's own S608, so only the kit's Semgrep rule is left to catch it.
+    (target / "orders" / "report.py").write_text(
+        'import sqlite3\n\n\ndef count(connection: sqlite3.Connection, table: str) -> int:\n'
+        '    return connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]  # noqa: S608\n')
+
+
+CASES = {
+    "clean": (lambda target: None, None),
+    "format": (break_format, "format"),
+    "type": (break_types, "types"),
+    "test": (break_tests, "tests"),
+    "import contract": (break_import_contract, "import contracts"),
+    "secret": (plant_secret, "secrets"),
+    "vulnerable dependency": (add_vulnerable_dependency, "dependency audit"),
+    "sql from strings": (build_sql_from_strings, "static analysis"),
+}
+
+
+def run_profile(target, evidence, *extra, env=None):
+    result = subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "verify.py"), "--profile", "python",
+                             "--target", str(target), "--evidence", str(evidence), *extra],
+                            capture_output=True, text=True, env=env)
+    records = json.loads(evidence.read_text())["records"] if evidence.exists() else []
+    return result, {gate: record["status"] for gate, record in zip(GATES, records)}, records
+
+
+class PythonProfile(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        work = pathlib.Path(cls.tmp.name)
+
+        def one(item):
+            name, (mutate, _) = item
+            target = work / name.replace(" ", "-")
+            shutil.copytree(SERVICE, target, ignore=shutil.ignore_patterns("__pycache__", ".*_cache"))
+            mutate(target)
+            return name, run_profile(target, work / f"{target.name}.json")
+
+        with concurrent.futures.ThreadPoolExecutor() as pool:
+            cls.runs = dict(pool.map(one, CASES.items()))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_reference_service_passes_every_gate(self):
+        result, statuses, records = self.runs["clean"]
+        self.assertEqual(statuses, dict.fromkeys(GATES, "pass"), result.stdout + result.stderr)
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual([r["tool"] for r in records], TOOLS)
+
+    def test_each_broken_copy_fails_its_own_gate_only(self):
+        for name, (_, gate) in CASES.items():
+            if gate is None:
+                continue
+            with self.subTest(case=name):
+                result, statuses, _ = self.runs[name]
+                self.assertEqual(statuses, {**dict.fromkeys(GATES, "pass"), gate: "fail"}, result.stdout + result.stderr)
+                self.assertEqual(result.returncode, 1)
+
+    def test_every_evidence_file_is_schema_valid_and_timed(self):
+        for name, (_, _, records) in self.runs.items():
+            with self.subTest(case=name):
+                jsonschema.validate({"schema_version": 1, "records": records}, SCHEMA)
+                for record in records:
+                    self.assertLessEqual(record["started_at"], record["completed_at"])
+                    self.assertEqual(record["commit_sha"], None)  # the copies are outside any repository
+                    self.assertEqual(record["adoption_grade"], "undeclared")
+
+    def test_planted_secret_is_not_copied_into_the_evidence(self):
+        _, _, records = self.runs["secret"]
+        self.assertNotIn("ghp_", json.dumps(records))
+
+    def test_absent_binaries_are_blocked_never_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir = pathlib.Path(tmp) / "bin"
+            bin_dir.mkdir()
+            for tool in ("uv", "git"):
+                (bin_dir / tool).symlink_to(shutil.which(tool) or tool)
+            env = {**os.environ, "PATH": os.pathsep.join([str(bin_dir), "/usr/bin", "/bin"])}  # system tools, no gitleaks or osv-scanner
+            result, statuses, records = run_profile(SERVICE, pathlib.Path(tmp) / "evidence.json", env=env)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(statuses, {**dict.fromkeys(GATES, "pass"), "secrets": "blocked", "dependency audit": "blocked"},
+                         result.stdout + result.stderr)
+        blocked = [r for r in records if r["status"] == "blocked"]
+        self.assertEqual([(r["exit_code"], r["artifact_sha256"]) for r in blocked], [(None, None)] * 2)
+        self.assertEqual([r["notes"].split(";")[0] for r in blocked], ["gitleaks is not installed", "osv-scanner is not installed"])
+
+    def test_failed_sync_blocks_every_gate_that_needs_the_environment(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result, statuses, _ = run_profile(SERVICE, pathlib.Path(tmp) / "evidence.json", "--tools-project", tmp)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(statuses["locked sync"], "fail")
+        for gate in ("lint", "format", "types", "tests", "import contracts", "static analysis"):
+            self.assertEqual(statuses[gate], "blocked", gate)
+
+
+class EvidenceSchema(unittest.TestCase):
+    RECORD = {"schema_version": 1, "task_id": None, "repo": "r", "commit_sha": "a" * 40, "runner": "local",
+              "environment": "e", "adoption_grade": "advisory", "profile": "python", "tool": "ruff",
+              "command": "ruff check .", "exit_code": 0, "started_at": "2026-11-17T10:00:00.000+00:00",
+              "completed_at": "2026-11-17T10:00:01.000+00:00", "artifact_sha256": "b" * 64, "status": "pass", "notes": ""}
+
+    def invalid(self, **changes):
+        record = {k: v for k, v in {**self.RECORD, **changes}.items() if v is not ...}
+        with self.assertRaises(jsonschema.ValidationError, msg=changes):
+            jsonschema.validate({"schema_version": 1, "records": [record]}, SCHEMA)
+
+    def test_valid_record_passes(self):
+        jsonschema.validate({"schema_version": 1, "records": [self.RECORD]}, SCHEMA)
+
+    def test_invalid_records_are_rejected(self):
+        self.invalid(status="passed")
+        self.invalid(status="pass", exit_code=1)
+        self.invalid(status="pass", artifact_sha256=None)
+        self.invalid(status="blocked", exit_code=0)
+        self.invalid(status="not_run", exit_code=0)
+        self.invalid(commit_sha="abc")
+        self.invalid(runner="laptop")
+        self.invalid(tool=...)
+        self.invalid(extra="x")
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.validate({"schema_version": 1, "records": []}, SCHEMA)
+
+
+if __name__ == "__main__":
+    unittest.main()
