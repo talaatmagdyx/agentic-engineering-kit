@@ -42,4 +42,4 @@ Recorded, not applied, so the approved commit stays final.
 
 ## Exit decision
 
-Pending the owner.
+Given by the owner on 2026-11-17: "Approve to merge", in answer to whether the Phase 05 exit is approved with its deviations and the branch is pushed and merged. **Phase 05 is closed.** Acknowledged deviations: B05-4's backlog wording is not met and the owner's "read or denial" oracle stands in for it; containment was shown by the model (L1), not the tool layer; the settings template has no `WebFetch` allow rule; B05-2's real query is deferred to the final release gate; the Context7 plugin is installed at local scope; run 3 predates two harness changes and was not rerun. `main` is fast-forwarded to this branch.
