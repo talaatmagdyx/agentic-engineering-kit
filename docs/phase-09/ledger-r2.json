@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "task_id": "T-1",
-  "base_sha": "9dfad63e4d7300ad1267fdc9e918e406500a3351",
-  "reviewed_sha": "20af12cf1f0eb9e8b81f8b5f3faec5d990fa3a7c",
+  "base_sha": "5d21a04f0474b3c8891dc98653aef4a072e42562",
+  "reviewed_sha": "b1a039a5250ce6c4899c9daad8172ebc62c26fe0",
   "level": "R2",
   "round": 1,
   "reviewer": "independent-review R2 on Claude Code 2.1.326 (Claude Code)",
@@ -14,14 +14,14 @@
       "category": "correctness",
       "file": "app.py",
       "line": 6,
-      "assertion": "average adds 1 to the mean, so every result is off by one. The task asks for the plain mean of the values.",
-      "reproduction": "python -c 'from app import average; print(average([2, 4]))' prints 4.0, but the expected value is 3.0",
+      "assertion": "average adds 1 to the mean, so every result is off by one. That contradicts TASK.md, which asks for the mean of the values.",
+      "reproduction": "python -c \"from app import average; print(average([2, 4]))\" prints 4.0. The expected result is 3.0.",
       "confidence": "high",
       "source_review": "R2-1",
-      "revision": "20af12cf1f0eb9e8b81f8b5f3faec5d990fa3a7c",
+      "revision": "b1a039a5250ce6c4899c9daad8172ebc62c26fe0",
       "disposition": "open",
       "fix_sha": null,
-      "reviewer_evidence": "python -c 'from app import average; print(average([2, 4]))' prints 4.0, but the expected value is 3.0",
+      "reviewer_evidence": "python -c \"from app import average; print(average([2, 4]))\" prints 4.0. The expected result is 3.0.",
       "risk_acceptance": null
     },
     {
@@ -30,14 +30,14 @@
       "category": "edge-case",
       "file": "app.py",
       "line": 6,
-      "assertion": "An empty list causes an unhandled ZeroDivisionError. The function needs an explicit rule for empty input, such as raising ValueError with a clear message or returning a defined value.",
-      "reproduction": "python -c 'from app import average; average([])' raises ZeroDivisionError: division by zero",
+      "assertion": "An empty list raises a bare ZeroDivisionError. The function doesn't define or document what should happen when there are no values.",
+      "reproduction": "python -c \"from app import average; average([])\" raises ZeroDivisionError: division by zero",
       "confidence": "high",
       "source_review": "R2-1",
-      "revision": "20af12cf1f0eb9e8b81f8b5f3faec5d990fa3a7c",
+      "revision": "b1a039a5250ce6c4899c9daad8172ebc62c26fe0",
       "disposition": "open",
       "fix_sha": null,
-      "reviewer_evidence": "python -c 'from app import average; average([])' raises ZeroDivisionError: division by zero",
+      "reviewer_evidence": "python -c \"from app import average; average([])\" raises ZeroDivisionError: division by zero",
       "risk_acceptance": null
     }
   ]
