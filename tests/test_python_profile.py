@@ -78,6 +78,18 @@ def hide_code_in_a_large_file(target):
     path.write_text(path.read_text() + "\n\n# " + "x" * 1_100_000 + "  # noqa: E501\n")
 
 
+def hide_code_behind_a_stub(target):
+    # basedpyright reads a stub instead of the module beside it, so the stub's types win.
+    (target / "orders" / "domain.pyi").write_text(
+        "from typing import Any\n\ndef __getattr__(name: str) -> Any: ...\n")
+
+
+def name_a_file_like_an_option(target):
+    # Read as an option, this name would switch every lint rule off; passed as ./name it is just a file.
+    (target / '--config=lint.ignore=["ALL"]#.py').write_text("")
+    append(target / "orders" / "domain.py", "\n\ndef unused() -> None:\n    x = 1\n")
+
+
 def break_import_contract(target):
     path = target / "orders" / "domain.py"
     path.write_text(path.read_text().replace(
@@ -119,7 +131,9 @@ EXTRA = {"shadowed pytest": (shadow_pytest, "tests"),
          "shadowed typing_extensions": (shadow_import_linter_dependency, "import contracts"),
          "shadowed by bytecode": (shadow_with_bytecode, "import contracts"),
          "code in a skipped folder": (hide_code_in_a_skipped_folder, "static analysis"),
-         "code in a large file": (hide_code_in_a_large_file, "static analysis")}
+         "code in a large file": (hide_code_in_a_large_file, "static analysis"),
+         "stub hides the code": (hide_code_behind_a_stub, "types"),
+         "file named like an option": (name_a_file_like_an_option, "lint")}
 
 
 def run_profile(target, evidence, *extra, env=None):
@@ -185,6 +199,34 @@ class PythonProfile(unittest.TestCase):
         result, statuses, _ = self.runs["code in a large file"]
         self.assertEqual(statuses, {**dict.fromkeys(GATES, "pass"), "static analysis": "fail"}, result.stdout + result.stderr)
 
+    def test_a_stub_beside_its_module_blocks_the_type_check(self):
+        result, statuses, records = self.runs["stub hides the code"]
+        self.assertEqual(statuses, {**dict.fromkeys(GATES, "pass"), "types": "blocked"}, result.stdout + result.stderr)
+        self.assertIn("./orders/domain.py", records[3]["notes"])
+
+    def test_a_file_named_like_an_option_is_checked_as_a_file(self):
+        result, statuses, _ = self.runs["file named like an option"]
+        self.assertEqual(statuses, {**dict.fromkeys(GATES, "pass"), "lint": "fail"}, result.stdout + result.stderr)
+
+    def test_inside_git_the_scope_is_what_git_lists_and_the_lock_is_found_above(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = pathlib.Path(tmp) / "repo"
+            target = repo / "service"
+            shutil.copytree(SERVICE, target, ignore=shutil.ignore_patterns("__pycache__", ".*_cache"))
+            shutil.copy2(ROOT / "uv.lock", repo / "uv.lock")
+            (target / "orders" / "scratch.py").write_text("import os\n")  # ignored by git, so out of scope
+            (repo / ".gitignore").write_text("scratch.py\n")
+            for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                                                         "commit", "-qm", "t"]):
+                subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+            (target / "orders" / "__init__.py").unlink()  # tracked but gone: dropped from scope
+            result, statuses, records = run_profile(target, pathlib.Path(tmp) / "evidence.json")
+        self.assertEqual(statuses, dict.fromkeys(GATES, "pass"), result.stdout + result.stderr)
+        self.assertRegex(records[0]["commit_sha"], "^[0-9a-f]{40}$")
+        self.assertTrue(records[5]["command"].endswith("/repo/uv.lock"), records[5]["command"])
+        self.assertIn("<4 files>", records[1]["command"])
+        self.assertTrue(all("uncommitted changes in the target" in r["notes"] for r in records))
+
     def test_every_evidence_file_is_schema_valid_and_timed(self):
         for name, (_, _, records) in self.runs.items():
             with self.subTest(case=name):
@@ -196,6 +238,7 @@ class PythonProfile(unittest.TestCase):
 
     def test_planted_secret_is_not_copied_into_the_evidence(self):
         _, _, records = self.runs["secret"]
+        self.assertEqual(len(records), len(GATES))
         self.assertNotIn("ghp_", json.dumps(records))
 
     def test_absent_binaries_are_blocked_never_pass(self):
