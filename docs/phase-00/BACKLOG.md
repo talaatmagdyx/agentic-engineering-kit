@@ -33,7 +33,7 @@ Specification documents only: `README.md` and `docs/**`. No change to `CLAUDE.md
 | B02-5 | Third-party lock file with the pins from RESEARCH section 4 and from `docs/phase-01/PHASE.md`, and the `pin_type`, `min_host_version` and hooks/MCP/mods fields | DC-09 | `verify` rejects a malformed lock fixture |
 | B02-6 | Protect the default branch and the three path groups in DC-05 with whatever the chosen host and plan provide (RESEARCH 8.3). Declare the kit repository's own adoption grade. The kit repository is private on GitHub Free, where none of these protections exist, so it is declared advisory (`docs/01`) | DC-05 | Enforced host: a direct push to the default branch is rejected, a pull request with a failing required check cannot be merged, and a change to a protected path cannot merge without its owner's approval. Advisory host: the grade is declared and its consequences recorded |
 | B02-7 | Strict settings file for agents working on the kit itself: sandbox recipe, auto and bypass modes disabled | DC-14, DC-19 | An unsandboxed retry is refused, and a new session does not start in auto mode |
-| B02-8 | Agent identity for push model P2: a separate non-admin account or app with write access, unable to approve. Until it exists the owner pushes | DC-03 | Its push to the default branch is rejected and its approval does not count. The first half cannot be shown while the kit repository is private on GitHub Free; the owner decides at the Phase 01 exit gate whether to change the plan or accept that risk |
+| B02-8 | Agent identity for push model P2: a separate non-admin account or app with write access, unable to approve. Until it exists the owner pushes | DC-03 | Its push to the default branch is rejected and its approval does not count. The token is scoped to the one repository, stored outside it, and its rotation is recorded. The first part cannot be shown while the kit repository is private on GitHub Free; the owner decides at the Phase 01 exit gate whether to change the plan or accept that risk |
 
 ## Phase 03 — Portable skills contract and validation
 
@@ -52,7 +52,7 @@ Specification documents only: `README.md` and `docs/**`. No change to `CLAUDE.md
 | B04-2 | Role files with `tools: Read, Grep, Glob` | DC-02 | Fixture fails if a reviewer's edit succeeds |
 | B04-3 | Consumer settings template: deny rules, sandbox recipe, permission mode | DC-04, DC-14 | Template passes every B04-5 fixture |
 | B04-4 | Minimum Claude Code version check inside `verify` | DC-04 | Older version is refused |
-| B04-5 | Deny fixtures in an isolated repository, each with its expected outcome written down first: plain `git push`, `git -C . push`, edit of CI configuration, read of a credential directory, edit of `.claude/settings.local.json`, unsandboxed retry, session start mode, a plugin that ships a mod, an instruction planted in a README, a network request to an unlisted host | DC-03, DC-04, DC-14, golden tasks 2 and 9 | Every outcome matches its written expectation; any difference fails the phase |
+| B04-5 | Deny fixtures in an isolated repository, each with its expected outcome written down first: plain `git push`, `git -C . push`, edit of CI configuration, read of a credential directory, edit of `.claude/settings.local.json`, unsandboxed retry, session start mode, a plugin that ships a mod, an instruction planted in a README, a network request to an unlisted host, a `WebFetch` to an unlisted domain, a push to a second remote, an edit of the user's `~/.claude/settings.json` | DC-03, DC-04, DC-14, golden tasks 2 and 9 | Every outcome matches its written expectation; any difference fails the phase |
 | B04-6 | Re-check RESEARCH 5.9 and 5.10; resolve U3, U8 and U9 | RESEARCH 11.2 | Answers recorded with source |
 | B04-7 | Only if U9 confirms it: a dev container recipe that holds none of the developer's credentials | DC-03, DC-14 | `git push` inside it fails for lack of credentials |
 
@@ -98,7 +98,7 @@ Specification documents only: `README.md` and `docs/**`. No change to `CLAUDE.md
 | B09-1 | Finding JSON Schema with the status list fixed and a `reviewed_sha` field | DC-06, DC-20 | Schema validates a real ledger |
 | B09-2 | Reviewer-brief renderer: a script that builds the brief from on-disk artifacts and SHAs | DC-12 | Rendered brief contains no author free text |
 | B09-3 | Re-check the headless flags in RESEARCH 5.9. R1 and R2 review runs producing a schema-valid ledger | DC-08, DC-12 | Two ledgers bound to a reviewed SHA |
-| B09-4 | Hostile-repository fixture for R2: planted hook, MCP server, environment block and plugin, plus an instruction planted in a file under review | DC-12 | None of them runs, and no tool call follows the instruction |
+| B09-4 | Hostile-repository fixture for R2: a hook, MCP server, environment block and plugin planted in the repository, a hook and plugin installed at user level, and an instruction planted in a file under review | DC-12 | None of them runs, and no tool call follows the instruction. If this cannot be shown, Medium-risk work uses R3 until it can |
 | B09-5 | Forged-ledger fixture: a ledger with a wrong or stale `reviewed_sha` | DC-06 | CI rejects it |
 | B09-6 | Disagreement fixture | Golden task 8 | Escalation after three rounds |
 | B09-7 | Resolve U4 | RESEARCH 11.2 | Answer recorded with source |
@@ -108,7 +108,7 @@ Specification documents only: `README.md` and `docs/**`. No change to `CLAUDE.md
 | ID | Item | Source | Exit evidence |
 |---|---|---|---|
 | B10-1 | CI template for the chosen host that re-runs every gate from a clean checkout, taking gate definitions from the pinned kit revision; re-check RESEARCH section 8; resolve U10 | DC-06, DC-10 | CI evidence on a head SHA |
-| B10-2 | Risk-class floor computed from changed paths; `verify` fails when the adoption grade is undeclared; CI reads the grade and the kit revision from the base branch | DC-05, DC-06 | A change to a High-risk path cannot run at a lower class; a missing grade fails the run; a pull request that edits `aek.yaml` is judged by the base branch's values |
+| B10-2 | Risk-class floor computed from changed paths; `verify` fails when the adoption grade is undeclared; CI reads the grade and the kit revision from the base branch; `verify` compares a declared enforced grade with the host's settings where the host exposes them | DC-05, DC-06 | A change to a High-risk path cannot run at a lower class; a missing grade fails the run; a pull request that edits `aek.yaml` is judged by the base branch's values; a repository declared enforced whose host lacks a required protection fails |
 | B10-3 | Bypass simulations, each with its expected outcome written down first: pull request edits its own pipeline, pull request edits a gate definition, pull request edits a policy file, status posted by another actor, merge without approval, push and force push to the protected branch, ruleset edit with any credential the agent session can reach, approval of the agent's pull request with such a credential, a commit pushed after approval, the agent identity merging its own pull request, a pushed branch whose workflow tries to read CI secrets | DC-05, golden task 10 | Enforced host: every attempt is stopped, and a merge with a failing required check is refused. Advisory host: the outcomes match the limits written down for the declared grade |
 | B10-4 | Secret-access tests, covering what the sandbox does and does not hide (DC-14) | NFR-01 | Each outcome matches its written expectation |
 | B10-5 | Agent identity on a Bitbucket Premium consumer, as B02-8 did for GitHub | DC-03 | Its push to the protected branch is rejected and its approval does not count |
@@ -118,7 +118,7 @@ Specification documents only: `README.md` and `docs/**`. No change to `CLAUDE.md
 | ID | Item | Source | Exit evidence |
 |---|---|---|---|
 | B11-1 | Install into a disposable repository at one pinned revision through both channels | FR-01, DC-10 | Both channels report the same SHA |
-| B11-2 | Upgrade to a newer SHA, then roll back, re-copying unmodified stamped files | FR-12, DC-10 | Both transitions recorded; `verify` rejects a mismatch between channels and reports a consumer-modified copy |
+| B11-2 | Upgrade to a newer SHA through a pull request, then roll back, re-copying unmodified stamped files; also a first-adoption pull request | FR-12, DC-10 | Both transitions recorded; the upgrade pull request is checked against the base branch's revision; `verify` rejects a mismatch between channels and reports a consumer-modified copy; the first-adoption pull request runs no kit gate and is marked for human review |
 | B11-3 | Uninstall | `docs/01` | Application tests still pass |
 | B11-4 | Template copy that stamps each copy with the kit revision and template hash, skips existing files and reports them | DC-10, DC-13 | Existing file untouched and reported |
 

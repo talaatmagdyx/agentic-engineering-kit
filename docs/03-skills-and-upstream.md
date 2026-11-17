@@ -15,7 +15,7 @@
 | Broader examples | Everything Claude Code (ECC) | https://github.com/affaan-m/ECC | Pilot candidate at the owner's request. Never installed whole: the plugin enables 27 hook groups by default. Evaluate selected skill folders such as `tdd-workflow`, `python-testing`, `verification-loop` and `security-review`; if adopted, vendor them under MIT with attribution at a pinned SHA |
 | Coding guidelines | Karpathy guidelines | https://github.com/multica-ai/andrej-karpathy-skills | Pilot candidate. One text-only skill, `karpathy-guidelines`, with no hooks or scripts. MIT is declared in the plugin manifest and the skill, but the repository has no license file |
 | Engineering method | Matt Pocock skills | https://github.com/mattpocock/skills | Pilot candidate. 27 skills in the plugin, no hooks or MCP servers. Evaluate `tdd`, `diagnosing-bugs` and `code-review`. Do not run `setup-matt-pocock-skills` unreviewed: it edits `AGENTS.md` and `CLAUDE.md`, which are policy paths. Skills that write to an issue tracker need per-action approval |
-| Minimalism mode | Ponytail | https://github.com/DietrichGebert/ponytail | Owner-approved at version 4.7.0 only (commit `6da37bf`): two hooks that inject its instructions at session start and track the mode on each prompt; no mod and no network calls. Version 5.x adds a subagent hook and a mod that wraps every Bash, Edit and Write call and can post metrics to a webhook; it is not approved |
+| Minimalism mode | Ponytail | https://github.com/DietrichGebert/ponytail | Owner-approved for the Phase 12 pilot at commit `6da37bf` only: version 4.7.0, 43 commits after the `v4.7.0` tag. Its two hooks inject its instructions at session start and track the mode on each prompt. They run outside the sandbox, write a flag file in the user's Claude directory, and tell the agent to offer adding a status-line command to the user's `settings.json`; that edit needs the owner's approval. No mod and no network calls. The approval covers only a delivery pinned to that commit. Installing from Ponytail's own marketplace tracks its default branch, now 5.3.3, which adds a subagent hook and a mod that wraps every Bash, Edit and Write call and can post metrics to a webhook. 5.x is not approved |
 
 ### Pilot candidates
 
@@ -25,9 +25,9 @@ None of the method and guideline upstreams is a dependency of the kit, and none 
 - Matt Pocock skills: `tdd`, `diagnosing-bugs`, `code-review`.
 - Karpathy guidelines: `karpathy-guidelines`.
 - ECC: `tdd-workflow`, `python-testing`, `verification-loop`, `security-review`.
-- Ponytail 4.7.0 as a behaviour mode.
+- Ponytail at commit `6da37bf` as a behaviour mode. Its hooks run outside the sandbox, so the pilot runs it in an isolated environment (`docs/07`, Tier 1 isolation).
 
-Three of them cover the same ground (test-first, debugging), so the pilot is expected to adopt at most one per capability. An adopted skill is vendored as a single folder at a pinned SHA with its license and attribution, passes the adoption process below, and is recorded in the lock. A plugin is never enabled whole for the sake of one skill. The pins recorded for these upstreams are in `docs/phase-01/PHASE.md`.
+Three of them cover the same ground (test-first, debugging), so the pilot is expected to adopt at most one per capability. An adopted skill is vendored as a single folder at a pinned SHA with its license and attribution, passes the adoption process below, and is recorded in the lock. A plugin is never enabled whole for the sake of one skill. The pins recorded for these upstreams are in `docs/phase-01/PHASE.md`, and for Superpowers and ECC in `docs/phase-00/RESEARCH.md`, section 4.
 
 ## Dependency adoption process
 

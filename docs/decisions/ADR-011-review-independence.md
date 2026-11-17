@@ -15,7 +15,7 @@
   3. Three review levels selected by risk class, with a human approval as the only proof.
 - **Decision and why:** option 3.
   - **R1**, Low risk: same-session subagent, tool-restricted; its brief follows a template but is model-written.
-  - **R2**, Medium risk: a separate headless process; a script renders the brief from on-disk artifacts and SHAs and writes the ledger from validated structured output; no project settings, hooks, MCP servers, environment or third-party plugins.
+  - **R2**, Medium risk: a separate headless process; a script renders the brief from on-disk artifacts and SHAs and writes the ledger from validated structured output; no project or user settings, hooks, MCP servers, environment or plugins.
   - **R3**, High and Critical risk: R2 plus a human reviewer on the pull request.
   - Reviewers are the kit's own roles, restricted to reading. They return findings; the caller writes the ledger.
   - CI computes a risk-class floor from the changed paths, and accepts a ledger only when its `reviewed_sha` is followed by dossier-only commits.

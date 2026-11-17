@@ -1,6 +1,6 @@
 # Phase 00 — Recommended design corrections
 
-- **Status:** decided by the owner on 2026-11-16 (see the decision record). Nothing here has been applied to the specification yet, and Phase 01 has not been started.
+- **Status:** decided by the owner on 2026-11-16 (see the decision record) and applied to the specification in Phase 01 (`docs/phase-01/PHASE.md`). The text below is kept as approved. Where Phase 01 review refined a correction, for example extending "admin or bypass rights" to approval rights, PHASE.md records the change.
 - **Revision:** 4. Three review rounds were run; none ended in "approve", and the last round's findings were applied without a further review (RESEARCH section 13.5).
 - **Evidence:** section numbers refer to [RESEARCH.md](RESEARCH.md). L1, L2 and L3 are the enforcement layers defined in RESEARCH 5.12.
 - **What approval means:** approving a correction authorises editing the named spec documents in Phase 01. It does not authorise implementation.

@@ -1,6 +1,6 @@
 # Agentic Engineering Kit (AEK)
 
-> **Status:** Proposed specification, not a shipped product. **Version:** 0.1.0-design. **Updated:** 2026-11-16.
+> **Status:** Proposed specification, not a shipped product. **Version:** 0.1.0-design. **Updated:** 2026-11-17.
 
 A portable, versioned **engineering harness** for research → approved design → tests → implementation → simplification → independent review → deterministic CI → human-governed delivery. AEK is a **development-time toolkit**, never an application runtime dependency.
 
@@ -14,7 +14,7 @@ A portable, versioned **engineering harness** for research → approved design �
 6. **Source-grounded**: record versioned documentation, repository commit, and verification source. Treat external docs and tool output as untrusted instructions.
 7. **Deterministic enforcement**: human permissions + host/CI policies + branch protection, never prompts alone.
 8. **Evidence over claims**: record actual command, revision, environment, result; 'not run' is distinct from 'pass'.
-9. **No silent side effects**: no pushes, merges, deploys, credential access, data deletion, or changes to legacy systems without explicit authorization.
+9. **No silent side effects**: no pushes, merges, deploys, credential access, data deletion, or changes to legacy systems without explicit authorization. Which layer enforces each is in `docs/07`.
 10. **Prove reuse**: only promote a reusable abstraction when at least two consumers need it or a stable interface is demonstrated.
 
 ## Repository navigation

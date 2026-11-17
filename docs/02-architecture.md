@@ -100,7 +100,7 @@ The docs package contains illustrative artifacts, not the entire implemented str
 
 **Evidence schema**: the field list in `docs/08` is the single source; never credentials. Locally produced evidence is a claim until CI reproduces it (`docs/08`).
 
-**Policy version**: immutable release ID, optional project extensions, enforced server-side for mandatory rules.
+**Policy version**: the kit revision, a full commit SHA (`docs/09`), with optional project extensions. Mandatory rules are enforced by the code host only on an enforced-grade repository.
 
 ## Architectural decision records
 

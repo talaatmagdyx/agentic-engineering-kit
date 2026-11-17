@@ -18,7 +18,8 @@
   - Option 1 keeps a claim the evidence contradicts. Option 2 excludes most consumers, including the kit's own repository.
 - **Positive consequences:** the kit works on any plan; every claim is checkable; the route from advisory to enforced is explicit.
 - **Negative consequences and new risks:**
-  - An advisory repository carries beta status and may not run High or Critical tasks, and nothing on an advisory host enforces that restriction. It is L1.
+  - An advisory repository carries beta status and runs High or Critical tasks only with a per-task `risk_accepted` record and R3 review. Nothing on an advisory host enforces that restriction; it is L1.
+  - On the kit's own repository most Phase 02 work touches CI and policy files, which are High risk, so each such task needs the owner's `risk_accepted` record.
   - The kit's own repository starts advisory.
   - The grade is self-declared. Nothing measures it, except where the host exposes its settings to `verify`, and the credential condition is true per workstation, not per repository.
   - A solo owner's credential is always an admin one, so enforced grade needs the agent to work without it.

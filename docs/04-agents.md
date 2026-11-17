@@ -4,7 +4,7 @@
 
 Every agent definition includes: name, goal, trigger, allowed paths, allowed tools, explicit prohibited actions, input contract, output artifacts, maximum iteration/time budget, escalation policy, and evaluation tests. Agents are short-lived roles, not separate authorities.
 
-The Architect and the Code, Architecture, Security, Reliability and SRE Reviewers are read-only: each declares `tools: Read, Grep, Glob` and nothing else. Prose such as "never edit source" is not a control. These roles return their deliverable as output and write nothing; the caller writes it to disk: the main session, or a script when the role runs as a separate process. The Researcher also needs the documentation tools, and the Performance Reviewer runs benchmarks in a controlled environment; neither edits source.
+The Architect and the Code, Architecture, Security, Reliability and SRE Reviewers are read-only: each declares `tools: Read, Grep, Glob` and nothing else. Prose such as "never edit source" is not a control. These roles return their deliverable as output and write nothing; the caller writes it to disk: the main session, or a script when the role runs as a separate process. The Researcher also needs the documentation tools, and the Performance Reviewer runs benchmarks in a controlled environment; neither is given edit tools.
 
 | Role | Primary job | Read/write policy | Deliverable |
 |---|---|---|---|
@@ -31,7 +31,7 @@ Parallelize independent read-only investigations. For parallel implementation, u
 
 ## Findings resolution
 
-Status choices: `open`, `fixed`, `accepted_risk`, `disputed`, `not_applicable`, `escalated`. Every state change contains actor, rationale, evidence, revision. A blocker cannot be marked `fixed` without objective proof, or `accepted_risk` without explicit human risk acceptance. After three unresolved review cycles, pause and escalate.
+Status choices: `open`, `fixed`, `accepted_risk`, `disputed`, `not_applicable`, `escalated`. Every state change contains actor, rationale, evidence, revision. A blocker may not be marked `fixed` without objective proof, or `accepted_risk` without explicit human risk acceptance. The rule is L1; the human approval on the pull request is the control. After three unresolved review cycles, pause and escalate.
 
 ## Scope of autonomy
 

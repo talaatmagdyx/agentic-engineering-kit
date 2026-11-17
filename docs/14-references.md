@@ -15,7 +15,7 @@ Researched 2026-11-16. Treat versions, installation commands and supported clien
 - [Karpathy guidelines](https://github.com/multica-ai/andrej-karpathy-skills) — one text-only skill of coding guidelines. Added 2026-11-17.
 - [Matt Pocock skills](https://github.com/mattpocock/skills) — engineering and productivity skills. Added 2026-11-17.
 - [Ponytail](https://github.com/DietrichGebert/ponytail) — minimalism behaviour mode delivered through hooks. Added 2026-11-17.
-- [Everything Claude Code](https://github.com/affaan-m/ECC) — large skill and hook collection; selected skills only.
+- [Everything Claude Code](https://github.com/affaan-m/ECC) — large skill and hook collection; selected skills only. Added 2026-11-17.
 
 ### Important limits
 

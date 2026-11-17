@@ -27,7 +27,7 @@ Local `EVIDENCE.json` and `FINDINGS.json` are written inside the agent's own wri
 
 - CI re-runs every deterministic gate from a clean checkout of the head SHA and is the only source of `pass` for a protected check.
 - The proof that a human reviewed a change is an approval on the pull request by someone other than its author. AI review improves quality; it is never that proof. The approval counts only for the commit it was given on, so approvals must be dismissed when new commits are pushed. It is forgeable if the agent can reach a credential whose approval counts.
-- CI computes a minimum risk class from the changed paths, using a code-owned mapping. An agent may raise the class, never lower it.
+- CI computes a minimum risk class from the changed paths, using a code-owned mapping. An agent may raise the class; the floor stops it going lower where CI is a required check on an enforced-grade repository.
 - A findings ledger records `reviewed_sha`. CI accepts it only if every later commit touches task-dossier paths alone.
 - Signed provenance is post-MVP.
 
@@ -56,7 +56,7 @@ The reviewers are the kit's own tool-restricted roles (`docs/04`) on every code 
 | R3 | R2 plus a human reviewer on the pull request | High, Critical |
 
 - The reviewer always receives explicit base and head SHAs. An isolated worktree starts from the default branch, not from the change.
-- R2 runs with no project settings, hooks, MCP servers, environment or third-party plugins, and takes its configuration from the pinned kit revision. The flags (`--setting-sources user`, `--strict-mcp-config`) are proven by a hostile-repository fixture in Phase 09.
+- R2 runs with no project or user settings, hooks, MCP servers, environment or plugins, and takes its configuration from the pinned kit revision. User level matters: a plugin the developer installed for themselves would otherwise run inside the reviewer. Candidate mechanisms are `--bare`, an isolated `CLAUDE_CONFIG_DIR`, `disableAllHooks` and `--strict-mcp-config`. `--setting-sources user` alone is not enough, because it still loads user settings. Phase 09 proves the chosen mechanism with a fixture that plants hooks and plugins at both project and user level.
 - CI's risk-class floor selects the minimum level.
 - No level is proof that a human reviewed the change. That is the human approval described under Evidence trust. With a single owner it is human review, not a second pair of eyes.
 
