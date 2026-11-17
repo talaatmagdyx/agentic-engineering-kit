@@ -234,6 +234,46 @@ class RoleChecks(unittest.TestCase):
         self.assertEqual(verify.check_roles(ROOT, []), [])
 
 
+class ClaudeChecks(unittest.TestCase):
+    def test_version_below_the_minimum_is_refused(self):
+        self.assertEqual(verify.claude_version_failures("2.1.323 (Claude Code)\n"),
+                         ["Claude Code 2.1.323 is older than the required 2.1.324"])
+        self.assertEqual(verify.claude_version_failures("1.9.999 (Claude Code)"),
+                         ["Claude Code 1.9.999 is older than the required 2.1.324"])
+
+    def test_minimum_and_newer_versions_pass(self):
+        for text in ("2.1.324 (Claude Code)", "2.1.326 (Claude Code)\n", "2.2.0 (Claude Code)", "3.0.0 (Claude Code)"):
+            self.assertEqual(verify.claude_version_failures(text), [], text)
+
+    def test_unrecognised_version_text_fails(self):
+        for text in ("", "2.1 (Claude Code)", "2.1.324-beta (Claude Code)", "2.1.324"):
+            self.assertEqual(len(verify.claude_version_failures(text)), 1, text)
+
+    def test_plugin_report_fails_on_errors_unexpected_warnings_and_no_success(self):
+        expected_path, expected_message = verify.EXPECTED_WARNING
+        report = {
+            "success": True,
+            "manifest": {"errors": [], "warnings": [{"path": "name", "message": "not kebab-case"}]},
+            "contents": [{"errors": ["Path not found"],
+                          "warnings": [{"path": expected_path, "message": expected_message}]}],
+        }
+        self.assertEqual(verify.plugin_report_failures(report),
+                         ["plugin validate warning: name: not kebab-case", "plugin validate error: Path not found"])
+        self.assertEqual(verify.plugin_report_failures({"success": False}),
+                         ["claude plugin validate did not report success"])
+        self.assertEqual(verify.plugin_report_failures([]), ["claude plugin validate did not report success"])
+        self.assertEqual(verify.plugin_report_failures({"success": True, "manifest": None}),
+                         ["claude plugin validate returned an unreadable result"])
+
+    def test_only_the_expected_warning_is_tolerated(self):
+        expected_path, expected_message = verify.EXPECTED_WARNING
+        report = {"success": True, "manifest": {"errors": [], "warnings": []},
+                  "contents": [{"errors": [], "warnings": [{"path": expected_path, "message": expected_message}]}]}
+        self.assertEqual(verify.plugin_report_failures(report), [])
+        report["contents"][0]["warnings"][0]["message"] += " changed"
+        self.assertEqual(len(verify.plugin_report_failures(report)), 1)
+
+
 class CleanFixture(unittest.TestCase):
     def test_clean_fixture_passes_every_check(self):
         root = FIXTURES / "clean"

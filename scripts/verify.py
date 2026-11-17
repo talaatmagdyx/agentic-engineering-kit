@@ -7,6 +7,7 @@ Exit code 0 when every check passes, 1 when any check fails. A check that cannot
 """
 import argparse
 import datetime
+import json
 import pathlib
 import re
 import shutil
@@ -299,6 +300,57 @@ def check_roles(root, _files):
     return failures
 
 
+MIN_CLAUDE = (2, 1, 324)  # DC-04: older versions predate fixes the local controls rely on
+# The repository root is both the plugin and its marketplace, so the kit's own CLAUDE.md sits at the plugin root.
+# Claude Code does not load it from a plugin, which is intended; this one warning is expected, by exact text.
+EXPECTED_WARNING = ("root", "CLAUDE.md at the plugin root is not loaded as project context. "
+                            "To ship context with your plugin, use a skill (skills/<name>/SKILL.md) instead.")
+
+
+def claude_version_failures(text):
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+) \(Claude Code\)", text.strip())
+    if not match:
+        return [f"claude --version printed an unrecognised version: {text.strip()!r}"]
+    found = tuple(int(part) for part in match.groups())
+    if found < MIN_CLAUDE:
+        return [f"Claude Code {'.'.join(map(str, found))} is older than the required {'.'.join(map(str, MIN_CLAUDE))}"]
+    return []
+
+
+def plugin_report_failures(report):
+    """Read `claude plugin validate --json`: any error, or any warning except the expected one, fails.
+
+    Plugin-directory findings concern Anthropic's listing catalog, not loading, and are not checked."""
+    if not isinstance(report, dict) or report.get("success") is not True:
+        return ["claude plugin validate did not report success"]
+    results = [report.get("manifest")] + list(report.get("contents") or [])
+    failures = []
+    for result in results:
+        if not isinstance(result, dict):
+            failures.append("claude plugin validate returned an unreadable result")
+            continue
+        for error in result.get("errors") or []:
+            failures.append(f"plugin validate error: {error}")
+        for warning in result.get("warnings") or []:
+            if (warning.get("path"), warning.get("message")) != EXPECTED_WARNING:
+                failures.append(f"plugin validate warning: {warning.get('path')}: {warning.get('message')}")
+    return failures
+
+
+def check_claude(root, _files):
+    tool = shutil.which("claude")
+    if tool is None:
+        return ["claude is not installed; install the pinned Claude Code version"]
+    version = subprocess.run([tool, "--version"], capture_output=True, text=True)
+    failures = claude_version_failures(version.stdout)
+    result = subprocess.run([tool, "plugin", "validate", "--json", "."], cwd=root, capture_output=True, text=True)
+    try:
+        report = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        return failures + [f"claude plugin validate printed no JSON (exit {result.returncode})"]
+    return failures + plugin_report_failures(report)
+
+
 PYPI, PYPI_FILES = "https://pypi.org/simple", "files.pythonhosted.org"
 GIT_REV = re.compile(r"#([0-9a-f]{40})$")
 
@@ -374,6 +426,7 @@ CHECKS = [
     ("committed bytecode", check_tracked_bytecode),
     ("skills", check_skills),
     ("read-only roles", check_roles),
+    ("claude version and plugin", check_claude),
     ("dependency age", check_lock_cooldown),
 ]
 

@@ -1,0 +1,8 @@
+{
+  "name": "aek",
+  "description": "The Agentic Engineering Kit; pin it by setting the marketplace ref to a full commit SHA.",
+  "owner": { "name": "AEK maintainers" },
+  "plugins": [
+    { "name": "aek", "source": "./", "description": "Portable engineering skills and read-only review roles for AI coding agents." }
+  ]
+}

@@ -73,3 +73,19 @@ Given on 2026-11-17 through the question dialog.
 | `claude plugin validate` in CI, installing Claude Code from npm | "Install in CI" |
 | B04-7 dev container | "Build and test it": the test also answers U9's forwarding question for this recipe |
 | The four risk acceptances | "Confirm as drafted" |
+
+## Evidence
+
+| Item | Commit | Evidence | State |
+|---|---|---|---|
+| B04-2 | `66b6970` | The three roles declare `tools: Read, Grep, Glob`; `verify` refused all three before the change ("no tools list, so the role inherits every tool"); four invalid role fixtures fail for their stated reason. The live refusal of an edit is part of B04-5 | Done, live proof pending |
+| B04-1, B04-4 | the B04-1 commit | `claude plugin validate --json .` passes on macOS 2.1.326 and in a `linux/amd64` Ubuntu 24.04 container with the CI binary, read-only; `verify` refused this machine at 2.1.323 ("Claude Code 2.1.323 is older than the required 2.1.324") and passes at 2.1.326; 35 tests OK; zizmor and actionlint 1.7.12 report nothing | Done locally; first CI run pending |
+
+## Deviations
+
+- **The repository root is both the plugin and its marketplace** (`.claude-plugin/plugin.json` and `marketplace.json`, plugin source `./`), so the kit's skills and roles are delivered from the same revision that holds the gate code (DC-10). `claude plugin validate --strict` then fails on one warning, that the kit's own `CLAUDE.md` at the plugin root is not loaded from a plugin, which is intended. `verify` therefore reads the `--json` report and fails on any error and on any warning except that one, matched by path and exact text. Plugin-directory findings (no icon, `.DS_Store` on disk) concern Anthropic's listing catalog, not loading, and are not checked.
+- **A consumer pins the kit by setting the marketplace `ref` to a full commit SHA** in `extraKnownMarketplaces`; this needs Claude Code 2.1.324, the kit's minimum. A per-plugin `sha` does not apply to a relative-path source.
+- **CI pins Claude Code 2.1.326, not 2.1.324**, by owner decision ("please update to latest version"), given when asked which version to pin. It was released on 2026-11-16 and is outside the two-week rule, which covers Python dependencies only.
+- **CI does not run `npm install --ignore-scripts`** as the B04-1 risk acceptance drafted. The `@anthropic-ai/claude-code` package needs its `postinstall` script to place the binary, so CI downloads the platform package `@anthropic-ai/claude-code-linux-x64` tarball directly, checks its sha256 (which matched npm's published sha512 integrity on download), and runs the binary. No npm command and no install script runs; the scope is narrower than accepted.
+- **The local Claude Code CLI was updated from 2.1.323 to 2.1.326** with `claude update` on the owner's instruction above.
+- `verify` now needs `claude` on `PATH`; it fails, rather than skips, when it is absent, as it does for `skills-ref`. The B04-4 plan's "skipped when absent" is replaced by this, because CI now has the binary.

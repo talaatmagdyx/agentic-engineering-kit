@@ -6,7 +6,7 @@
 # Pins were recorded with `gh api` in Phase 00 (docs/phase-00/RESEARCH.md, section 4) and
 # Phase 01 (docs/phase-01/PHASE.md, "Additional upstream candidates").
 # Build tools are pinned where they are used: Python tools in uv.lock, GitHub Actions and
-# actionlint in .github/workflows/verify.yml.
+# actionlint in .github/workflows/verify.yml. Claude Code, which CI downloads, is also listed below for its licence.
 #
 # status: adopted | approved-pilot | pilot | reference | deferred | rejected
 # pin_type: git-sha (40 lowercase hex) | sha256 (64 hex) | hosted-service (no pin; endpoint)
@@ -217,6 +217,25 @@ attribution = "If vendored: keep the MIT licence and copyright notice beside the
 evaluation_id = "phase-01"
 reviewer = "agent research, re-checked in Phase 02; owner decision recorded in the phase record"
 ships_hooks = true
+ships_mcp = false
+ships_mods = false
+min_host_version = ""
+owner = "project owner"
+last_evaluated = 2026-11-17
+
+[[upstream]]
+name = "anthropic-ai/claude-code-linux-x64"
+source_url = "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.326.tgz"
+pin_type = "sha256"
+pin = "113a6b58f9ee5a94b8bb841252070f60ff5f295b3d28c7f40b480a5b54f5579b"
+license = "Proprietary: © Anthropic PBC, all rights reserved; use subject to Anthropic's legal agreements (LICENSE.md in the package)"
+status = "adopted"
+scope = "Claude Code 2.1.326 native binary, downloaded in CI only to run claude --version and claude plugin validate; no npm install, no install scripts, no API key"
+permissions = "Runs in CI with no secrets and a read-only token; never started as an agent there"
+attribution = "Not redistributed"
+evaluation_id = "phase-04"
+reviewer = "agent research; owner decision recorded in the phase record"
+ships_hooks = false
 ships_mcp = false
 ships_mods = false
 min_host_version = ""

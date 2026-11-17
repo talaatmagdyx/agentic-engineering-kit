@@ -1,0 +1,13 @@
+{
+  "name": "aek",
+  "displayName": "Agentic Engineering Kit",
+  "version": "0.4.0",
+  "description": "Portable engineering skills and read-only review roles for AI coding agents.",
+  "author": { "name": "AEK maintainers" },
+  "license": "Apache-2.0",
+  "agents": [
+    "./.claude/agents/architect.md",
+    "./.claude/agents/code-reviewer.md",
+    "./.claude/agents/security-reviewer.md"
+  ]
+}

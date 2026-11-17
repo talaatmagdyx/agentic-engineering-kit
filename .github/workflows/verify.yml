@@ -40,6 +40,16 @@ jobs:
       - name: Install locked tools
         run: uv sync --locked
 
+      - name: Claude Code 2.1.326 (checksum verified, no install scripts)
+        # Only the native binary is fetched, for `claude --version` and `claude plugin validate` in verify.
+        # It runs with no API key and is never started as an agent here.
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/claude-code.tgz" https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.326.tgz
+          echo "113a6b58f9ee5a94b8bb841252070f60ff5f295b3d28c7f40b480a5b54f5579b  $RUNNER_TEMP/claude-code.tgz" | sha256sum --check --strict -
+          mkdir "$RUNNER_TEMP/claude-code"
+          tar -xzf "$RUNNER_TEMP/claude-code.tgz" -C "$RUNNER_TEMP/claude-code" package/claude
+          echo "$RUNNER_TEMP/claude-code/package" >> "$GITHUB_PATH"
+
       - name: Unit tests
         run: uv run python -P -m unittest discover -s tests
 

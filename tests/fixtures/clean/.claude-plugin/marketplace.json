@@ -1,0 +1,6 @@
+{
+  "name": "fixture",
+  "description": "Clean fixture marketplace.",
+  "owner": { "name": "AEK maintainers" },
+  "plugins": [{ "name": "fixture", "source": "./", "description": "Clean fixture plugin." }]
+}
