@@ -37,7 +37,7 @@ A repository's grade is that of its weakest path group:
 
 - **CI configuration:** `.github/**`, `bitbucket-pipelines.yml`.
 - **Policy:** `.claude/**`, `.mcp.json`, `AGENTS.md`, `CLAUDE.md`, `CODEOWNERS`, `aek.yaml`.
-- **Gate definitions:** tool configuration files, rule and ignore files, the lock manifest. For the Python profile these are `ruff.toml`, `pyrightconfig.json`, `.importlinter`, `pyproject.toml`, `uv.lock` and any Semgrep rule or ignore file; the kit's own rules in `profiles/python/semgrep` come from the pinned kit revision.
+- **Gate definitions:** tool configuration files, rule and ignore files, the lock manifest. For the Python profile these are `ruff.toml`, `pyrightconfig.json`, `.importlinter`, `pyproject.toml`, `uv.lock`, `.gitleaks.toml`, `.gitleaksignore`, `osv-scanner.toml`, `.semgrepignore`, any Semgrep rule file, `conftest.py`, `pytest.ini`, `setup.cfg` and `tox.ini`; the kit's own rules in `profiles/python/semgrep` come from the pinned kit revision.
 
 On GitHub all three are protected by required human code-owner review. On Bitbucket Premium, workspace dynamic pipelines cover the pipeline definition and a required custom merge check covers the other two. Phase 10 proves each mechanism before a repository is declared enforced.
 

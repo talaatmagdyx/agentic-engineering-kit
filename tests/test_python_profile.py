@@ -20,9 +20,9 @@ import jsonschema
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SERVICE = ROOT / "examples" / "python-service"
 SCHEMA = json.loads((ROOT / "schemas" / "evidence.schema.json").read_text())
-GATES = ["locked sync", "lint", "format", "types", "tests", "import contracts", "secrets", "dependency audit",
-         "static analysis"]
-TOOLS = ["uv", "ruff", "ruff", "basedpyright", "pytest", "import-linter", "gitleaks", "osv-scanner", "semgrep"]
+GATES = ["locked sync", "lint", "format", "types", "import contracts", "secrets", "dependency audit",
+         "static analysis", "tests"]
+TOOLS = ["uv", "ruff", "ruff", "basedpyright", "import-linter", "gitleaks", "osv-scanner", "semgrep", "pytest"]
 
 
 def append(path, text):
@@ -40,6 +40,12 @@ def break_types(target):
 def break_tests(target):
     path = target / "orders" / "domain.py"
     path.write_text(path.read_text().replace("order.unit_price_cents * order.quantity", "order.unit_price_cents + order.quantity"))
+
+
+def shadow_pytest(target):
+    # A module named like the test runner must not replace it: the broken test still has to fail.
+    break_tests(target)
+    (target / "pytest.py").write_text("import sys\n\nsys.exit(0)\n")
 
 
 def break_import_contract(target):
@@ -78,6 +84,8 @@ CASES = {
     "vulnerable dependency": (add_vulnerable_dependency, "dependency audit"),
     "sql from strings": (build_sql_from_strings, "static analysis"),
 }
+# Run with the cases above, but judged on the tests gate alone: the planted file also trips lint and types.
+EXTRA = {"shadowed pytest": (shadow_pytest, "tests")}
 
 
 def run_profile(target, evidence, *extra, env=None):
@@ -98,11 +106,12 @@ class PythonProfile(unittest.TestCase):
             name, (mutate, _) = item
             target = work / name.replace(" ", "-")
             shutil.copytree(SERVICE, target, ignore=shutil.ignore_patterns("__pycache__", ".*_cache"))
+            shutil.copy2(ROOT / "uv.lock", target / "uv.lock")  # the lock that governs the service
             mutate(target)
             return name, run_profile(target, work / f"{target.name}.json")
 
         with concurrent.futures.ThreadPoolExecutor() as pool:
-            cls.runs = dict(pool.map(one, CASES.items()))
+            cls.runs = dict(pool.map(one, {**CASES, **EXTRA}.items()))
 
     @classmethod
     def tearDownClass(cls):
@@ -122,6 +131,11 @@ class PythonProfile(unittest.TestCase):
                 result, statuses, _ = self.runs[name]
                 self.assertEqual(statuses, {**dict.fromkeys(GATES, "pass"), gate: "fail"}, result.stdout + result.stderr)
                 self.assertEqual(result.returncode, 1)
+
+    def test_a_module_named_pytest_in_the_target_does_not_replace_the_test_runner(self):
+        result, statuses, _ = self.runs["shadowed pytest"]
+        self.assertEqual(statuses["tests"], "fail", result.stdout + result.stderr)
+        self.assertEqual(result.returncode, 1)
 
     def test_every_evidence_file_is_schema_valid_and_timed(self):
         for name, (_, _, records) in self.runs.items():
@@ -151,6 +165,16 @@ class PythonProfile(unittest.TestCase):
         self.assertEqual([(r["exit_code"], r["artifact_sha256"]) for r in blocked], [(None, None)] * 2)
         self.assertEqual([r["notes"].split(";")[0] for r in blocked], ["gitleaks is not installed", "osv-scanner is not installed"])
 
+    def test_a_target_with_nothing_to_check_is_blocked_never_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = pathlib.Path(tmp) / "empty"
+            target.mkdir()
+            (target / "README.md").write_text("# nothing here\n")
+            result, statuses, _ = run_profile(target, pathlib.Path(tmp) / "evidence.json")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(statuses, {**dict.fromkeys(GATES, "blocked"), "locked sync": "pass", "secrets": "pass"},
+                         result.stdout + result.stderr)
+
     def test_failed_sync_blocks_every_gate_that_needs_the_environment(self):
         with tempfile.TemporaryDirectory() as tmp:
             result, statuses, _ = run_profile(SERVICE, pathlib.Path(tmp) / "evidence.json", "--tools-project", tmp)
@@ -178,6 +202,8 @@ class EvidenceSchema(unittest.TestCase):
         self.invalid(status="passed")
         self.invalid(status="pass", exit_code=1)
         self.invalid(status="pass", artifact_sha256=None)
+        self.invalid(status="fail", exit_code=0)
+        self.invalid(status="fail", exit_code=None)
         self.invalid(status="blocked", exit_code=0)
         self.invalid(status="not_run", exit_code=0)
         self.invalid(commit_sha="abc")

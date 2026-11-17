@@ -55,6 +55,10 @@
           "then": {"properties": {"exit_code": {"const": 0}, "artifact_sha256": {"type": "string"}}}
         },
         {
+          "if": {"properties": {"status": {"const": "fail"}}},
+          "then": {"properties": {"exit_code": {"type": "integer", "not": {"const": 0}}}}
+        },
+        {
           "if": {"properties": {"status": {"enum": ["blocked", "not_run"]}}},
           "then": {"properties": {"exit_code": {"type": "null"}}}
         }

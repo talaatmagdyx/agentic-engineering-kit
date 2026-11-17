@@ -3,7 +3,8 @@
 Used through `scripts/verify.py --profile python --target DIR --evidence FILE`. Python tools come
 from the locked environment of the tools project (the kit by default; a consumer passes its own
 with --tools-project). Gitleaks and OSV-Scanner are binaries found on PATH. A gate whose tool is
-absent is recorded as `blocked`, never `pass`, and the run fails.
+absent is recorded as `blocked`, never `pass`, and the run fails. So is a gate with nothing to check:
+a target with no Python files, or no `uv.lock` at or above it.
 """
 import datetime
 import hashlib
@@ -27,19 +28,24 @@ HOME = str(pathlib.Path.home())
 def gates(target, tools_project):
     """(gate name, tool, argv, locked) in run order. A locked gate's program must come from the tools
     project's locked environment, never from elsewhere on PATH."""
-    lock = target / "uv.lock" if (target / "uv.lock").is_file() else tools_project / "uv.lock"
+    # The lock that governs the target: its own, or the nearest one above it. Never another project's.
+    lock = next((d / "uv.lock" for d in (target, *target.parents) if (d / "uv.lock").is_file()), target / "uv.lock")
     return [
         ("locked sync", "uv", ["uv", "sync", "--locked", "--project", str(tools_project)], False),
         ("lint", "ruff", ["ruff", "check", "--no-cache", "."], True),
         ("format", "ruff", ["ruff", "format", "--check", "--no-cache", "."], True),
         ("types", "basedpyright", ["basedpyright"], True),
-        ("tests", "pytest", ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider"], True),
         ("import contracts", "import-linter", ["lint-imports", "--no-cache"], True),
         ("secrets", "gitleaks", ["gitleaks", "dir", ".", "--no-banner", "--redact", "--exit-code", "1"], False),
         ("dependency audit", "osv-scanner", ["osv-scanner", "scan", "source", "--lockfile", str(lock)], False),
         ("static analysis", "semgrep",
          ["semgrep", "scan", "--config", str(KIT / "profiles" / "python" / "semgrep"), "--metrics=off",
           "--disable-version-check", "--error", "--quiet", "."], True),
+        # Last, because tests run the target's own code, which could tamper with a later gate's tool.
+        # The locked entry point, not `python -m pytest`: -m would put the target first on the import
+        # path, where a `pytest.py` replaces pytest. The target is added once pytest is running.
+        ("tests", "pytest",
+         ["pytest", "-q", "-p", "no:cacheprovider", "--rootdir", str(target), "-o", f"pythonpath={target}"], True),
     ]
 
 
@@ -82,6 +88,7 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
            "SEMGREP_ENABLE_VERSION_CHECK": "0", "PYTHONDONTWRITEBYTECODE": "1"}
     shared = context(target, task_id)
     dirty = bool(git(target, "status", "--porcelain", "--", "."))
+    has_python = any(".venv" not in path.parts for path in target.rglob("*.py"))
     records = []
     for name, tool, argv, locked in gates(target, tools_project):
         program = str(bin_dir / argv[0]) if locked else shutil.which(argv[0]) or ""
@@ -89,6 +96,10 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
         exit_code = digest = None
         if locked and records[0]["status"] != "pass":
             status, note = "blocked", "the locked sync failed, so the environment is not trusted"
+        elif locked and not has_python:
+            status, note = "blocked", "the target has no Python files, so there is nothing to check"
+        elif tool == "osv-scanner" and not pathlib.Path(argv[-1]).is_file():
+            status, note = "blocked", "no uv.lock at or above the target, so there is nothing to audit"
         elif not pathlib.Path(program).is_file():
             status, note = "blocked", f"{argv[0]} is not installed"
         else:

@@ -71,15 +71,19 @@ The reviewers are the kit's own tool-restricted roles (`docs/04`) on every code 
 | Lint | `ruff check .` | A rule is broken |
 | Format | `ruff format --check .` | A file is not formatted |
 | Types | `basedpyright` | A type error (Pyright's standard mode) |
-| Tests | `python -m pytest -q` | A test fails |
 | Import contracts | `lint-imports` | A contract in `.importlinter` is broken |
 | Secrets | `gitleaks dir . --redact` | A secret-shaped string is found, or Gitleaks errors |
-| Dependency audit | `osv-scanner scan source --lockfile uv.lock` | A locked package has a published advisory |
+| Dependency audit | `osv-scanner scan source --lockfile <lock>` | A package in the target's `uv.lock`, or the nearest one above it, has a published advisory |
 | Static analysis | `semgrep scan --config <kit rules> --metrics=off --disable-version-check --error` | A local rule matches |
+| Tests | `pytest -q --rootdir <target> -o pythonpath=<target>` | A test fails |
 
 - **Tools.** Ruff, basedpyright, pytest, import-linter and Semgrep are pinned in the tools project's `uv.lock` (the kit's by default; a consumer passes `--tools-project`) and run from its environment, which goes first on `PATH`: Semgrep's launcher otherwise runs whichever `pysemgrep` it finds. Gitleaks and OSV-Scanner are release binaries found on `PATH`, pinned by SHA-256 in CI and in `third-party.lock.toml`.
 - **Missing tool.** A gate whose tool is absent is recorded as `blocked` and the run fails. If the locked sync fails, every gate that needs that environment is `blocked`.
+- **Nothing to check.** A target with no Python files has its code gates `blocked`, and a target with no `uv.lock` at or above it has its audit `blocked`; neither is a pass. The lockfile audited is named in the record's command.
+- **Uncommitted changes.** A record's `commit_sha` is the repository's `HEAD`; when the target has uncommitted changes the record says so in `notes`, and the result is not evidence for that commit.
 - **Network.** OSV-Scanner sends the lock's package names and versions to osv.dev (owner decision, Phase 07). Semgrep runs with metrics and its version check off. Nothing else needs the network.
+- **Tests run the target's code**, as the user who starts the run and with that user's whole environment, credentials included. They run last, so they cannot tamper with an earlier gate's tool, and through the locked `pytest` entry point, so a `pytest.py` in the target cannot replace the runner. Nothing else contains them: run the profile only on code you would run anyway, or inside the dev container (`docs/09`). CI passes no secrets to the step (L3 on an enforced-grade repository; `docs/07`).
+- **The target's own configuration can weaken a gate.** Besides the three files below, a `.gitleaks.toml` or `.gitleaksignore` can allowlist a secret, an `osv-scanner.toml` beside the target's `uv.lock` can ignore an advisory, a `.semgrepignore` can skip files, and `conftest.py` or pytest settings in `pytest.ini`, `pyproject.toml`, `setup.cfg` or `tox.ini` can deselect tests. All are gate definitions, which need the owner review of `docs/09`; on an advisory repository nothing enforces that review.
 - **Gate definitions.** The target carries its own `ruff.toml`, `pyrightconfig.json` and `.importlinter`. The Semgrep rules are the kit's own, in `profiles/python/semgrep`; Semgrep's registry rules may not be redistributed, so the kit ships none, and `--config auto` is never used.
 - **basedpyright** replaces Pyright (owner decision, Phase 07): the official Pyright is npm-only, and its PyPI wrapper fetches it from the network on first run, outside the lock. pip-audit does not read `uv.lock`; OSV-Scanner does. `gitleaks detect` is deprecated in favour of `gitleaks dir` and `gitleaks git`.
 
