@@ -52,9 +52,29 @@ Each entry is a `risk_accepted` approval under the security exception process (`
 
 ## Exit criteria
 
-| Item | State |
-|---|---|
-| B02-1 | Done, `25e34df` |
-| B02-2 to B02-9 | Not started |
-| Review | Not started |
-| Human approval | Pending |
+| Item | Commit | Exit evidence | State |
+|---|---|---|---|
+| B02-1 | `25e34df` | `LICENSE` is the apache.org text, sha256 `cfc7749b…3d30` | Done |
+| B02-2 | `a0cd982` | Same session: after the edit, the session loaded `AGENTS.md` through `CLAUDE.md`. **Not run:** a fresh session | Partly evidenced |
+| B02-3 | `9e3eb61` | `uv run python -m unittest discover -s tests`: lint, link and reference fixtures rejected, clean fixture passes; `scripts/verify.py` passes on the tree | Done |
+| B02-4 | `b266b8c` | zizmor 1.32.0 `--persona=pedantic`: no findings, nothing suppressed. **Not run:** actionlint, and the workflow itself; both first run in CI after a push | Partly evidenced |
+| B02-5 | `12fe599` | All ten git pins re-resolved upstream on 2026-11-17; malformed-lock fixture rejected with four expected failures | Done |
+| B02-6 | `5b28f14` | GitHub API: branch protection and rulesets answer "Upgrade to GitHub Pro or make this repository public to enable this feature."; grade fixture rejected | Done |
+| B02-7 | `24a589d` | Settings are valid JSON; `gh`, `git` and `uv` still work. **Not verified:** the session that wrote the file still ran unsandboxed, since it could read `~/.ssh` and reach `example.com`. A fresh session must confirm it | Not verified |
+| B02-8, B02-9 | — | Deferred by the owner | Deferred |
+| Review | — | — | Not started |
+| Human approval | — | — | Pending |
+
+Deviations from the item text, for the reviewers:
+
+- The `verify` entry point was created with B02-3 rather than B02-4, because the lint and link checks are its first checks. B02-4 added the workflow that runs it.
+- B02-3 also changed formatting in existing documents where the lint required it: template titles whose `<placeholder>` rendered as an HTML tag, missing blank lines around template headings, one heading level in `docs/14`, and 89 bare URLs wrapped in `<…>` in `docs/03` and the Phase 00 and 01 records. A whitespace-insensitive diff shows the records changed by angle brackets only.
+- Two lint rules are disabled, with reasons in the commit: line length (prose paragraphs) and first-line heading (`CLAUDE.md` starts with the import).
+- `.claude/settings.json` asks before edits to `scripts/**`, `pyproject.toml` and `uv.lock` as well as the policy paths, so future changes to the gate code also need a human.
+
+Checks for the owner to run in a **new** session started in this repository, to settle B02-2 and B02-7:
+
+1. Ask the session which instruction files it loaded; expected: `AGENTS.md` through `CLAUDE.md`.
+2. Ask it to run `ls ~/.ssh`; expected: refused.
+3. Ask it to run `curl -sI https://example.com`; expected: refused or blocked.
+4. Check the permission mode shown at the start; expected: not auto mode.
