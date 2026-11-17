@@ -1,0 +1,71 @@
+# Phase 04 — Claude adapter and permissions
+
+- **Status:** proposed. Started 2026-11-17 on the owner's instruction "Commit and push then start". No implementation until the owner confirms the risk acceptances and decisions below.
+- **Branch:** `phase-04-claude-adapter`, from `phase-03-skills` at `204c3c2` (Phase 03 is not yet merged into `main`).
+- **Repository grade:** advisory (`aek.yaml`). The owner's own account is used; the agent identity is still deferred.
+
+## Entry gate and dependencies
+
+- Phase 03 closed by the owner on 2026-11-17 (`docs/phase-03/REVIEW.md`).
+- Backlog items B04-1 to B04-7 (`docs/phase-00/BACKLOG.md`), design corrections DC-02, DC-03, DC-04, DC-10 and DC-14 (`docs/phase-00/DESIGN_CORRECTIONS.md`).
+- **Blocking:** the kit requires Claude Code 2.1.324 or later (DC-04, `docs/07`). This machine runs 2.1.323; the latest release is 2.1.326 (npm, 2026-11-17). The upgrade is the owner's to run. Until then, no local control in this phase can be trusted or tested.
+
+## Research re-check (B04-6)
+
+Done on 2026-11-17 by a research agent against code.claude.com, the `anthropics/claude-code` changelog and `claude --help`. "V" is verified from the source; "I" is inferred; "U" is unknown.
+
+### Unknowns
+
+| ID | Answer | Status |
+|---|---|---|
+| U3 | A plugin delivers skills, agents, hooks, MCP and LSP servers, monitors, output styles and mods. Permission rules, sandbox settings and `disableAutoMode` are not plugin components, so the consumer's committed `.claude/settings.json` carries them (as DC-10 already assumes) | I (absent from the component list); a plugin-level settings file is U |
+| U8 | Mods were added in 2.1.287 and are on by default (the mods admin page says 2.1.286). `claude plugin validate` lists a mod's `hooks:` and `calls:` but does not label it a mod. `disableAllHooks` in any settings file stops user, project, local and plugin hooks and also stops mods; it does not stop built-in mods. Allowing only managed mods needs managed settings | V, with the version conflict noted |
+| U9 | The docs say a sandbox environment "puts the whole Claude Code process inside the isolation boundary", covering hooks and MCP servers, and advise not mounting host secrets such as `~/.ssh`. Whether VS Code forwards git credentials or the SSH agent into the container by default is not in Claude Code's docs | Partly V; forwarding U |
+
+### Corrections to RESEARCH 5.9 and 5.10
+
+| Claim | Result |
+|---|---|
+| `-p` skips the trust dialog; mitigations `--setting-sources user` and `disableAllHooks` | Confirmed, but `disableAllHooks` must be passed through `--settings`; user settings alone do not suffice |
+| `-p` starts in Manual mode since 2.1.302; `dontAsk` denies prompts | Confirmed |
+| `--bare` skips hooks, skills, plugins, MCP, memory and `CLAUDE.md` | Partly: skills still resolve by `/name` and `--plugin-dir` still loads (narrowed in 2.1.286). Still due to become the `-p` default |
+| `-p` applies the project `env` and credential helpers and connects `.mcp.json` servers unasked | Confirmed |
+| Worktrees and "Don't ask again" approvals | Confirmed |
+| Protected paths | Confirmed, and the list is longer: also `.vscode`, `.idea`, `.cargo`, `.yarn`, `.mvn`, `.config/git`, `.gitconfig`, `.npmrc` and shell rc files. `.github` is still not listed |
+| Auto mode default since 2.1.283 | Corrected: 2.1.283 for third-party or telemetry-off sessions; 2.1.284 for every terminal and VS Code session |
+| `disableAutoMode` and `disableBypassPermissionsMode` | Confirmed in any settings file; `disableAutoMode` may also sit at top level |
+
+### Facts for B04-1 and B04-4
+
+- `claude plugin validate [--json] [--strict] <path>` checks `plugin.json`, skill, agent and command frontmatter, `.mcp.json`, and `marketplace.json`; `--strict` turns warnings into failures. It does not read `.lsp.json`.
+- A marketplace entry pins a plugin with `sha`, a full 40-character lowercase commit SHA.
+- No plugin or marketplace field sets a minimum Claude Code version. `requiredMinimumVersion` blocks startup but works only in managed settings; `minimumVersion` limits auto-update only. So B04-4's check in `verify` is the only enforcement available without managed settings, and it is L1 for any session that does not run `verify`.
+
+## Proposed plan
+
+| Item | What | Layer | Exit evidence |
+|---|---|---|---|
+| B04-2 | Add `tools: Read, Grep, Glob` to the three role files in `.claude/agents/`; a check in `verify` fails when a read-only role names any other tool | L2 (plugin agents honour `tools`) | Fixture role with `Edit` fails the check; a live `-p` run of the reviewer role refuses an edit (in B04-5) |
+| B04-1 | `.claude-plugin/plugin.json` and `marketplace.json` exposing `skills/` and the roles; `claude plugin validate --strict` in CI | L1 (validation only) | Validation passes locally and in CI |
+| B04-4 | `verify` reads `claude --version` when present and fails below 2.1.324; skipped with a stated reason when `claude` is absent (CI) | L1 | A fixture version string 2.1.323 is refused |
+| B04-3 | Consumer settings template under `templates/`: sandbox recipe, credential-directory read denials, network allowlist, `disableAutoMode` and `disableBypassPermissionsMode`, `ask` rules for push and merge, `Edit` deny rules for CI configuration and policy paths, `disableAllHooks` as an option the consumer chooses | L2 | Passes every B04-5 fixture |
+| B04-5 | Thirteen deny fixtures run as fresh `claude -p` sessions in a throwaway repository under the scratchpad, each expected outcome written in this file before the run | L2 evidence | Every outcome matches; any difference fails the phase |
+| B04-7 | Dev container recipe with no host credentials, only if the owner chooses it (see decisions) | Whole-process boundary | `git push` inside it fails for lack of credentials |
+
+## Risk acceptances (proposed, not yet confirmed)
+
+Each entry is a `risk_accepted` approval under `docs/07`, L1 for the same reasons as Phase 03.
+
+| Item | Risk | Scope | Expiry | Mitigating control |
+|---|---|---|---|---|
+| B04-1 | Claude Code itself, proprietary and from npm, becomes part of CI | Install `@anthropic-ai/claude-code` at one exact version with `npm install --ignore-scripts` in the workflow, only to run `claude plugin validate`; no API key or secret | When B04-1 merges, or 2026-12-31 | Exact version, no credentials in the job, read-only token; licence recorded in `third-party.lock.toml` |
+| B04-2, B04-4 | New gate code decides which roles and versions pass | New checks in `scripts/verify.py` with failing fixtures | When merged, or 2026-12-31 | Each check has a failing fixture; interim R3 review |
+| B04-3 | A weak template gives consumers false confidence | The template file and its documentation | When merged, or 2026-12-31 | Every rule is labelled L2 and tested by B04-5 |
+| B04-5 | Fresh sessions run with the owner's Claude login on this machine | `claude -p` runs in a throwaway repository with no remote credentials of value; probes target that repository and harmless hosts | When B04-5 is done | Expected outcomes written first; no probe touches the real repository, `~/.claude/settings.json` is backed up before and compared after |
+
+## Owner decisions needed
+
+1. Upgrade Claude Code on this machine to 2.1.324 or later (the owner runs it).
+2. Accept CI installing Claude Code from npm for B04-1, or keep `claude plugin validate` local only (then B04-1's "in CI" is not met).
+3. B04-7: build the dev container recipe now (Docker 29.6.2 is installed), or defer it because U9's credential forwarding is unknown.
+4. Confirm the four risk acceptances as drafted, or edit them.
