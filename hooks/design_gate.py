@@ -174,9 +174,10 @@ def decide(event):
     raw = tool_input.get(key) if key else None
     if not isinstance(raw, str) or not raw or len(PATH_FIELDS & set(tool_input)) != 1:
         return "the design gate could not tell which file this call changes"
-    if not os.path.isabs(raw):
-        # The tool would resolve a relative path against the session's folder, which the hook cannot know.
-        return "the design gate needs an absolute file path"
+    if not os.path.isabs(raw) or os.path.normpath(raw) != raw:
+        # The tool would resolve a relative path against the session's folder, which the hook cannot
+        # know, and may tidy `..` by text where the file system follows a symlink first.
+        return "the design gate needs an absolute file path with no `.`, `..` or doubled slashes"
     target = pathlib.Path(raw).resolve()
     # Every folder above the file that holds docs/tasks gates it, wherever the session was started.
     # ponytail: no docs/tasks above the file, no gate; adopting the workflow means adding docs/tasks.

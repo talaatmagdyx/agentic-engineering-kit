@@ -204,6 +204,18 @@ class DesignGate(unittest.TestCase):
         self.assertEqual(run_hook(self.project, self.src).returncode, 2)
         self.assertEqual(run_hook(self.project, state_file, tool_input={"file_path": str(state_file), "content": forged}).returncode, 2)
 
+    def test_paths_not_in_normal_form_are_refused(self):
+        self.use("T-2")
+        link = self.project.parent / (self.project.name + "-link")
+        link.symlink_to(self.project / "docs")
+        self.addCleanup(link.unlink)
+        # Through a directory symlink, `..` means one thing to the file system and another by text.
+        via_symlink = f"{link}/../src/app.py"
+        own_dossier = self.project / "docs" / "tasks" / "T-2"
+        for raw in (via_symlink, f"{self.project}/src/../src/app.py", f"{self.project}//src/app.py",
+                    f"{self.project}/./src/app.py", f"{own_dossier}/../../../src/app.py", f"{own_dossier}/./DESIGN.md"):
+            self.assertEqual(run_hook(self.project, raw).returncode, 2, raw)
+
     def test_unreadable_input_fails_with_a_non_zero_exit(self):
         result = subprocess.run([sys.executable, "-I", str(HOOK)], input="not json", capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
