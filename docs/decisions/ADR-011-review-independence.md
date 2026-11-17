@@ -22,6 +22,7 @@
   - The proof that a human looked is an approval on the pull request by someone other than its author, given on the commit that is merged. With push model P2 the agent's own identity is the author and the owner approves. The approval is forgeable if the agent can reach a credential whose approval counts.
 - **Positive consequences:** the same review step works on GitHub and Bitbucket; the claim made for AI review is no larger than what it proves.
 - **Negative consequences and new risks:**
+  - Until Phase 09 builds R2, R3 on the kit's own repository takes an interim form (`docs/07`, security exception process): a fresh-context reviewer with reading tools only, then the owner's approval. It lacks R2's isolation from user-level hooks and plugins, which relaxes DC-12 for that period.
   - With one owner, the approver is the person who directed the agent. That proves human review, not a second pair of eyes.
   - R2 needs a wrapper script and hardening against a hostile repository.
   - The agent identity must be built before the agent can push.

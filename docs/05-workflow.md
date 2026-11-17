@@ -18,7 +18,7 @@ Where each approval is recorded, and which enforcement layer backs it, is define
 
 ## Push model
 
-The agent pushes feature branches under its own identity: non-admin, unable to approve, never the developer's account. The developer approves the agent's pull request. That approval proves a human reviewed the change. It is not a second pair of eyes, because the approver also directed the agent. Until the agent identity exists, the developer pushes.
+The agent pushes feature branches under its own identity: non-admin, whose approval does not count, never the developer's account. The developer approves the agent's pull request. That approval proves a human reviewed the change. It is not a second pair of eyes, because the approver also directed the agent. Until the agent identity exists, the developer pushes.
 
 Server-side protection of the default branch is the control that counts. It is authoritative only while no credential the agent can reach has admin, bypass or approval rights on the repository. On a repository without branch protection, nothing on the host stops the agent identity pushing to the default branch or merging its own pull request; `merge_approved` is then L1.
 
@@ -51,7 +51,7 @@ Server-side protection of the default branch is the control that counts. It is a
 
 ## Risk classes
 
-Low: docs or narrow internal refactor; Medium: new feature and API behavior; High: auth, tenancy, database schema, money, data loss, external publication, production infrastructure, CI configuration, policy files and gate definitions; Critical: destructive or cross-tenant operations. High/Critical require named architecture/security/reliability signoff and explicit rollback. On an advisory repository a High or Critical task runs only with a per-task `risk_accepted` record and R3 review (`docs/07`, security exception process). Risk level never reduced automatically by agents. CI sets a floor from the changed paths (`docs/08`).
+Low: docs or narrow internal refactor; Medium: new feature and API behavior; High: auth, tenancy, database schema, money, data loss, external publication, production infrastructure, CI configuration, policy files and gate definitions; Critical: destructive or cross-tenant operations. High/Critical require named architecture/security/reliability signoff and explicit rollback. On an advisory repository a High or Critical task runs only with a per-task `risk_accepted` record and R3 review (`docs/07`, security exception process). Agents may not reduce the risk level (L1); the CI floor stops it going lower where CI is a required check on an enforced-grade repository. CI sets a floor from the changed paths (`docs/08`).
 
 ## Definition of done
 

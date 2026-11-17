@@ -30,7 +30,7 @@ Every requirement names the enforcement layer that backs it (`docs/07`: L1 advis
 | NFR-05 | Portability | A second client/repo exercise before stable claim | Not a security control | B12-3 |
 | NFR-06 | Privacy | No source/secret leakage to external providers by default | L1 for query content; L2 for the endpoint allowlist and sandbox | B05-4, B10-4 |
 | NFR-07 | Performance | Gate runtime budget measured and published, no invented SLO | Not a security control | B07-5 |
-| NFR-08 | Human control | Privileged actions require an approval enforced outside the agent's write scope | L3 on an enforced repository; a warning on an advisory one | B02-6, B10-3 |
+| NFR-08 | Human control | Privileged actions require an approval enforced outside the agent's write scope | L3 on an enforced-grade repository; a warning on an advisory one | B02-6, B10-3 |
 
 ## Explicit scope exclusions
 
