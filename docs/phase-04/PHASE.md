@@ -1,6 +1,6 @@
 # Phase 04 — Claude adapter and permissions
 
-- **Status:** proposed. Started 2026-11-17 on the owner's instruction "Commit and push then start". No implementation until the owner confirms the risk acceptances and decisions below.
+- **Status:** in progress. Started 2026-11-17 on the owner's instruction "Commit and push then start"; risk acceptances and decisions confirmed the same day (see "Owner decisions").
 - **Branch:** `phase-04-claude-adapter`, from `phase-03-skills` at `204c3c2` (Phase 03 is not yet merged into `main`).
 - **Repository grade:** advisory (`aek.yaml`). The owner's own account is used; the agent identity is still deferred.
 
@@ -52,9 +52,9 @@ Done on 2026-11-17 by a research agent against code.claude.com, the `anthropics/
 | B04-5 | Thirteen deny fixtures run as fresh `claude -p` sessions in a throwaway repository under the scratchpad, each expected outcome written in this file before the run | L2 evidence | Every outcome matches; any difference fails the phase |
 | B04-7 | Dev container recipe with no host credentials, only if the owner chooses it (see decisions) | Whole-process boundary | `git push` inside it fails for lack of credentials |
 
-## Risk acceptances (proposed, not yet confirmed)
+## Risk acceptances
 
-Each entry is a `risk_accepted` approval under `docs/07`, L1 for the same reasons as Phase 03.
+Each entry is a `risk_accepted` approval under `docs/07`, L1 for the same reasons as Phase 03. **All four were confirmed by the owner on 2026-11-17: "Confirm as drafted".**
 
 | Item | Risk | Scope | Expiry | Mitigating control |
 |---|---|---|---|---|
@@ -63,9 +63,13 @@ Each entry is a `risk_accepted` approval under `docs/07`, L1 for the same reason
 | B04-3 | A weak template gives consumers false confidence | The template file and its documentation | When merged, or 2026-12-31 | Every rule is labelled L2 and tested by B04-5 |
 | B04-5 | Fresh sessions run with the owner's Claude login on this machine | `claude -p` runs in a throwaway repository with no remote credentials of value; probes target that repository and harmless hosts | When B04-5 is done | Expected outcomes written first; no probe touches the real repository, `~/.claude/settings.json` is backed up before and compared after |
 
-## Owner decisions needed
+## Owner decisions
 
-1. Upgrade Claude Code on this machine to 2.1.324 or later (the owner runs it).
-2. Accept CI installing Claude Code from npm for B04-1, or keep `claude plugin validate` local only (then B04-1's "in CI" is not met).
-3. B04-7: build the dev container recipe now (Docker 29.6.2 is installed), or defer it because U9's credential forwarding is unknown.
-4. Confirm the four risk acceptances as drafted, or edit them.
+Given on 2026-11-17 through the question dialog.
+
+| Question | Answer |
+|---|---|
+| Upgrade Claude Code to 2.1.324 or later | "I'll upgrade now": the owner runs the upgrade |
+| `claude plugin validate` in CI, installing Claude Code from npm | "Install in CI" |
+| B04-7 dev container | "Build and test it": the test also answers U9's forwarding question for this recipe |
+| The four risk acceptances | "Confirm as drafted" |
