@@ -23,6 +23,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 import jsonschema
 
@@ -33,7 +34,7 @@ GRADE = re.compile(r"^adoption_grade:\s*(enforced|advisory)\s*(?:#.*)?$", re.M)
 HOME = str(pathlib.Path.home())
 
 
-def gates(target, tools_project, lock_root, files, sources):
+def gates(target, tools_project, lock_root, files, sources, no_baseline):
     """(gate name, tool, argv, locked, loads_target) in run order. A locked gate's program must come
     from the tools project's locked environment, never from elsewhere on PATH. A gate that loads
     modules from the target runs last and is refused when the target shadows an installed module."""
@@ -44,7 +45,8 @@ def gates(target, tools_project, lock_root, files, sources):
         ("locked sync", "uv", ["uv", "sync", "--locked", "--project", str(tools_project)], False, False),
         ("lint", "ruff", ["ruff", "check", "--no-cache", "--no-force-exclude", *files], True, False),
         ("format", "ruff", ["ruff", "format", "--check", "--no-cache", "--no-force-exclude", *files], True, False),
-        ("types", "basedpyright", ["basedpyright", "--outputjson", *files], True, False),
+        # A baseline file the target cannot write: the target's own .basedpyright/baseline.json would hide errors.
+        ("types", "basedpyright", ["basedpyright", "--outputjson", "--baselinefile", no_baseline, *files], True, False),
         ("secrets", "gitleaks", ["gitleaks", "dir", ".", "--no-banner", "--redact", "--exit-code", "1"], False, False),
         ("dependency audit", "osv-scanner", ["osv-scanner", "scan", "source", "--lockfile", str(lock)], False, False),
         ("static analysis", "semgrep",
@@ -74,9 +76,11 @@ def shadowed(target, tools_project):
 def in_scope(target):
     """The target's Python sources and stubs, as `./`-prefixed paths so no name can be read as an option:
     what git tracks or would track, or every file outside git."""
-    listed = git(target, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.py", "*.pyi")
-    if listed is not None:
-        names = {name for name in listed.split("\0") if name and (target / name).is_file()}
+    # Not through git(), which strips: a name may begin or end with a space.
+    listed = subprocess.run(["git", "-C", str(target), "ls-files", "-z", "--cached", "--others", "--exclude-standard",
+                             "--", "*.py", "*.pyi"], capture_output=True, text=True, errors="surrogateescape")
+    if listed.returncode == 0:
+        names = {name for name in listed.stdout.split("\0") if name and (target / name).is_file()}
     else:
         names = {str(p.relative_to(target)) for suffix in ("*.py", "*.pyi") for p in target.rglob(suffix)
                  if ".venv" not in p.parts}
@@ -99,6 +103,12 @@ def checked(tool, output):
     if tool == "semgrep":
         return len(report.get("paths", {}).get("scanned", []))
     return None
+
+
+def contracts_checked(output):
+    """How many contracts lint-imports reports keeping or breaking, or None when it does not say."""
+    found = re.search(rb"Contracts: (\d+) kept, (\d+) broken", output)
+    return int(found[1]) + int(found[2]) if found else None
 
 
 def redact(text):
@@ -148,7 +158,9 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
     records = []
     # ponytail: file lists go on the command line; switch to the tools' file-list options past a few thousand files.
     root = pathlib.Path(top) if top else target
-    for name, tool, argv, locked, loads_target in gates(target, tools_project, root, files, sources):
+    scratch = tempfile.TemporaryDirectory()
+    no_baseline = str(pathlib.Path(scratch.name) / "baseline.json")
+    for name, tool, argv, locked, loads_target in gates(target, tools_project, root, files, sources, no_baseline):
         program = str(bin_dir / argv[0]) if locked else shutil.which(argv[0]) or ""
         started = now()
         exit_code = digest = None
@@ -176,6 +188,9 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
             if tool in ("basedpyright", "semgrep") and count != expected:
                 status, exit_code = "blocked", None
                 note = f"{tool} checked {count} of {expected} files in scope (exit {result.returncode})"
+            elif tool == "import-linter" and status == "pass" and contracts_checked(output) == 0:
+                status, exit_code = "blocked", None
+                note = "import-linter found no contracts, so nothing was checked"
             elif status == "fail" and count is not None:
                 note = f"{tool} found problems in {count} checked files; see its output"
 
@@ -183,12 +198,14 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
             note = "; ".join(filter(None, [note, "uncommitted changes in the target"]))
         completed = now()
         listed = [arg for arg in argv if arg in files]
-        shown = [arg for arg in argv if arg not in files] + ([f"<{len(listed)} files>"] if listed else [])
+        shown = [("<kit-owned empty baseline>" if arg == no_baseline else arg) for arg in argv if arg not in files]
+        shown += [f"<{len(listed)} files>"] if listed else []
         records.append({**shared, "tool": tool, "command": redact(" ".join(shown)),
                         "exit_code": exit_code, "started_at": started.isoformat(timespec="milliseconds"),
                         "completed_at": completed.isoformat(timespec="milliseconds"),
                         "artifact_sha256": digest, "status": status, "notes": note})
         print(f"{status.upper():7} {name} ({(completed - started).total_seconds():.1f}s)")
+    scratch.cleanup()
     evidence = {"schema_version": 1, "records": records}
     jsonschema.validate(evidence, json.loads(SCHEMA.read_text()))
     evidence_file.write_text(json.dumps(evidence, indent=2) + "\n")

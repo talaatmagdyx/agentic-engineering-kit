@@ -90,6 +90,24 @@ def name_a_file_like_an_option(target):
     append(target / "orders" / "domain.py", "\n\ndef unused() -> None:\n    x = 1\n")
 
 
+def hide_errors_in_a_baseline(target):
+    # basedpyright reads .basedpyright/baseline.json from the target by default and hides what it lists.
+    break_types(target)
+    subprocess.run([str(ROOT / ".venv" / "bin" / "basedpyright"), "--writebaseline", "./orders/domain.py"],
+                   cwd=target, capture_output=True, check=False)
+    assert (target / ".basedpyright" / "baseline.json").is_file()
+
+
+def empty_the_contracts(target):
+    # A root package and no contracts: lint-imports reports "0 kept, 0 broken" and exits 0.
+    (target / ".importlinter").write_text("[importlinter]\nroot_package = orders\n")
+
+
+def start_a_name_with_a_space(target):
+    # The leading space must survive the file listing, or the file drops out of scope unchecked.
+    (target / " leading.py").write_text('x: int = "s"\n')
+
+
 def break_import_contract(target):
     path = target / "orders" / "domain.py"
     path.write_text(path.read_text().replace(
@@ -133,7 +151,9 @@ EXTRA = {"shadowed pytest": (shadow_pytest, "tests"),
          "code in a skipped folder": (hide_code_in_a_skipped_folder, "static analysis"),
          "code in a large file": (hide_code_in_a_large_file, "static analysis"),
          "stub hides the code": (hide_code_behind_a_stub, "types"),
-         "file named like an option": (name_a_file_like_an_option, "lint")}
+         "file named like an option": (name_a_file_like_an_option, "lint"),
+         "errors in a baseline": (hide_errors_in_a_baseline, "types"),
+         "no contracts": (empty_the_contracts, "import contracts")}
 
 
 def run_profile(target, evidence, *extra, env=None):
@@ -220,12 +240,24 @@ class PythonProfile(unittest.TestCase):
                                                          "commit", "-qm", "t"]):
                 subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
             (target / "orders" / "__init__.py").unlink()  # tracked but gone: dropped from scope
+            start_a_name_with_a_space(target)  # untracked but not ignored: in scope, so its type error is found
             result, statuses, records = run_profile(target, pathlib.Path(tmp) / "evidence.json")
-        self.assertEqual(statuses, dict.fromkeys(GATES, "pass"), result.stdout + result.stderr)
+        self.assertEqual(statuses, {**dict.fromkeys(GATES, "pass"), "types": "fail"},
+                         result.stdout + result.stderr)
         self.assertRegex(records[0]["commit_sha"], "^[0-9a-f]{40}$")
         self.assertTrue(records[5]["command"].endswith("/repo/uv.lock"), records[5]["command"])
-        self.assertIn("<4 files>", records[1]["command"])
+        self.assertIn("<5 files>", records[1]["command"])
         self.assertTrue(all("uncommitted changes in the target" in r["notes"] for r in records))
+
+    def test_a_baseline_in_the_target_does_not_hide_type_errors(self):
+        result, statuses, _ = self.runs["errors in a baseline"]
+        self.assertEqual(statuses, {**dict.fromkeys(GATES, "pass"), "types": "fail"}, result.stdout + result.stderr)
+
+    def test_an_import_linter_config_with_no_contracts_is_blocked(self):
+        result, statuses, records = self.runs["no contracts"]
+        self.assertEqual(statuses, {**dict.fromkeys(GATES, "pass"), "import contracts": "blocked"},
+                         result.stdout + result.stderr)
+        self.assertEqual(records[7]["notes"], "import-linter found no contracts, so nothing was checked")
 
     def test_every_evidence_file_is_schema_valid_and_timed(self):
         for name, (_, _, records) in self.runs.items():
