@@ -15,6 +15,7 @@ import platform
 import re
 import shutil
 import subprocess
+import sys
 
 import jsonschema
 
@@ -25,28 +26,40 @@ GRADE = re.compile(r"^adoption_grade:\s*(enforced|advisory)\s*(?:#.*)?$", re.M)
 HOME = str(pathlib.Path.home())
 
 
-def gates(target, tools_project):
-    """(gate name, tool, argv, locked) in run order. A locked gate's program must come from the tools
-    project's locked environment, never from elsewhere on PATH."""
-    # The lock that governs the target: its own, or the nearest one above it. Never another project's.
-    lock = next((d / "uv.lock" for d in (target, *target.parents) if (d / "uv.lock").is_file()), target / "uv.lock")
+def gates(target, tools_project, lock_root):
+    """(gate name, tool, argv, locked, loads_target) in run order. A locked gate's program must come
+    from the tools project's locked environment, never from elsewhere on PATH. A gate that loads
+    modules from the target runs last and is refused when the target shadows an installed module."""
+    # The lock that governs the target: its own, or the nearest one above it inside its repository.
+    folders = [d for d in (target, *target.parents) if d == lock_root or lock_root in d.parents]
+    lock = next((d / "uv.lock" for d in folders if (d / "uv.lock").is_file()), target / "uv.lock")
     return [
-        ("locked sync", "uv", ["uv", "sync", "--locked", "--project", str(tools_project)], False),
-        ("lint", "ruff", ["ruff", "check", "--no-cache", "."], True),
-        ("format", "ruff", ["ruff", "format", "--check", "--no-cache", "."], True),
-        ("types", "basedpyright", ["basedpyright"], True),
-        ("import contracts", "import-linter", ["lint-imports", "--no-cache"], True),
-        ("secrets", "gitleaks", ["gitleaks", "dir", ".", "--no-banner", "--redact", "--exit-code", "1"], False),
-        ("dependency audit", "osv-scanner", ["osv-scanner", "scan", "source", "--lockfile", str(lock)], False),
+        ("locked sync", "uv", ["uv", "sync", "--locked", "--project", str(tools_project)], False, False),
+        ("lint", "ruff", ["ruff", "check", "--no-cache", "."], True, False),
+        ("format", "ruff", ["ruff", "format", "--check", "--no-cache", "."], True, False),
+        ("types", "basedpyright", ["basedpyright"], True, False),
+        ("secrets", "gitleaks", ["gitleaks", "dir", ".", "--no-banner", "--redact", "--exit-code", "1"], False, False),
+        ("dependency audit", "osv-scanner", ["osv-scanner", "scan", "source", "--lockfile", str(lock)], False, False),
         ("static analysis", "semgrep",
          ["semgrep", "scan", "--config", str(KIT / "profiles" / "python" / "semgrep"), "--metrics=off",
-          "--disable-version-check", "--error", "--quiet", "."], True),
-        # Last, because tests run the target's own code, which could tamper with a later gate's tool.
-        # The locked entry point, not `python -m pytest`: -m would put the target first on the import
-        # path, where a `pytest.py` replaces pytest. The target is added once pytest is running.
+          "--disable-version-check", "--error", "--quiet", "."], True, False),
+        # The last two put the target on the import path, so its code can run inside the tool. They come
+        # after every other gate, so that code cannot tamper with a tool that has yet to run.
+        ("import contracts", "import-linter", ["lint-imports", "--no-cache"], True, True),
+        # The locked entry point, not `python -m pytest`, which would put the target first on the path.
         ("tests", "pytest",
-         ["pytest", "-q", "-p", "no:cacheprovider", "--rootdir", str(target), "-o", f"pythonpath={target}"], True),
+         ["pytest", "-q", "-p", "no:cacheprovider", "--rootdir", str(target), "-o", f"pythonpath={target}"], True, True),
     ]
+
+
+def shadowed(target, tools_project):
+    """Top-level names in the target that would be imported instead of an installed or standard-library
+    module once the target is on the import path, for example a `pytest.py` or `typing_extensions.py`."""
+    installed = set(sys.stdlib_module_names)
+    for site in (tools_project / ".venv" / "lib").glob("python*/site-packages"):
+        installed |= {entry.name.split(".")[0] for entry in site.iterdir() if not entry.name.endswith("-info")}
+    mine = {entry.name.split(".")[0] for entry in target.iterdir() if entry.suffix == ".py" or entry.is_dir()}
+    return sorted((mine & installed) - {"__pycache__", ""})
 
 
 def redact(text):
@@ -89,8 +102,10 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
     shared = context(target, task_id)
     dirty = bool(git(target, "status", "--porcelain", "--", "."))
     has_python = any(".venv" not in path.parts for path in target.rglob("*.py"))
+    shadows = shadowed(target, tools_project)
+    top = git(target, "rev-parse", "--show-toplevel")
     records = []
-    for name, tool, argv, locked in gates(target, tools_project):
+    for name, tool, argv, locked, loads_target in gates(target, tools_project, pathlib.Path(top) if top else target):
         program = str(bin_dir / argv[0]) if locked else shutil.which(argv[0]) or ""
         started = now()
         exit_code = digest = None
@@ -98,8 +113,10 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
             status, note = "blocked", "the locked sync failed, so the environment is not trusted"
         elif locked and not has_python:
             status, note = "blocked", "the target has no Python files, so there is nothing to check"
+        elif loads_target and shadows:
+            status, note = "blocked", f"the target shadows installed modules: {', '.join(shadows)}"
         elif tool == "osv-scanner" and not pathlib.Path(argv[-1]).is_file():
-            status, note = "blocked", "no uv.lock at or above the target, so there is nothing to audit"
+            status, note = "blocked", "no uv.lock at or above the target in its repository, so there is nothing to audit"
         elif not pathlib.Path(program).is_file():
             status, note = "blocked", f"{argv[0]} is not installed"
         else:

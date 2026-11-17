@@ -20,9 +20,9 @@ import jsonschema
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SERVICE = ROOT / "examples" / "python-service"
 SCHEMA = json.loads((ROOT / "schemas" / "evidence.schema.json").read_text())
-GATES = ["locked sync", "lint", "format", "types", "import contracts", "secrets", "dependency audit",
-         "static analysis", "tests"]
-TOOLS = ["uv", "ruff", "ruff", "basedpyright", "import-linter", "gitleaks", "osv-scanner", "semgrep", "pytest"]
+GATES = ["locked sync", "lint", "format", "types", "secrets", "dependency audit", "static analysis",
+         "import contracts", "tests"]
+TOOLS = ["uv", "ruff", "ruff", "basedpyright", "gitleaks", "osv-scanner", "semgrep", "import-linter", "pytest"]
 
 
 def append(path, text):
@@ -46,6 +46,12 @@ def shadow_pytest(target):
     # A module named like the test runner must not replace it: the broken test still has to fail.
     break_tests(target)
     (target / "pytest.py").write_text("import sys\n\nsys.exit(0)\n")
+
+
+def shadow_import_linter_dependency(target):
+    # import-linter puts the target first on the import path and then imports typing_extensions.
+    break_import_contract(target)
+    (target / "typing_extensions.py").write_text("import sys\n\nsys.exit(0)\n")
 
 
 def break_import_contract(target):
@@ -85,7 +91,8 @@ CASES = {
     "sql from strings": (build_sql_from_strings, "static analysis"),
 }
 # Run with the cases above, but judged on the tests gate alone: the planted file also trips lint and types.
-EXTRA = {"shadowed pytest": (shadow_pytest, "tests")}
+EXTRA = {"shadowed pytest": (shadow_pytest, "tests"),
+         "shadowed typing_extensions": (shadow_import_linter_dependency, "import contracts")}
 
 
 def run_profile(target, evidence, *extra, env=None):
@@ -132,10 +139,14 @@ class PythonProfile(unittest.TestCase):
                 self.assertEqual(statuses, {**dict.fromkeys(GATES, "pass"), gate: "fail"}, result.stdout + result.stderr)
                 self.assertEqual(result.returncode, 1)
 
-    def test_a_module_named_pytest_in_the_target_does_not_replace_the_test_runner(self):
-        result, statuses, _ = self.runs["shadowed pytest"]
-        self.assertEqual(statuses["tests"], "fail", result.stdout + result.stderr)
-        self.assertEqual(result.returncode, 1)
+    def test_a_target_module_that_shadows_an_installed_one_blocks_the_gates_that_load_it(self):
+        for case, module in (("shadowed pytest", "pytest"), ("shadowed typing_extensions", "typing_extensions")):
+            with self.subTest(case=case):
+                result, statuses, records = self.runs[case]
+                self.assertEqual((statuses["import contracts"], statuses["tests"]), ("blocked", "blocked"),
+                                 result.stdout + result.stderr)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"the target shadows installed modules: {module}", records[-1]["notes"])
 
     def test_every_evidence_file_is_schema_valid_and_timed(self):
         for name, (_, _, records) in self.runs.items():
