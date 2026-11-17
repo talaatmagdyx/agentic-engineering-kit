@@ -138,6 +138,12 @@ def plant_secret_on_gitleaks_allowlist(target):
     (target / "deploy" / "venv" / "lib" / "site.cfg").write_text(f"GITHUB_TOKEN={token}\n")
 
 
+def plant_secret_after_a_nul_byte(target):
+    # A NUL byte at the start must not make the file count as binary and go unscanned.
+    token = "ghp_" + "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(36))
+    (target / "settings.env").write_bytes(b"\0\n" + f"GITHUB_TOKEN={token}\n".encode())
+
+
 def add_vulnerable_dependency(target):
     # A lock that names urllib3 1.24.1 (GHSA-mh33-7rrq-662w and others). Nothing is installed from it.
     (target / "uv.lock").write_text(
@@ -160,6 +166,7 @@ CASES = {
     "import contract": (break_import_contract, "import contracts"),
     "secret": (plant_secret, "secrets"),
     "secret on the gitleaks allowlist": (plant_secret_on_gitleaks_allowlist, "secrets"),
+    "secret after a NUL byte": (plant_secret_after_a_nul_byte, "secrets"),
     "vulnerable dependency": (add_vulnerable_dependency, "dependency audit"),
     "sql from strings": (build_sql_from_strings, "static analysis"),
 }

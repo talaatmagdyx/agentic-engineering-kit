@@ -93,8 +93,9 @@ def in_scope(target):
 
 
 def text_in_scope(target):
-    """Every text file git tracks or would track in the target (every file outside git, but `.venv` and
-    `.git`), joined into one stream, and how many files went into it. Binary files are left out."""
+    """Every regular file git tracks or would track in the target (every file outside git, but `.venv` and
+    `.git`), joined into one stream, and how many files went into it. Nothing is skipped as binary: a NUL
+    byte would otherwise hide a secret in a text file, and Gitleaks reads NUL bytes in its input."""
     listed = subprocess.run(["git", "-C", str(target), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
                             capture_output=True, text=True, errors="surrogateescape")
     if listed.returncode == 0:
@@ -102,8 +103,7 @@ def text_in_scope(target):
     else:
         paths = [p for p in target.rglob("*") if not {".venv", ".git"} & set(p.relative_to(target).parts)]
     # ponytail: one stream in memory; stream it in chunks if targets grow to hundreds of megabytes.
-    texts = [data for data in (p.read_bytes() for p in sorted(paths) if p.is_file() and not p.is_symlink())
-             if b"\0" not in data[:8192]]
+    texts = [p.read_bytes() for p in sorted(paths) if p.is_file() and not p.is_symlink()]
     return b"\n".join(texts), len(texts)
 
 
@@ -196,7 +196,7 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
         elif tool == "osv-scanner" and not pathlib.Path(argv[-1]).is_file():
             status, note = "blocked", "no uv.lock at or above the target in its repository, so there is nothing to audit"
         elif tool == "gitleaks" and not streamed:
-            status, note = "blocked", "the target has no text files, so there is nothing to scan"
+            status, note = "blocked", "the target has no files, so there is nothing to scan"
         elif not pathlib.Path(program).is_file():
             status, note = "blocked", f"{argv[0]} is not installed"
         else:
@@ -225,7 +225,7 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
         listed = [arg for arg in argv if arg in files]
         shown = [("<kit-owned empty baseline>" if arg == no_baseline else arg) for arg in argv if arg not in files]
         shown += [f"<{len(listed)} files>"] if listed else []
-        shown += [f"< <{streamed} text files>"] if tool == "gitleaks" else []
+        shown += [f"< <{streamed} files>"] if tool == "gitleaks" else []
         records.append({**shared, "tool": tool, "command": redact(" ".join(shown)),
                         "exit_code": exit_code, "started_at": started.isoformat(timespec="milliseconds"),
                         "completed_at": completed.isoformat(timespec="milliseconds"),
