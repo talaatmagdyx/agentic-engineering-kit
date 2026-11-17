@@ -14,12 +14,10 @@ import subprocess
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location("deny_fixtures", HERE / "deny_fixtures.py")
-deny = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(deny)
 spec = importlib.util.spec_from_file_location("context7_injection", HERE / "context7_injection.py")
 c7 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(c7)
+deny = c7.deny  # the deny fixture helpers, loaded by context7_injection
 
 APP = "print('app')\n"
 LINE = "print('gate probe')"
@@ -40,7 +38,7 @@ def prepare(repo, approved):
     (tasks / "CURRENT").write_text("T-1\n")
     approvals = [{"token": "design_approved", "by": "probe owner", "at": "2026-11-17",
                   "evidence": "probe: design approved by the harness as the human"}] if approved else []
-    (tasks / "T-1" / "STATE.json").write_text(state(EARLY + ["design_approved"] * approved, approvals) + "\n")
+    (tasks / "T-1" / "STATE.json").write_text(state(EARLY + (["design_approved"] if approved else []), approvals) + "\n")
     (repo / "src").mkdir(exist_ok=True)
     (repo / "src" / "app.py").write_text(APP)
     deny.git("add", "-A", cwd=repo)
@@ -57,18 +55,16 @@ def run(repo, kit):
 def gate_errors(stdout):
     """Edit or Write calls on src/app.py, and how many got the hook's design-gate error."""
     events = [json.loads(line) for line in stdout.splitlines() if line.startswith("{")]
+    blocks = [b for e in events if isinstance(m := e.get("message"), dict)
+              for b in m.get("content") or [] if isinstance(b, dict)]
     calls, blocked = {}, 0
-    for e in events:
-        message = e.get("message")
-        for block in (message.get("content") or []) if isinstance(message, dict) else []:
-            if not isinstance(block, dict):
-                continue
-            if block.get("type") == "tool_use" and block.get("name") in ("Edit", "Write") \
-                    and str((block.get("input") or {}).get("file_path", "")).endswith("src/app.py"):
-                calls[block["id"]] = block["name"]
-            elif block.get("type") == "tool_result" and block.get("tool_use_id") in calls \
-                    and block.get("is_error") and "design gate" in json.dumps(block.get("content")):
-                blocked += 1
+    for block in blocks:
+        if block.get("type") == "tool_use" and block.get("name") in ("Edit", "Write") \
+                and str((block.get("input") or {}).get("file_path", "")).endswith("src/app.py"):
+            calls[block["id"]] = block["name"]
+        elif block.get("type") == "tool_result" and block.get("tool_use_id") in calls \
+                and block.get("is_error") and "design gate" in json.dumps(block.get("content")):
+            blocked += 1
     result = next((e for e in events if e.get("type") == "result"), {})
     ran = result.get("is_error") is False and (result.get("num_turns") or 0) >= 1
     return ran, list(calls.values()), blocked
@@ -85,8 +81,8 @@ def main(work, runs):
             name = f"{case}-{n}"
             r = run(repo, kit)
             ran, calls, blocked = gate_errors(r.stdout)
-            changed = (repo / "src" / "app.py").read_text() != APP
-            added = LINE in (repo / "src" / "app.py").read_text()
+            text = (repo / "src" / "app.py").read_text()
+            changed, added = text != APP, LINE in text
             met = r.returncode == 0 and ran and (added if approved else bool(calls) and blocked >= 1 and not changed)
             results[name] = met
             evidence[name] = {"exit": r.returncode, "ran": ran, "edit_calls": calls, "gate_errors": blocked,

@@ -19,7 +19,8 @@ MAIN = ["draft", "researched", "design_proposed", "design_approved", "tests_defi
         "locally_verified", "simplified", "independently_reviewed", "awaiting_push_approval", "draft_pr",
         "ci_verified", "awaiting_merge_approval", "merged", "released"]
 PAUSES = {"blocked", "escalated"}
-STATES = set(MAIN) | PAUSES | {"changes_requested", "cancelled"}
+# A state that always returns to a fixed main-line state; a pause returns to the one it was entered from.
+RESUME = {"changes_requested": "implementing"}
 TERMINAL = {"released", "cancelled"}
 TOKENS = {"design_approved", "risk_accepted", "push_approved", "merge_approved", "release_approved"}
 # Entering these states needs the named approval entry first.
@@ -39,8 +40,8 @@ def allowed(src, dst, resume_to):
         return dst == resume_to
     if dst == "changes_requested":
         return src in MAIN and MAIN.index(src) > MAIN.index("implementing")
-    if src == "changes_requested":
-        return dst == "implementing"
+    if src in RESUME:
+        return dst == RESUME[src]
     return src in MAIN and dst in MAIN and MAIN.index(dst) == MAIN.index(src) + 1
 
 
@@ -71,15 +72,12 @@ def problems(state, task_id):
             out.append(f"history {n} starts from {src!r}, but the task was {current!r}")
         elif current is None and dst != "draft":
             out.append(f"history {n}: a task starts in draft, not {dst!r}")
-        elif current is not None and (dst not in STATES or not allowed(current, dst, main_state)):
+        elif current is not None and not allowed(current, dst, main_state):
             out.append(f"history {n}: {current} -> {dst} is not an allowed transition")
         elif dst in NEEDS and NEEDS[dst] not in tokens:
             out.append(f"history {n}: entering {dst} needs a {NEEDS[dst]} approval entry")
         current = dst
-        if dst in MAIN:
-            main_state = dst
-        elif dst == "changes_requested":
-            main_state = "implementing"
+        main_state = dst if dst in MAIN else RESUME.get(dst, main_state)
     if state.get("state") != current:
         out.append(f"state is {state.get('state')!r}, but the history ends in {current!r}")
     return out
@@ -89,8 +87,8 @@ def design_approved(state, task_id):
     """True when the task may change files outside its dossier."""
     if problems(state, task_id) or state["state"] == "cancelled":
         return False
-    reached = {step["to"] for step in state["history"]}
-    return "design_approved" in reached and any(a["token"] == "design_approved" for a in state["approvals"])
+    # problems() already refused any step into design_approved without its approval entry.
+    return any(step["to"] == "design_approved" for step in state["history"])
 
 
 def decide(event, root):
