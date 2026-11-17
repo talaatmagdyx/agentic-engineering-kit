@@ -1,0 +1,116 @@
+{
+  "r1": "3153ca93bfa25e182bba69d2d44e4b6f62d325ae",
+  "r2": "a95ba9cccb2c53489fb1fdb1453343f7297e067c",
+  "steps": {
+    "P1": {
+      "expected": "tests pass",
+      "observed": true,
+      "match": true
+    },
+    "P2": {
+      "expected": "settings ref R1; existing workflow untouched and reported; aek_revision R1, no grade",
+      "observed": [
+        "WROTE   .claude/settings.json at 3153ca93bfa2",
+        "REPORT  .github/workflows/aek-verify.yml: exists and is not a kit copy; skipped",
+        "WROTE   aek.yaml: written"
+      ],
+      "match": true
+    },
+    "P3": {
+      "expected": "pass, both channels R1",
+      "observed": [
+        "PASS    consumer: both channels name 3153ca93bfa25e182bba69d2d44e4b6f62d325ae; no copy has drifted"
+      ],
+      "match": true
+    },
+    "P4": {
+      "expected": "workflow written and stamped; settings unchanged",
+      "observed": [
+        "WROTE   .claude/settings.json at 3153ca93bfa2",
+        "WROTE   .github/workflows/aek-verify.yml at 3153ca93bfa2",
+        "WROTE   aek.yaml: aek_revision set"
+      ],
+      "match": true
+    },
+    "P5": {
+      "expected": "fail: channels differ and settings drifted",
+      "observed": [
+        "FAIL    consumer: the channels differ: aek.yaml names 3153ca93bfa25e182bba69d2d44e4b6f62d325ae, the marketplace ref is 0000000000000000000000000000000000000000",
+        "FAIL    consumer: .claude/settings.json: changed since it was copied at 3153ca93bfa2"
+      ],
+      "match": true
+    },
+    "P6": {
+      "expected": "modified workflow reported and the check fails; restored, the upgrade passes with R2",
+      "observed": [
+        [
+          "WROTE   .claude/settings.json at a95ba9cccb2c",
+          "REPORT  .github/workflows/aek-verify.yml: changed since it was copied; left for a human",
+          "WROTE   aek.yaml: aek_revision set"
+        ],
+        [
+          "FAIL    consumer: .github/workflows/aek-verify.yml: changed since it was copied at 3153ca93bfa2"
+        ],
+        [
+          "WROTE   .claude/settings.json at a95ba9cccb2c",
+          "WROTE   .github/workflows/aek-verify.yml at a95ba9cccb2c",
+          "WROTE   aek.yaml: aek_revision set"
+        ],
+        [
+          "PASS    consumer: both channels name a95ba9cccb2c53489fb1fdb1453343f7297e067c; no copy has drifted"
+        ]
+      ],
+      "match": true
+    },
+    "P7": {
+      "expected": "the base step reads R1 from main",
+      "observed": {
+        "exit": 0,
+        "outputs": {
+          "revision": "3153ca93bfa25e182bba69d2d44e4b6f62d325ae",
+          "task": ""
+        },
+        "stderr": ""
+      },
+      "match": true
+    },
+    "P8": {
+      "expected": "rollback: everything back at R1, check passes",
+      "observed": [
+        [
+          "WROTE   .claude/settings.json at 3153ca93bfa2",
+          "WROTE   .github/workflows/aek-verify.yml at 3153ca93bfa2",
+          "WROTE   aek.yaml: aek_revision set"
+        ],
+        [
+          "PASS    consumer: both channels name 3153ca93bfa25e182bba69d2d44e4b6f62d325ae; no copy has drifted"
+        ]
+      ],
+      "match": true
+    },
+    "P9": {
+      "expected": "non-zero, 'first adoption needs human review'",
+      "observed": {
+        "exit": 1,
+        "stderr": "fatal: path 'aek.yaml' exists on disk, but not in 'origin/main'\nno aek.yaml on main: first adoption needs human review"
+      },
+      "match": true
+    },
+    "P10": {
+      "expected": "kit files gone, application unchanged, tests pass",
+      "observed": {
+        "lines": [
+          "REMOVED .claude/settings.json",
+          "REMOVED .github/workflows/aek-verify.yml",
+          "REMOVED aek.copies.json",
+          "REMOVED aek.yaml"
+        ],
+        "left": [
+          "calc.py",
+          "test_calc.py"
+        ]
+      },
+      "match": true
+    }
+  }
+}

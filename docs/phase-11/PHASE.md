@@ -34,8 +34,20 @@ The probe builds a throwaway consumer: a git repository with one module and one 
 
 Any difference fails the phase item it belongs to.
 
+## Evidence
+
+Run 1: `python3 -I probes/consumer_probe.py <work> 3153ca9 a95ba9c`, on 2026-11-18, evidence in `consumer-run-1.json` beside this file. All ten steps match.
+
+| Item | Evidence | State |
+|---|---|---|
+| B11-4 | `scripts/consumer.py`, `tests/test_consumer.py`: an existing file is untouched, reported and not stamped (also P2); a symlinked `.claude` is blocked and nothing is written through it; a bad revision or owner is blocked; `aek.yaml` gets no grade | Done |
+| B11-1 | P2, P3: after `--install 3153ca9`, `--consumer-check` reads "both channels name 3153ca9…"; P5: a changed `ref` fails as a channel mismatch and a drifted copy | Done; the Claude channel is compared as data |
+| B11-2 | P6: the upgrade to `a95ba9c` moved the settings file and `aek.yaml`, reported the locally edited workflow and left it, and the check failed until it was restored; P7: on the upgrade branch the template's base step read `3153ca9` from `main`, not the pull request's `a95ba9c`; P8: the rollback to `3153ca9` put every copy back byte for byte; P9: with no `aek.yaml` on the base the step exited 1 with "first adoption needs human review", before any kit gate | Done |
+| B11-3 | P10: `--uninstall` removed the two copies, `aek.copies.json` and `aek.yaml`; `calc.py` and `test_calc.py` were left, and their test passed before the install and after the uninstall | Done |
+
 ## Deviations
 
 - **The manifest key is `aek_revision`, as approved** (`docs/09`, Phase 01). Phase 10 shipped `kit_revision` in `scripts/ci_checks.py` and the CI template; this phase renames it.
 - **The Claude channel is compared as data.** `--consumer-check` reads the marketplace `ref` from `.claude/settings.json`; it does not install the plugin. The real marketplace install check waits for the final release gate (Phase 04's deferred item).
 - **The CI template's first run on GitHub needs a consumer repository there**, which is an account change left to the owner; P7 and P9 run its shell step locally.
+- **A rollback to a revision before this phase gets that revision's CI template**, which reads the old key `kit_revision` and so fails on a manifest with `aek_revision`. P8 rolls back to `3153ca9` and checks the files and channels, not that CI run. Roll back no further than this phase's merge.
