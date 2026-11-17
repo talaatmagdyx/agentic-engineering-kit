@@ -61,22 +61,29 @@ The reviewers are the kit's own tool-restricted roles (`docs/04`) on every code 
 - Until Phase 09 builds R2, R3 on the kit's own repository takes the interim form in `docs/07` (security exception process): a fresh-context reviewer with reading tools only, then the owner's approval. It lacks R2's isolation from user-level hooks and plugins. Before Phase 09, Medium-risk work on the kit's own repository also uses this interim R3, since R2 does not yet exist.
 - No level is proof that a human reviewed the change. That is the human approval described under Evidence trust. With a single owner it is human review, not a second pair of eyes.
 
-## Example verification command set (Python profile)
+## Python profile
 
-```bash
-uv sync --locked
-uv run ruff check .
-uv run ruff format --check .
-uv run pyright
-uv run pytest -q
-uv run lint-imports
-gitleaks dir .
-# dependency audit: OSV-Scanner against uv.lock (exact invocation verified in Phase 07)
-# where approved, with rule files stored in the repository:
-uv run semgrep scan --config .semgrep/ --metrics=off .
-```
+`scripts/verify.py --profile python --target DIR --evidence FILE` runs these gates in order on the target folder and writes one evidence record per gate, valid against `schemas/evidence.schema.json`:
 
-Commands are **illustrative**; the final profile must lock versions, pin Semgrep rules, handle external access safely and reject missing required tools. `semgrep --config auto` may fetch remote rulepacks and must not be assumed offline/private. Semgrep's own registry rules may not be redistributed, so the kit ships none and consumers keep their rule files locally. `gitleaks detect` is deprecated in favour of `gitleaks dir` and `gitleaks git`. pip-audit does not read `uv.lock`; OSV-Scanner does.
+| Gate | Command | Fails when |
+|---|---|---|
+| Locked sync | `uv sync --locked` in the tools project | The lock is stale or cannot be installed |
+| Lint | `ruff check .` | A rule is broken |
+| Format | `ruff format --check .` | A file is not formatted |
+| Types | `basedpyright` | A type error (Pyright's standard mode) |
+| Tests | `python -m pytest -q` | A test fails |
+| Import contracts | `lint-imports` | A contract in `.importlinter` is broken |
+| Secrets | `gitleaks dir . --redact` | A secret-shaped string is found, or Gitleaks errors |
+| Dependency audit | `osv-scanner scan source --lockfile uv.lock` | A locked package has a published advisory |
+| Static analysis | `semgrep scan --config <kit rules> --metrics=off --disable-version-check --error` | A local rule matches |
+
+- **Tools.** Ruff, basedpyright, pytest, import-linter and Semgrep are pinned in the tools project's `uv.lock` (the kit's by default; a consumer passes `--tools-project`) and run from its environment, which goes first on `PATH`: Semgrep's launcher otherwise runs whichever `pysemgrep` it finds. Gitleaks and OSV-Scanner are release binaries found on `PATH`, pinned by SHA-256 in CI and in `third-party.lock.toml`.
+- **Missing tool.** A gate whose tool is absent is recorded as `blocked` and the run fails. If the locked sync fails, every gate that needs that environment is `blocked`.
+- **Network.** OSV-Scanner sends the lock's package names and versions to osv.dev (owner decision, Phase 07). Semgrep runs with metrics and its version check off. Nothing else needs the network.
+- **Gate definitions.** The target carries its own `ruff.toml`, `pyrightconfig.json` and `.importlinter`. The Semgrep rules are the kit's own, in `profiles/python/semgrep`; Semgrep's registry rules may not be redistributed, so the kit ships none, and `--config auto` is never used.
+- **basedpyright** replaces Pyright (owner decision, Phase 07): the official Pyright is npm-only, and its PyPI wrapper fetches it from the network on first run, outside the lock. pip-audit does not read `uv.lock`; OSV-Scanner does. `gitleaks detect` is deprecated in favour of `gitleaks dir` and `gitleaks git`.
+
+The reference target is `examples/python-service`. Measured runtimes are in the Phase 07 record.
 
 ## CI / policy separation
 

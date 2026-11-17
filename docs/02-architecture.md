@@ -98,7 +98,7 @@ The docs package contains illustrative artifacts, not the entire implemented str
 
 **SCM adapter**: returns immutable SHA, diff, PR metadata, review comments; push/write requires explicit approval; must support GitHub and Bitbucket separately.
 
-**Evidence schema**: the field list in `docs/08` is the single source; never credentials. Locally produced evidence is a claim until CI reproduces it (`docs/08`).
+**Evidence schema**: the field list in `docs/08` is the single source, implemented as `schemas/evidence.schema.json`; never credentials. Locally produced evidence is a claim until CI reproduces it (`docs/08`).
 
 **Policy version**: the kit revision, a full commit SHA (`docs/09`), with optional project extensions. Mandatory rules are enforced by the code host only on an enforced-grade repository.
 
