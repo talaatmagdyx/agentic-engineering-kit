@@ -98,6 +98,22 @@ def raw_bytes(path):
     return os.readlink(path).encode(errors="surrogateescape") if path.is_symlink() else path.read_bytes()
 
 
+def bad_tree_paths(head):
+    """Why a tree's paths cannot be written safely, or None: git does not check tree entry names unless
+    fsck runs, so a hand-made tree can hold `..`, `.git` or an empty part, or two names that differ only in
+    letter case, which a case-insensitive file system would merge."""
+    seen = {}
+    for path in head:
+        parts = path.split("/")
+        if path.startswith("/") or any(part in ("", ".", "..") or part.casefold() == ".git" for part in parts):
+            return f"a path in the tree cannot be written safely: {path!r}"
+        for depth in range(1, len(parts) + 1):
+            name = "/".join(parts[:depth])
+            if seen.setdefault(name.casefold(), name) != name:
+                return f"the tree has paths that differ only in letter case: {seen[name.casefold()]}, {name}"
+    return None
+
+
 def unsafe_paths(repo, head):
     """Why the working tree cannot be read or restored safely, or None. Every HEAD path is checked part by
     part: a symlink anywhere could send a read or a write outside the repository, and a file where a folder
@@ -106,13 +122,9 @@ def unsafe_paths(repo, head):
     links = sorted(p for p, (mode, _) in head.items() if mode == "120000")
     if links:
         return f"HEAD has symlinks: {', '.join(links[:5])}"
-    seen = {}
-    for path in head:
-        parts = path.split("/")
-        for depth in range(1, len(parts) + 1):
-            name = "/".join(parts[:depth])
-            if seen.setdefault(name.casefold(), name) != name:
-                return f"HEAD has paths that differ only in letter case: {seen[name.casefold()]}, {name}"
+    problem = bad_tree_paths(head)
+    if problem:
+        return problem
     for path in head:
         parts = path.split("/")
         for depth in range(1, len(parts) + 1):
@@ -146,8 +158,14 @@ def differences(repo, head, algorithm, paths):
 def write_tree(folder, head, contents):
     """HEAD's files, written from the object store into `folder`, then made a fresh git repository so the
     profile finds its root there. The new repository has no hooks, config or history of its own."""
+    problem = bad_tree_paths(head)
+    if problem:
+        raise ValueError(problem)
+    root = folder.resolve()
     for path, (mode, oid) in head.items():
         dest = folder / path
+        if not (root / path).resolve().is_relative_to(root):
+            raise ValueError(f"a path in the tree leaves the folder it is written to: {path!r}")
         dest.parent.mkdir(parents=True, exist_ok=True)
         if mode == "120000":
             os.symlink(contents[oid].decode(errors="surrogateescape"), dest)

@@ -100,6 +100,46 @@ class Review(unittest.TestCase):
         self.assertEqual(json.loads(ledger_file.read_text())["reviewed_sha"], self.head)
         self.assertEqual(review.ledger_problems(self.repo, json.loads(ledger_file.read_text())), [])
 
+    def fake_reviewer(self, output, sleep=0):
+        fake = self.repo.parent / f"fake-{len(output['findings'])}-{sleep}.py"
+        fake.write_text("import json, os, sys, time\n"
+                        "listing = {p: os.path.islink(p) for p in ('link.txt',) if os.path.lexists(p)}\n"
+                        f"json.dump(listing, open({str(self.repo.parent / 'listing.json')!r}, 'w'))\n"
+                        f"time.sleep({sleep})\n"
+                        f"print(json.dumps({{'structured_output': {output!r}, 'permission_denials': []}}))\n")
+        return [sys.executable, str(fake)]
+
+    def test_r2_copy_has_no_symlinks_and_bad_output_or_timeouts_block(self):
+        (self.repo / "link.txt").symlink_to("/etc/hosts")
+        head = commit(self.repo, "a link", {})
+        ledger_file = self.repo.parent / "l.json"
+        self.assertEqual(review.run_r2(self.repo, self.base, head, ledger_file, "T-1", command=self.fake_reviewer(OUTPUT)), 0)
+        self.assertEqual(json.loads((self.repo.parent / "listing.json").read_text()), {"link.txt": False})
+        twice = {**OUTPUT, "findings": OUTPUT["findings"] * 2}
+        self.assertEqual(review.run_r2(self.repo, self.base, head, ledger_file, "T-1", command=self.fake_reviewer(twice)), 1)
+        old, review.TIMEOUT = review.TIMEOUT, 1
+        try:
+            self.assertEqual(review.run_r2(self.repo, self.base, head, ledger_file, "T-1",
+                                           command=self.fake_reviewer(OUTPUT, sleep=5)), 1)
+        finally:
+            review.TIMEOUT = old
+
+    def test_tree_paths_that_cannot_be_written_safely_are_refused(self):
+        import simplifier_parity  # pyright: ignore[reportMissingImports]
+        for paths in (["../x"], [".git/config"], [".GIT/hooks/x"], ["a//b"], ["A.py", "a.py"], ["/abs"]):
+            with self.subTest(paths=paths):
+                head = {p: ("100644", "0" * 40) for p in paths}
+                self.assertIsNotNone(simplifier_parity.bad_tree_paths(head))
+                with self.assertRaises(ValueError):
+                    simplifier_parity.write_tree(self.repo.parent / "w", head, {"0" * 40: b""})
+        self.assertIsNone(simplifier_parity.bad_tree_paths({"docs/a.md": ("100644", "0" * 40)}))
+
+    def test_a_ledger_must_name_the_dossier_it_sits_in(self):
+        import verify  # pyright: ignore[reportMissingImports]
+        path = self.repo / "docs" / "tasks" / "T-1" / "FINDINGS.json"
+        path.write_text(json.dumps(self.written(task_id="T-2")))
+        self.assertTrue(any("does not match its dossier" in f for f in verify.check_ledgers(self.repo, [])))
+
     def test_brief_ignores_repository_diff_drivers(self):
         git(self.repo, "config", "diff.external", "false")
         self.assertIn("+    return price * quantity", review.brief(self.repo, self.base, self.head))

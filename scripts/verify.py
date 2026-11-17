@@ -461,7 +461,10 @@ def check_ledgers(root, _files):
     failures = []
     for path in ledgers:
         try:
-            problems = review.ledger_problems(root, json.loads(path.read_text()))
+            written = json.loads(path.read_text())
+            problems = review.ledger_problems(root, written)
+            if isinstance(written, dict) and written.get("task_id") != path.parent.name:
+                problems.append(f"task_id {written.get('task_id')!r} does not match its dossier {path.parent.name!r}")
         except ValueError as error:
             problems = [f"not JSON ({error})"]
         failures += [f"{path.relative_to(root)}: {p}" for p in problems]
