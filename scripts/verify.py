@@ -213,6 +213,51 @@ def check_tracked_bytecode(root, _files):
     return failures
 
 
+STANDARD_SKILL_KEYS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
+REQUIRED_SKILL_HEADINGS = [
+    "When to invoke", "Inputs", "Preconditions", "Steps", "Expected artifacts", "Failure modes", "Permissions",
+]
+TOP_LEVEL_KEY = re.compile(r"^([A-Za-z0-9_-]+)\s*:", re.M)
+
+
+def skill_lint_failures(skill_dir):
+    """Kit contract on top of the Agent Skills standard (docs/03): standard keys and required headings."""
+    label = f"skills/{skill_dir.name}"
+    text = (skill_dir / "SKILL.md").read_text()
+    if not text.startswith("---\n") or "\n---\n" not in text[4:]:
+        return [f"{label}: SKILL.md has no frontmatter block"]
+    frontmatter, body = text[4:].split("\n---\n", 1)
+    failures = [f"{label}: non-standard frontmatter key {key}"
+                for key in TOP_LEVEL_KEY.findall(frontmatter) if key not in STANDARD_SKILL_KEYS]
+    headings = set(re.findall(r"^## (.+?)\s*$", body, re.M))
+    failures += [f"{label}: missing heading ## {h}" for h in REQUIRED_SKILL_HEADINGS if h not in headings]
+    evals = skill_dir / "evals"
+    if not evals.is_dir() or not any(p.is_file() for p in evals.iterdir()):
+        failures.append(f"{label}: evals/ is missing or empty")
+    return failures
+
+
+def check_skills(root, _files):
+    skills = root / "skills"
+    folders = sorted(p for p in skills.iterdir() if p.is_dir()) if skills.is_dir() else []
+    if not folders:
+        return ["skills/ has no skill folders"]
+    tool = shutil.which("skills-ref")
+    if tool is None:
+        return ["skills-ref is not installed; run `uv sync --locked`"]
+    failures = []
+    for folder in folders:
+        if not (folder / "SKILL.md").is_file():
+            failures.append(f"skills/{folder.name}: SKILL.md is missing")
+            continue
+        result = subprocess.run([tool, "validate", folder.name], cwd=skills, capture_output=True, text=True)
+        if result.returncode != 0:
+            detail = " ".join((result.stdout + result.stderr).split())
+            failures.append(f"skills/{folder.name}: skills-ref: {detail}")
+        failures += skill_lint_failures(folder)
+    return failures
+
+
 CHECKS = [
     ("markdown lint", check_lint),
     ("relative links", check_links),
@@ -221,6 +266,7 @@ CHECKS = [
     ("adoption grade", check_grade),
     ("import path contents", check_import_paths),
     ("committed bytecode", check_tracked_bytecode),
+    ("skills", check_skills),
 ]
 
 
