@@ -60,6 +60,47 @@ Given by the owner on 2026-11-17, in answer to the questions below; the risk acc
 | How OSV-Scanner runs | "Online": it queries osv.dev each run and sends package names and versions only |
 | Download of `osv-scanner_darwin_arm64` v2.7.0 (55.3 MB) to the session scratchpad | "Yes, download it", verified against the release's `SHA256SUMS` before it runs |
 
+## Evidence
+
+| Item | Commit | Evidence | State |
+|---|---|---|---|
+| B07-1 | `4ee244a` | `schemas/evidence.schema.json` implements the `docs/08` field list, the five statuses, and two rules: `pass` needs exit code 0 and an output hash; `blocked` and `not_run` have no exit code. The runner validates every file it writes. The three real runs below are valid, and `tests/test_python_profile.py` rejects nine kinds of bad record | Done |
+| B07-2 | `cd7a06c` | `scripts/python_profile.py`, run through `scripts/verify.py --profile python`. Three local runs on `examples/python-service` at `cd7a06c` (`evidence-local-run-1.json` to `-3.json` beside this file): all nine gates `pass`, clean tree, grade advisory. CI runs the same command and prints its evidence | Done locally; the CI run follows the push |
+| B07-3 | `4ee244a` | Seven broken copies of the reference service, built at test time: format, type, test, import contract, secret, vulnerable dependency, and SQL built from strings. Each fails its own gate and passes the other eight. The planted secret does not appear in the evidence | Done locally; the CI run follows the push |
+| B07-4 | `4ee244a` | With Gitleaks and OSV-Scanner off `PATH`, their two gates are `blocked` with no exit code and the run exits 1. With a tools project that cannot sync, the sync is `fail` and the six gates that need its environment are `blocked` | Done |
+| B07-5 | `cd7a06c` | Every record has start and end times. Measured locally below | Done locally; CI timing follows the push |
+
+### Gate runtime (B07-5)
+
+Three runs on the reference service (six small files), macOS arm64, warm caches. Median and range in seconds, from the evidence files' own times.
+
+| Gate | Median | Range |
+|---|---|---|
+| Locked sync | 0.0 | 0.0 to 0.1 |
+| Lint | 0.0 | 0.0 to 0.1 |
+| Format | 0.0 | 0.0 to 0.0 |
+| Types | 0.8 | 0.8 to 1.1 |
+| Tests | 0.6 | 0.6 to 0.6 |
+| Import contracts | 0.3 | 0.3 to 0.4 |
+| Secrets | 0.1 | 0.0 to 0.1 |
+| Dependency audit | 0.7 | 0.6 to 1.0 |
+| Static analysis | 4.4 | 4.1 to 4.9 |
+| **Total** | **7.0** | 6.6 to 8.2 |
+
+These are floors for a tiny target, not a budget: Semgrep's start-up is most of the total, and the type check, tests and audit grow with the code and the lock. No SLO is set (NFR-07).
+
+## Deviations
+
+- **basedpyright replaces Pyright** (owner decision), against DC-16's "keep Pyright".
+- **Semgrep's own dependency pins are overridden.** OSV-Scanner found six advisories in the kit's lock, all in packages Semgrep 1.183.0 pins exactly (`mcp==1.29.0`, four GHSA entries; `opentelemetry-api~=1.37.0`, two). Semgrep 1.185.0 pins the same. `pyproject.toml` overrides them to `mcp` 1.30.0 and OpenTelemetry 1.45.2, the fixed releases; the audit is then clean. Semgrep does not support this combination. What the kit uses, `semgrep scan` with local rules, runs and is tested on it; Semgrep's MCP server and telemetry are not used and not tested. `mcp` 2.x breaks Semgrep, so the override stays below 2.
+- **Semgrep's launcher runs whichever `pysemgrep` is first on `PATH`.** On this machine that was a global 1.147.0, not the locked 1.183.0. The runner puts the locked environment first on `PATH`.
+- **The tools live in the kit's lock, not a lock of the reference service.** The service has no dependencies of its own; a consumer passes `--tools-project` to use its own lock. DC-16's "pin every tool in the consumer lockfile" is therefore shown for the kit as consumer, not for a separate project.
+- **The reference service has no API endpoint**, which its earlier README sketch listed; the gates do not need one.
+- **A seventh fixture was added** beyond the backlog's six: SQL built from strings, for the Semgrep gate.
+- **The secret and the vulnerable lock are generated at test time**, not committed, so the repository holds no secret-shaped string and no lock naming a vulnerable package.
+- **Gitleaks is not version-checked locally.** CI pins 8.30.1 by checksum; locally the runner uses whatever `gitleaks` and `osv-scanner` are on `PATH`.
+- **`artifact_sha256` is the hash of the gate's output**, which is not stored; it shows two runs printed the same thing, nothing more.
+
 ## Open items carried in
 
 - B05-2's real Context7 query, and the two Phase 04 dev container and marketplace checks, wait for the final release gate.
