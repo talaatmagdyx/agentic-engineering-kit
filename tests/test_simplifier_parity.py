@@ -285,6 +285,42 @@ class SimplifierParity(unittest.TestCase):
             self.assertIn("submodules, whose contents the gate cannot judge: vendor", records[-1]["notes"])
             self.assertFalse(self.at_head(repo, "orders/domain.py"))
 
+    def test_symlinks_and_type_conflicts_block_the_gate_and_touch_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            outside = pathlib.Path(tmp) / "victim.txt"
+            outside.write_text("keep me\n")
+            cases = {}
+            # A symlink committed by the task, then retargeted by the simplification.
+            repo = pathlib.Path(tmp) / "link"
+            base, _ = build(repo)
+            (repo / "orders" / "link").symlink_to(outside)
+            git(repo, "add", "-A")
+            git(repo, *IDENT, "commit", "-qm", "link")
+            (repo / "orders" / "link").unlink()
+            (repo / "orders" / "link").symlink_to(repo / "orders" / "domain.py")
+            cases["HEAD has symlinks: orders/link"] = (repo, base)
+            # A folder replaced by a symlink to a copy outside the repository.
+            repo = pathlib.Path(tmp) / "folder"
+            base, _ = build(repo)
+            copy = pathlib.Path(tmp) / "orders-copy"
+            shutil.move(str(repo / "orders"), copy)
+            (repo / "orders").symlink_to(copy)
+            cases["orders is a symlink in the working tree"] = (repo, base)
+            # A file in HEAD that is now a folder.
+            repo = pathlib.Path(tmp) / "type"
+            base, _ = build(repo)
+            simplify(repo)
+            (repo / "orders" / "adapters.py").unlink()
+            (repo / "orders" / "adapters.py").mkdir()
+            cases["orders/adapters.py is a folder where HEAD has a file"] = (repo, base)
+            for reason, (repo, base) in cases.items():
+                with self.subTest(case=reason):
+                    result, records = run_gate(repo, base, pathlib.Path(tmp) / f"{repo.name}.json")
+                    self.assertEqual((records[-1]["status"], result.returncode), ("blocked", 1), result.stdout)
+                    self.assertIn(reason, records[-1]["notes"])
+            self.assertEqual(outside.read_text(), "keep me\n")
+            self.assertFalse(self.at_head(pathlib.Path(tmp) / "type", "orders/domain.py"))  # nothing reverted
+
     def test_nothing_is_judged_when_head_fails_or_there_is_no_simplification(self):
         result, _, parity, repo, _ = self.parity("HEAD fails")
         self.assertEqual((parity["status"], result.returncode), ("blocked", 1))

@@ -8,7 +8,9 @@ HEAD. The run:
 
 1. refuses to judge (`blocked`) when TASK_BASE is not a proper ancestor of HEAD, when a tracked file
    outside the target differs from HEAD, or when there is no simplification;
-2. refuses to judge a repository with submodules, whose contents are not in its object store;
+2. refuses to judge a repository with submodules, whose contents are not in its object store, or one
+   where a symlink, a case collision or a file standing where a folder should be (or the reverse) could
+   send a read or a write outside the repository or leave a revert half done;
 3. checks scope: the simplification may only modify files the task changed, never a test file, and
    may not add, delete or change the type or mode of a file;
 4. runs the Python profile on HEAD's files and on HEAD's files with the simplification's files laid
@@ -94,6 +96,36 @@ def mode_of(path):
 
 def raw_bytes(path):
     return os.readlink(path).encode(errors="surrogateescape") if path.is_symlink() else path.read_bytes()
+
+
+def unsafe_paths(repo, head):
+    """Why the working tree cannot be read or restored safely, or None. Every HEAD path is checked part by
+    part: a symlink anywhere could send a read or a write outside the repository, and a file where a folder
+    should be, or the reverse, could not be restored. HEAD itself may hold no symlink and no two paths that
+    differ only in letter case, which the trees written from it would merge."""
+    links = sorted(p for p, (mode, _) in head.items() if mode == "120000")
+    if links:
+        return f"HEAD has symlinks: {', '.join(links[:5])}"
+    seen = {}
+    for path in head:
+        parts = path.split("/")
+        for depth in range(1, len(parts) + 1):
+            name = "/".join(parts[:depth])
+            if seen.setdefault(name.casefold(), name) != name:
+                return f"HEAD has paths that differ only in letter case: {seen[name.casefold()]}, {name}"
+    for path in head:
+        parts = path.split("/")
+        for depth in range(1, len(parts) + 1):
+            here = repo.joinpath(*parts[:depth])
+            if here.is_symlink():
+                return f"{'/'.join(parts[:depth])} is a symlink in the working tree"
+            if depth < len(parts) and here.exists() and not here.is_dir():
+                return f"{'/'.join(parts[:depth])} is a file where HEAD has a folder"
+            if depth == len(parts) and here.is_dir():
+                return f"{path} is a folder where HEAD has a file"
+            if not here.exists():
+                break
+    return None
 
 
 def differences(repo, head, algorithm, paths):
@@ -204,8 +236,9 @@ def run(target, task_base, evidence_file, tools_project=profile.KIT):
         ["git", *SAFE, "-C", str(repo), "merge-base", "--is-ancestor", base, head_sha]).returncode == 0
     algorithm = git(repo, "rev-parse", "--show-object-format").strip() or "sha1"
     head, submodules = head_tree(repo)
-    tracked = differences(repo, head, algorithm, [p for p in head if p.startswith(prefix)])
-    outside = differences(repo, head, algorithm, [p for p in head if not p.startswith(prefix)])
+    unsafe = unsafe_paths(repo, head)
+    tracked = [] if unsafe else differences(repo, head, algorithm, [p for p in head if p.startswith(prefix)])
+    outside = [] if unsafe else differences(repo, head, algorithm, [p for p in head if not p.startswith(prefix)])
     skip = {evidence_file.resolve().relative_to(repo).as_posix()} if evidence_file.resolve().is_relative_to(repo) else set()
     listed = set(names(git(repo, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", prefix or ".")))
     staged_new = sorted(p for p in listed if p not in head and (repo / p).exists() and p not in skip
@@ -215,6 +248,7 @@ def run(target, task_base, evidence_file, tools_project=profile.KIT):
     blocked = ("the task base is not a commit before HEAD" if not is_ancestor else
                f"the repository has submodules, whose contents the gate cannot judge: {', '.join(submodules)}"
                if submodules else
+               f"the working tree cannot be judged safely: {unsafe}" if unsafe else
                f"tracked files outside the target differ from HEAD: {', '.join(p for _, p in outside)}" if outside else
                "there is no simplification to check" if not tracked and not added else "")
     if blocked:
