@@ -4,8 +4,10 @@ Usage: python3 -I hooks/design_gate.py   (reads the hook's JSON on stdin)
 
 Active only in a project that has `docs/tasks`. The active task is named in `docs/tasks/CURRENT`.
 Before that task's `STATE.json` records `design_approved`, an edit is allowed only inside the
-task's own dossier; any other edit inside the project is denied with exit code 2. This is L2:
-`disableAllHooks`, a local settings file, `--bare` or a shell write gets past it.
+task's own dossier; any other edit inside the project is denied with exit code 2, and the gate
+closes again once the task is merged. No call through these tools may change the approval entries
+of any `STATE.json`. This is L2: `disableAllHooks`, a local settings file, `--bare` or a shell write
+gets past it.
 
 The state rules here are also used by `scripts/verify.py` to check every dossier.
 """
@@ -83,12 +85,56 @@ def problems(state, task_id):
     return out
 
 
+OPEN = MAIN[MAIN.index("design_approved"):MAIN.index("merged")]
+
+
 def design_approved(state, task_id):
-    """True when the task may change files outside its dossier."""
+    """True when the task may change files outside its dossier: from design_approved until merged,
+    including a pause or changes_requested in that span."""
     if problems(state, task_id) or state["state"] == "cancelled":
         return False
+    main_state = None
+    for step in state["history"]:
+        main_state = step["to"] if step["to"] in MAIN else RESUME.get(step["to"], main_state)
     # problems() already refused any step into design_approved without its approval entry.
-    return any(step["to"] == "design_approved" for step in state["history"])
+    return main_state in OPEN
+
+
+def inside(path, base):
+    """Whether path is base or under it, judged by file identity, so a path spelled with other letter
+    case or Unicode form on a case-insensitive file system is still recognised."""
+    for p in (path, *path.parents):
+        try:
+            if os.path.samefile(p, base):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def approvals_in(text):
+    try:
+        data = json.loads(text)
+    except (TypeError, ValueError):
+        return None
+    return data.get("approvals") if isinstance(data, dict) else None
+
+
+def changes_approvals(tool_input, target):
+    """Whether this Edit or Write would change the approval entries of a STATE.json."""
+    try:
+        old = target.read_text()
+    except (OSError, ValueError):
+        old = ""
+    if isinstance(tool_input.get("content"), str):
+        new = tool_input["content"]
+    else:
+        a, b = tool_input.get("old_string"), tool_input.get("new_string")
+        if not isinstance(a, str) or not isinstance(b, str):
+            return False
+        new = old.replace(a, b) if tool_input.get("replace_all") else old.replace(a, b, 1)
+    after = approvals_in(new)
+    return after is not None and after != (approvals_in(old) or [])
 
 
 def decide(event, root):
@@ -101,14 +147,16 @@ def decide(event, root):
     if not isinstance(raw, str) or not raw:
         return "the design gate could not find the file this call changes"
     target = (root / raw).resolve()
-    if not target.is_relative_to(root):
+    if not inside(target, root):
         return None  # outside the project: the settings template's rules apply
+    if target.name.casefold() == "state.json" and inside(target, tasks) and changes_approvals(tool_input, target):
+        return "approval entries in STATE.json are written by a human, not through this tool (ADR-012)"
     current = tasks / "CURRENT"
     task_id = current.read_text().strip() if current.is_file() else ""
     if not TASK_ID.match(task_id):
         return "no active task: docs/tasks/CURRENT must name the task (ADR-012)"
     dossier = (tasks / task_id).resolve()
-    if target.is_relative_to(dossier):
+    if inside(target, dossier):
         return None
     try:
         state = json.loads((dossier / "STATE.json").read_text())
@@ -116,8 +164,8 @@ def decide(event, root):
         return f"{task_id}: STATE.json cannot be read ({error.__class__.__name__})"
     if design_approved(state, task_id):
         return None
-    return (f"{task_id} has no design_approved record, so only docs/tasks/{task_id}/ may change "
-            "(design gate, L2, ADR-012). A human records the approval in STATE.json.")
+    return (f"{task_id} is not between design_approved and merged, so only docs/tasks/{task_id}/ may "
+            "change (design gate, L2, ADR-012). A human records the approval in STATE.json.")
 
 
 def main():

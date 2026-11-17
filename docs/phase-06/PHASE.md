@@ -50,7 +50,7 @@ An entry in `STATE.json` is a claim that the agent could write itself; only the 
 | Item | Risk | Scope | Expires | Mitigation |
 |---|---|---|---|---|
 | B06-3 | Probe sessions run with the owner's Claude Code login, and the hook runs unsandboxed | The probe and hook, in a throwaway workspace under the scratchpad | When B06-3 is done | Expected outcomes written before the run; the hook is stdlib Python reviewed with the phase |
-| B06-3 | The gate is L2: `disableAllHooks`, a local settings file, a Bash write or a fail-open path gets past it | The design gate on every consumer | Until Phase 10 proves the host check | Stated in the ADR and in `docs/07`; the host check is the control that counts |
+| B06-3 | The gate is L2: `disableAllHooks`, a local settings file, a Bash write (including one that adds an approval entry) or a fail-open path gets past it | The design gate on every consumer | Until Phase 10 proves the host check | Stated in the ADR and in `docs/07`; the host check is the control that counts |
 
 ## Owner decisions
 

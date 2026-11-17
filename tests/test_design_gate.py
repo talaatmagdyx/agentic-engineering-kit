@@ -39,9 +39,51 @@ class DesignGate(unittest.TestCase):
         self.use("T-2")
         result = run_hook(self.project, self.src)
         self.assertEqual(result.returncode, 2)
-        self.assertIn("T-2 has no design_approved record", result.stderr)
+        self.assertIn("T-2 is not between design_approved and merged", result.stderr)
         for other in (self.project / "docs" / "tasks" / "T-1" / "x.md", self.project / "docs" / "tasks" / "CURRENT"):
             self.assertEqual(run_hook(self.project, other).returncode, 2, other)
+
+    def test_case_variant_of_the_project_path_is_still_gated(self):
+        self.use("T-2")
+        self.src.parent.mkdir()
+        self.src.write_text("x\n")
+        variant = pathlib.Path(str(self.src).swapcase())
+        if not variant.exists():
+            self.skipTest("case-sensitive file system")
+        self.assertEqual(run_hook(self.project, variant).returncode, 2)
+
+    def test_approval_entries_cannot_be_written_through_the_tools(self):
+        self.use("T-2")
+        state_file = self.project / "docs" / "tasks" / "T-2" / "STATE.json"
+        text = state_file.read_text()
+        entry = '"approvals": [{"token": "design_approved", "by": "a", "at": "b", "evidence": "c"}]'
+        forged = text.replace('"approvals": []', entry)
+        self.assertNotEqual(forged, text)
+        write = run_hook(self.project, state_file, tool_input={"file_path": str(state_file), "content": forged})
+        self.assertEqual(write.returncode, 2)
+        self.assertIn("written by a human", write.stderr)
+        edit = run_hook(self.project, state_file, tool_input={
+            "file_path": str(state_file), "old_string": '"approvals": []', "new_string": entry})
+        self.assertEqual(edit.returncode, 2)
+        lower = state_file.with_name("state.json")
+        self.assertEqual(run_hook(self.project, lower, tool_input={"file_path": str(lower), "content": forged}).returncode, 2)
+        new_task = self.project / "docs" / "tasks" / "T-9" / "STATE.json"
+        self.assertEqual(run_hook(self.project, new_task, tool_input={"file_path": str(new_task), "content": forged}).returncode, 2)
+        same = run_hook(self.project, state_file, tool_input={"file_path": str(state_file),
+                                                              "content": text.replace("2026", "2027")})
+        self.assertEqual(same.returncode, 0)
+
+    def test_merged_task_closes_the_gate(self):
+        self.use("T-1")
+        state_file = self.project / "docs" / "tasks" / "T-1" / "STATE.json"
+        state = json.loads(state_file.read_text())
+        state["approvals"].append({"token": "merge_approved", "by": "o", "at": "x", "evidence": "pr"})
+        for src, dst in (("draft_pr", "ci_verified"), ("ci_verified", "awaiting_merge_approval"),
+                         ("awaiting_merge_approval", "merged")):
+            state["history"].append({"from": src, "to": dst, "at": "x", "by": "o"})
+        state["state"] = "merged"
+        state_file.write_text(json.dumps(state))
+        self.assertEqual(run_hook(self.project, self.src).returncode, 2)
 
     def test_unapproved_task_may_edit_its_own_dossier(self):
         self.use("T-2")
