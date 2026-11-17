@@ -1,0 +1,41 @@
+# Phase 11 — Consumer bootstrap, pin and rollback
+
+- **Status:** in progress. Started 2026-11-18 under the owner's standing decision for Phases 08 to 12 (`docs/phase-08/PHASE.md`, "Owner decisions"), and the owner's "Apply all phases" (2026-11-18).
+- **Branch:** `phase-11-consumer`, from `main` at `3153ca9`.
+- **Design:** ADR-009 (one pinned revision, two channels) and `docs/09`, "Adoption model".
+
+## Plan
+
+| ID | Deliverable | Exit evidence |
+|---|---|---|
+| B11-4 | `scripts/consumer.py`, through `verify.py --install REV` and `--upgrade REV`: renders the kit's templates at revision REV (read from the kit's git objects, never its working tree) into the consumer: `.claude/settings.json` and `.github/workflows/aek-verify.yml`. It writes `aek.yaml` with `aek_revision` and `profile`, never `adoption_grade`. Each copy is stamped in `aek.copies.json` with the revision, the template's path and its SHA-256, and the copy's SHA-256. A file that already exists and is not a stamped copy is skipped and reported | Unit fixtures; an existing file is untouched and reported |
+| B11-1 | `verify.py --consumer-check --target DIR`: fails when `aek.yaml`'s `aek_revision` and the marketplace `ref` in `.claude/settings.json` differ, or a stamped copy has drifted from its stamp. The CI template runs it | In a throwaway repository, after an install both channels report the same SHA |
+| B11-2 | `--upgrade REV` replaces each unmodified stamped copy with the template at REV and reports a modified one; rollback is an upgrade to the earlier SHA | Upgrade and rollback recorded; the upgrade pull request is checked against the base branch's revision; a channel mismatch fails and a modified copy is reported; a first-adoption pull request runs no kit gate and is marked for human review |
+| B11-3 | `verify.py --uninstall --target DIR` removes the manifest, the stamps and each unmodified stamped copy, and reports a modified one | The application's tests pass before the install and after the uninstall |
+
+`probes/consumer_probe.py` runs B11-1 to B11-4 end to end in a throwaway repository.
+
+## Expected outcomes, written before any run
+
+The probe builds a throwaway consumer: a git repository with one module and one passing `unittest` test, plus an existing `.github/workflows/aek-verify.yml` it wrote itself. R1 is `main` at `3153ca9`, R2 is this phase's head.
+
+| Step | Action | Expected outcome |
+|---|---|---|
+| P1 | Run the application's tests | Pass |
+| P2 | `--install R1` | `.claude/settings.json` is written with `ref` R1; the existing workflow is untouched and reported as skipped; `aek.yaml` has `aek_revision: R1` and no `adoption_grade` |
+| P3 | `--consumer-check` | Pass: both channels report R1 (B11-1) |
+| P4 | Remove the probe's workflow, `--install R1` again | The workflow is now written and stamped; the stamped settings file is left as it is |
+| P5 | Edit the settings file's `ref` to another SHA, `--consumer-check` | Fail: the channels differ and the settings copy has drifted. Then restore it |
+| P6 | Commit R1 on `main`; on a branch edit the stamped workflow, then `--upgrade R2` | The settings file and `aek.yaml` move to R2; the edited workflow is reported as modified and left as it is; `--consumer-check` fails on that drift. Restore the workflow from R1's template and upgrade again: pass with R2 (upgrade) |
+| P7 | Run the template's "Kit revision and task from the base branch" step on the upgrade branch against `main` | It reads R1 from the base, not R2 from the pull request |
+| P8 | `--upgrade R1` | Every copy and both channels return to R1; `--consumer-check` passes (rollback) |
+| P9 | The same step against a base with no `aek.yaml` | Exits non-zero with "first adoption needs human review", before any kit gate |
+| P10 | `--uninstall`, then the application's tests | Kit files gone, the application's files unchanged, tests pass |
+
+Any difference fails the phase item it belongs to.
+
+## Deviations
+
+- **The manifest key is `aek_revision`, as approved** (`docs/09`, Phase 01). Phase 10 shipped `kit_revision` in `scripts/ci_checks.py` and the CI template; this phase renames it.
+- **The Claude channel is compared as data.** `--consumer-check` reads the marketplace `ref` from `.claude/settings.json`; it does not install the plugin. The real marketplace install check waits for the final release gate (Phase 04's deferred item).
+- **The CI template's first run on GitHub needs a consumer repository there**, which is an account change left to the owner; P7 and P9 run its shell step locally.
