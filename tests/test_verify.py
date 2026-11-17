@@ -125,11 +125,20 @@ class LockAndGradeChecks(unittest.TestCase):
             cache = repo / "tests" / "__pycache__"
             cache.mkdir(parents=True)
             (cache / "test_verify.cpython-312.pyc").write_bytes(b"not real bytecode")
+            hidden = repo / "tests" / "fixtures" / "__pycache__"
+            hidden.mkdir(parents=True)
+            (hidden / "__init__.cpython-312.pyc").write_bytes(b"not real bytecode")
+            (repo / "scripts").mkdir()
+            (repo / "scripts" / "loose.pyo").write_bytes(b"not real bytecode")
             subprocess.run(["git", "-C", tmp, "init", "-q"], check=True)
             subprocess.run(["git", "-C", tmp, "add", "-f", "."], check=True)
             self.assertEqual(
                 verify.check_tracked_bytecode(repo, []),
-                ["tests/__pycache__/test_verify.cpython-312.pyc: committed bytecode is not allowed"],
+                [
+                    "scripts/loose.pyo: committed bytecode is not allowed",
+                    "tests/__pycache__/test_verify.cpython-312.pyc: committed bytecode is not allowed",
+                    "tests/fixtures/__pycache__/__init__.cpython-312.pyc: committed bytecode is not allowed",
+                ],
             )
 
     def test_bytecode_check_fails_closed_outside_git(self):

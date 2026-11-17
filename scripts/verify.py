@@ -192,18 +192,22 @@ def check_import_paths(root, _files):
     return failures
 
 
+# The one committed bytecode file allowed: the shadowing fixture, which is never imported.
+BYTECODE_FIXTURES = {"tests/fixtures/shadowing/tests/tomllib.pyc"}
+
+
 def check_tracked_bytecode(root, _files):
     # Python runs a cached .pyc from __pycache__ in place of its source, so committed bytecode
     # could replace a test or a check without any visible source change. Local caches are
-    # untracked and therefore unaffected; the shadowing fixture is the one allowed exception.
+    # untracked and therefore unaffected.
     result = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, text=True)
     if result.returncode != 0:
         return ["cannot list tracked files with git, so committed bytecode cannot be ruled out"]
     failures = []
     for name in sorted(filter(None, result.stdout.split("\0"))):
-        parts = pathlib.PurePosixPath(name).parts
-        if "fixtures" in parts:
+        if name in BYTECODE_FIXTURES:
             continue
+        parts = pathlib.PurePosixPath(name).parts
         if "__pycache__" in parts or name.endswith((".pyc", ".pyo")):
             failures.append(f"{name}: committed bytecode is not allowed")
     return failures
