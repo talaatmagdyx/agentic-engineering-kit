@@ -20,7 +20,7 @@ KIT = pathlib.Path(__file__).resolve().parent.parent
 CLASSES = ["low", "medium", "high", "critical"]
 NO_HOOKS = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"]
 GRADE = re.compile(r"^adoption_grade:\s*(\S+)\s*(?:#.*)?$", re.M)
-REVISION = re.compile(r"^kit_revision:\s*([0-9a-f]{40})\s*(?:#.*)?$", re.M)
+REVISION = re.compile(r"^aek_revision:\s*\"?([0-9a-f]{40})\"?\s*(?:#.*)?$", re.M)
 DECLARED = re.compile(r"^- Risk:\s*(low|medium|high|critical)\b", re.M | re.I)
 
 

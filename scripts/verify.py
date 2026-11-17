@@ -180,7 +180,7 @@ def check_grade(root, _files):
 # ponytail: allowlist per folder; widen it when a new script or test helper is added.
 IMPORT_PATH_ALLOWLIST = {
     "tests": (re.compile(r"test_\w+\.py"), {"fixtures", "__pycache__"}),
-    "scripts": (re.compile(r"(verify|python_profile|simplifier_parity|review|ci_checks)\.py"), {"__pycache__"}),
+    "scripts": (re.compile(r"(verify|python_profile|simplifier_parity|review|ci_checks|consumer)\.py"), {"__pycache__"}),
 }
 
 
@@ -521,7 +521,23 @@ if __name__ == "__main__":
                         help="with --risk-floor: report the floor when no task is given instead of failing")
     parser.add_argument("--grade-check", action="store_true", help="check the adoption grade declared on --base-ref")
     parser.add_argument("--base-ref", help="with --grade-check: the base branch's ref, for example origin/main")
+    parser.add_argument("--install", metavar="REV", help="install, upgrade or roll back --target to kit revision REV")
+    parser.add_argument("--owner", help="with --install: the kit's GitHub owner, needed on the first install")
+    parser.add_argument("--consumer-check", action="store_true", help="check --target's channels and copied files")
+    parser.add_argument("--uninstall", action="store_true", help="remove the kit's files from --target")
     args = parser.parse_args()
+    if args.install or args.consumer_check or args.uninstall:
+        if not args.target:
+            parser.error("--install, --consumer-check and --uninstall need --target")
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+        import consumer  # pyright: ignore[reportMissingImports]
+        target = args.target.resolve()
+        if args.install:
+            code, lines = consumer.install(target, args.install, args.owner)
+        else:
+            code, lines = consumer.check(target) if args.consumer_check else consumer.uninstall(target)
+        print("\n".join(lines))
+        sys.exit(code)
     if args.risk_floor or args.grade_check:
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
         import ci_checks  # pyright: ignore[reportMissingImports]

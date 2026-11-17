@@ -125,7 +125,7 @@ class Grade(unittest.TestCase):
         self.assertEqual(ci_checks.check_grade(self.repo, "pr")[0], 0)
 
     def test_an_enforced_grade_needs_the_host_rules_it_claims(self):
-        commit(self.repo, {"aek.yaml": "adoption_grade: enforced\nkit_revision: " + "a" * 40 + "\n"})
+        commit(self.repo, {"aek.yaml": "adoption_grade: enforced\naek_revision: " + "a" * 40 + "\n"})
         self.assertIn("AEK_BRANCH", ci_checks.check_grade(self.repo, "main", lambda r, b: ENFORCED_RULES)[1])
         os.environ.update(GITHUB_REPOSITORY="owner/repo", AEK_BRANCH="main")
         try:

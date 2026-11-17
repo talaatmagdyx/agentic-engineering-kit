@@ -58,7 +58,7 @@ Because CI reads the revision from the base branch, an upgrade pull request is c
 
 A git submodule remains a fallback for offline pilots. An `aek` command line beyond one `verify` entry point is deferred until two consumers need it.
 
-## Consumer manifest (proposed, not implemented)
+## Consumer manifest
 
 ```yaml
 aek_revision: "<full 40-character commit SHA of the kit>"
@@ -67,6 +67,8 @@ adoption_grade: enforced   # declared by a human: enforced | advisory
 ```
 
 The manifest holds only what `verify` and CI read. Gate lists, review rounds and protected paths come from the pinned kit revision and from the host's configuration; they are not repeated here.
+
+From a checkout of the kit, `verify.py --install REV --owner OWNER --target DIR` writes `aek.yaml` without the grade, copies `.claude/settings.json` and `.github/workflows/aek-verify.yml` from the templates at REV, and stamps each copy in `aek.copies.json`. The same command with a newer or older SHA upgrades or rolls back. `--consumer-check --target DIR` fails on a channel mismatch or a drifted copy, and the CI template runs it. `--uninstall --target DIR` removes the manifest, the stamps and every unmodified copy, and reports a modified one.
 
 ## Claude Code adapter
 

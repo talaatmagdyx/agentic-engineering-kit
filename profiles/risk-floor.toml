@@ -11,7 +11,7 @@ paths = [".github/*", ".github/**", "bitbucket-pipelines.yml"]
 [[floor]]
 class = "high"
 reason = "policy files"
-paths = [".claude/*", ".claude/**", ".mcp.json", "AGENTS.md", "CLAUDE.md", "CODEOWNERS", "aek.yaml",
+paths = [".claude/*", ".claude/**", ".mcp.json", "AGENTS.md", "CLAUDE.md", "CODEOWNERS", "aek.yaml", "aek.copies.json",
          "*/AGENTS.md", "*/CLAUDE.md"]
 
 [[floor]]

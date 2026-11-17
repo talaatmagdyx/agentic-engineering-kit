@@ -41,8 +41,8 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           manifest="$(git show "origin/$BASE_REF:aek.yaml")" || { echo "no aek.yaml on $BASE_REF: first adoption needs human review" >&2; exit 1; }
-          revision="$(printf '%s\n' "$manifest" | sed -n 's/^kit_revision:[[:space:]]*\([0-9a-f]\{40\}\).*/\1/p')"
-          [ -n "$revision" ] || { echo "aek.yaml on $BASE_REF has no kit_revision" >&2; exit 1; }
+          revision="$(printf '%s\n' "$manifest" | sed -n 's/^aek_revision:[[:space:]]*"\{0,1\}\([0-9a-f]\{40\}\).*/\1/p')"
+          [ -n "$revision" ] || { echo "aek.yaml on $BASE_REF has no aek_revision" >&2; exit 1; }
           # The pull request names its task; a floor above low with no task fails the risk floor step.
           task="$(git show "HEAD:docs/tasks/CURRENT" 2>/dev/null | tr -d '[:space:]')"
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
@@ -91,6 +91,9 @@ jobs:
             [ -e "$ledger" ] || continue
             uv run --project .aek-kit python -P .aek-kit/scripts/verify.py --check-ledger "$ledger" --target . || exit 1
           done
+
+      - name: Channels and copied files (docs/09)
+        run: uv run --project .aek-kit python -P .aek-kit/scripts/verify.py --consumer-check --target .
 
       - name: Python profile (runs the pull request's tests, so last)
         run: |
