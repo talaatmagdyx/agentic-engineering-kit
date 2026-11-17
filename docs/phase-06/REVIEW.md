@@ -59,4 +59,4 @@ Recorded, not applied, so the approved commit stays final.
 
 ## Exit decision
 
-Pending the owner, together with acceptance of ADR-012.
+Given by the owner on 2026-11-17: "Accept and merge", in answer to whether ADR-012 is accepted, the Phase 06 exit is approved with its deviations, and the branch is pushed and merged. **Phase 06 is closed** and ADR-012 is accepted, which is B06-1's exit evidence. Acknowledged deviations: the hook ships in the kit plugin, not the settings template; the active task is named in a `CURRENT` file under `docs/tasks`; the gate applies to any file with a `docs/tasks` folder above it and to nothing else; the hook needs `python3`; the gate is L2 and nothing on this advisory repository's host enforces any token; with the plugin enabled in this repository, edits outside a dossier are denied because it has no `CURRENT`. The ADR's status line was changed after the approved commit to record this acceptance. `main` is fast-forwarded to this branch.

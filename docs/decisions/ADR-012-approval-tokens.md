@@ -1,6 +1,6 @@
 # ADR-012: Where each approval token is recorded, and what enforces it
 
-- **Status:** proposed, for the owner's acceptance at the Phase 06 exit gate. The owner chose the open options on 2026-11-17 (`docs/phase-06/PHASE.md`, "Owner decisions").
+- **Status:** accepted by the owner on 2026-11-17 at the Phase 06 exit gate ("Accept and merge"). The owner chose the open options on 2026-11-17 (`docs/phase-06/PHASE.md`, "Owner decisions").
 - **Date / owner / approver:** 2026-11-17 / project owner / project owner.
 - **Context and hard constraints:**
   - DC-03 fixes the five tokens and who may give each; `docs/05-workflow.md` left where they are recorded and what enforces them to Phase 06.
