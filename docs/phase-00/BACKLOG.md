@@ -7,7 +7,7 @@
 - **Deny and bypass tests:** the expected outcome of each attempt is written down before the test, including known gaps where the expected outcome is "not stopped locally". The phase fails when any outcome differs from what was written.
 - **Re-verification:** single-sourced facts (marked † in RESEARCH) are re-checked inside the first item that relies on them. The items below name them.
 
-## Phase 01 — Requirements, boundaries and threat model (proposed next)
+## Phase 01 — Requirements, boundaries and threat model (done; awaiting exit approval)
 
 Specification documents only: `README.md` and `docs/**`. No change to `CLAUDE.md`, agent files, skills or code.
 
@@ -33,7 +33,7 @@ Specification documents only: `README.md` and `docs/**`. No change to `CLAUDE.md
 | B02-5 | Third-party lock file with the pins from RESEARCH section 4 and from `docs/phase-01/PHASE.md`, and the `pin_type`, `min_host_version` and hooks/MCP/mods fields | DC-09 | `verify` rejects a malformed lock fixture |
 | B02-6 | Protect the default branch and the three path groups in DC-05 with whatever the chosen host and plan provide (RESEARCH 8.3). Declare the kit repository's own adoption grade. The kit repository is private on GitHub Free, where none of these protections exist, so it is declared advisory (`docs/01`) | DC-05 | Enforced host: a direct push to the default branch is rejected, a pull request with a failing required check cannot be merged, and a change to a protected path cannot merge without its owner's approval. Advisory host: the grade is declared and its consequences recorded |
 | B02-7 | Strict settings file for agents working on the kit itself: sandbox recipe, auto and bypass modes disabled | DC-14, DC-19 | An unsandboxed retry is refused, and a new session does not start in auto mode |
-| B02-8 | Agent identity for push model P2: a separate non-admin account or app with write access, unable to approve. Until it exists the owner pushes | DC-03 | Its push to the default branch is rejected and its approval does not count. The token is scoped to the one repository, stored outside it, and its rotation is recorded. The first part cannot be shown while the kit repository is private on GitHub Free; the owner decides at the Phase 01 exit gate whether to change the plan or accept that risk |
+| B02-8 | Agent identity for push model P2: a separate non-admin account or app with write access, unable to approve. Until it exists the owner pushes | DC-03 | Its push to the default branch is rejected and its approval does not count. The token mechanism is chosen and recorded: a GitHub App installation token limited to this repository, or a classic token of a machine account that is a collaborator on this repository alone. The token is stored outside the repository and its rotation is recorded. The first part cannot be shown while the kit repository is private on GitHub Free; the owner decides at the Phase 01 exit gate whether to change the plan or accept that risk |
 
 ## Phase 03 — Portable skills contract and validation
 
@@ -127,7 +127,7 @@ Specification documents only: `README.md` and `docs/**`. No change to `CLAUDE.md
 | ID | Item | Source | Exit evidence |
 |---|---|---|---|
 | B12-1 | Baseline against kit on the golden tasks, same commit snapshots | `docs/13` | Measured results |
-| B12-2 | Re-check RESEARCH 7.4 and the pins in `docs/phase-01/PHASE.md`. Evaluate the pilot candidates listed in `docs/03` (Superpowers, Matt Pocock skills, Karpathy guidelines, ECC, Ponytail 4.7.0) on the golden tasks; resolve U7 | DC-18 | Comparison and one adoption decision per capability |
+| B12-2 | Re-check RESEARCH 7.4 and the pins in `docs/phase-01/PHASE.md`. Evaluate the pilot candidates listed in `docs/03` (Superpowers, Matt Pocock skills, Karpathy guidelines, ECC, Ponytail at commit `6da37bf`) on the golden tasks; resolve U7 | DC-18 | Comparison and one adoption decision per capability |
 | B12-3 | Second representative project | NFR-05 | Portability report |
 
 ## Not building in the MVP

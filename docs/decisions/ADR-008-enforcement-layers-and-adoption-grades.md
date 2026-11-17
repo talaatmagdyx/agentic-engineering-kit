@@ -19,11 +19,12 @@
 - **Positive consequences:** the kit works on any plan; every claim is checkable; the route from advisory to enforced is explicit.
 - **Negative consequences and new risks:**
   - An advisory repository carries beta status and runs High or Critical tasks only with a per-task `risk_accepted` record and R3 review. Nothing on an advisory host enforces that restriction; it is L1.
-  - On the kit's own repository most Phase 02 work touches CI and policy files, which are High risk, so each such task needs the owner's `risk_accepted` record.
+  - On the kit's own repository most Phase 02 work touches CI configuration, policy files or gate definitions, which are High risk, so each such task needs the owner's `risk_accepted` record and R3 review, in the interim form until Phases 06 and 09 (`docs/07`).
+  - This relaxes the approved correction DC-05, which barred High and Critical tasks on an advisory repository outright.
   - The kit's own repository starts advisory.
   - The grade is self-declared. Nothing measures it, except where the host exposes its settings to `verify`, and the credential condition is true per workstation, not per repository.
   - A solo owner's credential is always an admin one, so enforced grade needs the agent to work without it.
-- **Data/contracts/migrations impact:** `aek.yaml` gains `adoption_grade`. `docs/07`, `docs/09`, `docs/13` and `docs/15` name layers.
+- **Data/contracts/migrations impact:** `aek.yaml` gains `adoption_grade`. `docs/07`, `docs/09`, `docs/13` and `docs/15` name layers. `docs/05` makes CI configuration, policy files and gate definitions High risk and states the advisory exception.
 - **Failure and rollback plan:** a repository found weaker than declared is re-declared advisory by its owner. Reverting this ADR restores the earlier wording only; it removes no control.
 - **Tests/evidence required:** deny fixtures B04-5, branch and path protection B02-6, bypass simulations B10-3, grade check B10-2.
 - **Revisit trigger:** managed settings become available to every consumer; a host changes what a plan can block; the kit repository's plan or visibility changes; unknowns U8 or U9 are answered.

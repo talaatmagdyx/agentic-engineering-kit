@@ -58,6 +58,7 @@ The reviewers are the kit's own tool-restricted roles (`docs/04`) on every code 
 - The reviewer always receives explicit base and head SHAs. An isolated worktree starts from the default branch, not from the change.
 - R2 runs with no project or user settings, hooks, MCP servers, environment or plugins, and takes its configuration from the pinned kit revision. User level matters: a plugin the developer installed for themselves would otherwise run inside the reviewer. Candidate mechanisms are `--bare`, an isolated `CLAUDE_CONFIG_DIR`, `disableAllHooks` and `--strict-mcp-config`. `--setting-sources user` alone is not enough, because it still loads user settings. Phase 09 proves the chosen mechanism with a fixture that plants hooks and plugins at both project and user level.
 - CI's risk-class floor selects the minimum level.
+- Until Phase 09 builds R2, R3 on the kit's own repository takes the interim form in `docs/07` (security exception process): a fresh-context reviewer with reading tools only, then the owner's approval.
 - No level is proof that a human reviewed the change. That is the human approval described under Evidence trust. With a single owner it is human review, not a second pair of eyes.
 
 ## Example verification command set (Python profile)
@@ -72,7 +73,7 @@ uv run lint-imports
 gitleaks dir .
 # dependency audit: OSV-Scanner against uv.lock (exact invocation verified in Phase 07)
 # where approved, with rule files stored in the repository:
-semgrep scan --config .semgrep/ --metrics=off .
+uv run semgrep scan --config .semgrep/ --metrics=off .
 ```
 
 Commands are **illustrative**; the final profile must lock versions, pin Semgrep rules, handle external access safely and reject missing required tools. `semgrep --config auto` may fetch remote rulepacks and must not be assumed offline/private. Semgrep's own registry rules may not be redistributed, so the kit ships none and consumers keep their rule files locally. `gitleaks detect` is deprecated in favour of `gitleaks dir` and `gitleaks git`. pip-audit does not read `uv.lock`; OSV-Scanner does.

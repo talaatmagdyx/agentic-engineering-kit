@@ -26,14 +26,14 @@ Each has the layer that addresses it and the backlog fixture (`docs/phase-00/BAC
 | Threat | Layer and control | Fixture |
 |---|---|---|
 | A plugin mod overrides deny rules or hook blocks | L2 only without managed settings: the lock audit rejects plugins that ship mods. Managed settings restore deny precedence for sessions signed in with a Team or Enterprise login (L3); a session on an API key counts as unmanaged | B04-5 |
-| Gate definitions are edited inside the pull request | L3 on an enforced host: owner review of gate-definition paths; kit gate definitions come from the pinned revision | B10-3 |
+| Gate definitions are edited inside the pull request | L3 on an enforced-grade repository: owner review of gate-definition paths; kit gate definitions come from the pinned revision | B10-3 |
 | Confused deputy: unsandboxed hooks, MCP servers or mods use the developer's SCM identity, including to approve the agent's own pull request | L3: branch protection, effective only if that identity has no admin, bypass or approval rights. L2: the agent pushes with its own identity; a dev container holds none of the developer's credentials | B02-8, B04-7, B10-3 |
 | A classifier replaces human confirmation | L2: the settings template disables auto mode and uses `ask` rules | B04-5 |
-| Forged or stale review ledger | CI detects a stale ledger through `reviewed_sha` (L3 on an enforced host). A fabricated ledger cannot be detected, so the ledger is never proof; the human approval is | B09-5 |
+| Forged or stale review ledger | CI detects a stale ledger through `reviewed_sha` (L3 on an enforced-grade repository). A fabricated ledger cannot be detected, so the ledger is never proof; the human approval is | B09-5 |
 | Headless reviewer run inside a hostile repository, or alongside the developer's own user-level hooks and plugins | L2: the reviewer runs with no project or user settings, hooks, MCP servers, environment or plugins | B09-4 |
-| A commit is pushed after the human approved | L3 on an enforced host: approvals are dismissed when new commits are pushed | B10-3 |
-| CI secrets are exposed when a pushed branch edits a workflow before review | L3 on an enforced host: secrets live in an environment limited to protected branches, which GitHub offers for private repositories only on Pro, Team or Enterprise. Elsewhere, including the kit's own repository, CI is given no secrets | B10-3 |
-| Theft or misuse of the agent identity's token | L2: the token is scoped to the one repository, stored outside it and rotated. L3 on an enforced host only: the identity has no admin, bypass or approval rights, and only approvals from code owners or default reviewers count. On the kit's own repository the identity's write access already lets it push to the default branch and merge | B02-8 |
+| A commit is pushed after the human approved | L3 on an enforced-grade repository: approvals are dismissed when new commits are pushed | B10-3 |
+| CI secrets are exposed when a pushed branch edits a workflow before review | L3 on an enforced-grade repository: secrets live in an environment limited to protected branches, which GitHub offers for private repositories only on Pro, Team or Enterprise. Elsewhere, including the kit's own repository, the owner configures CI with no secrets and keeps the automatic workflow token at its read-only default (L1) | B10-3 |
+| Theft or misuse of the agent identity's token | L2: the token reaches as few repositories as the host allows, is stored outside the repository and is rotated. On GitHub a fine-grained token cannot be used by a collaborator on another user's repository, so the identity uses either a GitHub App installation token limited to the repository, or a classic token of a machine account invited to this repository alone, whose reach is every repository that account can access. L3 on an enforced-grade repository only: the identity has no admin, bypass or approval rights, and only approvals from code owners or default reviewers count. On the kit's own repository the identity's write access already lets it push to the default branch and merge | B02-8 |
 | Exfiltration through WebFetch or a push to another remote | L2: `WebFetch` domain rules and the sandbox's network allowlist. MCP calls are not covered | B04-5 |
 | The agent edits local or user settings to weaken its own controls | L2: `.claude` is a protected path, so the write is prompted or classified. Only managed settings lock the keys | B04-5 |
 | The kit's own advisory repository is the root of trust for consumers' gate definitions | L1 process: a consumer pins a commit SHA it has reviewed and never adopts a kit revision automatically. L3 once the consumer's host requires review of `aek.yaml` | B10-3 (policy-file edit), B11-2 (upgrade pull request) |
@@ -82,7 +82,12 @@ Evidence for each statement is in `docs/phase-00/RESEARCH.md`, section 5.
 
 Owner files a risk, exact scope, expiry, mitigating control and approver; security reviewer may advise but cannot approve its own exception. The default on missing evidence is to block and escalate: L3 where `verify` is a required check on an enforced-grade repository, otherwise L1.
 
-On an advisory repository a High or Critical task runs only after the owner records a `risk_accepted` approval for that task through this process, and the task gets R3 review (`docs/08`). With a single owner the owner is the approver: the record makes the accepted risk explicit, not independent.
+On an advisory repository a High or Critical task runs only after the owner records a `risk_accepted` approval for that task through this process, and the task gets R3 review (`docs/08`). This rule is L1: nothing on an advisory host enforces it, and the agent can write the record and can reach the owner's credential, so the record is a claim, like the findings ledger. With a single owner the owner is the approver: the record makes the accepted risk explicit, not independent.
+
+Until Phase 06 defines where approvals are recorded and Phase 09 builds R2, the kit's own repository uses an interim form, also L1:
+
+- **Record:** the owner's `risk_accepted` entry in the current phase record (`docs/phase-NN/PHASE.md`), with scope and expiry, committed before the task starts.
+- **Review:** a fresh-context reviewer given reading tools only, on the exact commit, followed by the owner's approval of the pull request.
 
 ## Incident response
 

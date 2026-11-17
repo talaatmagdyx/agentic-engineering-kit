@@ -27,9 +27,9 @@ Limits on the CI channel described under Adoption model:
 - Bitbucket pipeline sharing is a Premium feature, works only inside one workspace, and pins to a branch or tag, not to a commit SHA.
 - The organisation-level required-workflows rule is documented for GitHub Enterprise only.
 
-Every repository declares one **adoption grade** in `aek.yaml`. The grade is a human attestation, not a measurement. The agent never writes it. CI reads the grade and the kit revision from the base branch, never from the pull request, and where the host exposes its settings `verify` compares them with the declaration. The credential condition is per workstation, so each developer attests it for their own environment.
+Every repository declares one **adoption grade** in `aek.yaml`. The grade is a human attestation, not a measurement. The agent is instructed never to write it (L1); on an enforced-grade repository `aek.yaml` is code-owned (L3). CI reads the grade and the kit revision from the base branch, never from the pull request, and where the host exposes its settings `verify` compares them with the declaration. The credential condition is per workstation, so each developer attests it for their own environment.
 
-- **Enforced:** the host blocks merges, dismisses approvals when new commits are pushed, protects all three path groups below, counts only approvals from code owners (GitHub) or default reviewers (Bitbucket), and no credential the agent can reach has admin, bypass or approval rights. The agent identity is neither a code owner nor a default reviewer.
+- **Enforced:** the host blocks merges, dismisses approvals when new commits are pushed, protects all three path groups below, counts only approvals from code owners (GitHub, with a human-owned `CODEOWNERS` entry for `*`) or default reviewers (Bitbucket), and no credential the agent can reach has admin, bypass or approval rights. The agent identity is neither a code owner nor a default reviewer.
 - **Advisory:** anything less. Advisory forces beta status and is recorded in evidence. It bars High and Critical tasks unless the owner records a `risk_accepted` approval for the task (`docs/07`, security exception process) and the task gets R3 review. Nothing on an advisory host enforces these consequences; they are L1 (`docs/07`).
 - `verify` fails when the grade is undeclared. That failure blocks a merge only where CI is a required check.
 
@@ -54,7 +54,7 @@ Other agents read the same `skills/` directories at the pinned revision.
 
 **Upgrade and rollback.** Set the new SHA in `aek.yaml` and in the marketplace entry. A copied file that still matches its recorded template hash is replaced with the template at the new revision; one the consumer has changed is reported and left for a human. `verify` fails when the two channels differ or a copied file has drifted.
 
-Because CI reads the revision from the base branch, an upgrade pull request is checked against the old revision, and the new one takes effect after merge. A first-adoption pull request has no `aek.yaml` on its base branch, so no kit gate runs on it; it needs human review like any policy change.
+Because CI reads the revision from the base branch, an upgrade pull request is checked against the old revision's gate definitions, and the new revision takes effect after merge. The channel and drift checks compare the pull request's own `aek.yaml`, marketplace entry and copied files with each other, as data, so a consistent upgrade passes them. A first-adoption pull request has no `aek.yaml` on its base branch, so no kit gate runs on it; it needs human review like any policy change.
 
 A git submodule remains a fallback for offline pilots. An `aek` command line beyond one `verify` entry point is deferred until two consumers need it.
 

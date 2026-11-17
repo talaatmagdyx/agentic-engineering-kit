@@ -122,4 +122,4 @@ ADR-001 to ADR-007 were checked against primary sources in Phase 00 (`docs/phase
 
 ## Key failure model
 
-External doc unavailable → mark source unverified and block API-critical changes; plugin absent → documented fallback, not silent skip; agent context lost → restore from repo task/evidence files; reviewer disagreement → bounded rounds then human; CI unavailable → merge is blocked on an enforced-grade repository; permission denied → stop instead of retrying with elevated privilege.
+External doc unavailable → mark source unverified and hold API-critical changes (L1: a skill instruction); plugin absent → documented fallback, not silent skip; agent context lost → restore from repo task/evidence files; reviewer disagreement → bounded rounds then human; CI unavailable → merge is blocked on an enforced-grade repository; permission denied → stop instead of retrying with elevated privilege.
