@@ -1,0 +1,40 @@
+# Phase 02 — Review outcome
+
+- **Approved commit:** `a124cdf286cc7fee5d11c798377608b77c31de8e`, approved by both reviewers in round 7 on 2026-11-17.
+- **Rule:** independent reviewers review until both approve the same commit (owner instruction, Phase 01). From round 7, further ways for a pull request to fake the test gate without visibly editing a test counted as low (owner decision recorded in `PHASE.md`).
+- **This file** is added after approval and changes no reviewed file.
+
+## Rounds
+
+| Round | Commit | Code and fidelity | Security | Medium findings that led to the next round |
+|---|---|---|---|---|
+| 1 | `8700796` | request changes | request changes | Link check fail-open; lock fields missing; two scope breaches unrecorded; shell writes bypassed the `ask` rules |
+| 2 | `c5c97bd` | request changes | request changes | Blank lock fields passed; a root `unittest.py` faked the test step |
+| 3 | `0c4c09c` | approve | request changes | A `tests/` module still shadowed the standard library |
+| 4 | `9c56213` | request changes | request changes | A package folder or `.pyc` still shadowed it; the record overstated what CI proves |
+| 5 | `6b189d5` | approve | request changes | Committed bytecode under `__pycache__` replaced the tests |
+| 6 | `936fdee` | request changes | request changes | The bytecode exemption covered every `fixtures` folder |
+| 7 | `a124cdf` | **approve** | **approve** | None |
+
+## Deferred low-severity notes
+
+Recorded, not applied, so the approved commit stays final.
+
+| From | File | Note |
+|---|---|---|
+| Code | `scripts/verify.py` | No test drops the `.pyc` suffix or the `__pycache__` branch alone; a loose `tests/x.pyc` case would cover it |
+| Code | `scripts/verify.py` | The `pin_type` type guard has no test |
+| Code | `scripts/verify.py` | A missing `git` or a non-UTF-8 file name raises an exception instead of a failure line; the run still exits non-zero |
+| Code | `scripts/verify.py` | Links are matched by regular expression: links inside code spans and fences are checked, and HTML links are not; nothing in the tree is affected |
+| Security | `third-party.lock.toml` | Ponytail's `permissions` omits the flag file and the status-line suggestion that `docs/03` discloses |
+| Security | `SECURITY.md` | "Contact the repository owner directly" names no channel |
+| Security | `.claude/settings.json` | `Bash(gh pr merge *)` does not cover a merge through `gh api`; default mode still prompts |
+| Security | `.claude/settings.json` | Force-push variants (`+ref`, `--force-with-lease`) are caught only by the `git push` ask rule |
+
+## Residual risks both reviewers named
+
+1. The sandbox, the shell write denials and the auto-mode block are not verified in a fresh session (owner checks in `PHASE.md`).
+2. `.claude/settings.local.json`, `--settings` and managed settings can loosen everything in the committed settings file.
+3. The network allowlist includes GitHub, and the owner's `gh` token is reachable, which is an exfiltration path.
+4. A passing CI run proves nothing against a hostile pull request on this advisory repository (accepted).
+5. The workflow and actionlint have not run on GitHub yet; their first run follows the push.
