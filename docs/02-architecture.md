@@ -115,10 +115,10 @@ ADR-001 to ADR-007 were checked against primary sources in Phase 00 (`docs/phase
 | 005 | Pin external plugins and skills to audited revisions | proposed | Confirmed. The mechanism is corrected in `docs/03`, Pinning rules |
 | 006 | Local-first MVP, no hosted orchestration | proposed | Confirmed. The tamper-resistant audit log moves post-MVP |
 | 007 | SCM-specific write adapters; the GitHub review plugin is not presumed compatible with Bitbucket | proposed | Confirmed. The review step is provider-neutral and host enforcement is graded (ADR-008) |
-| [008](decisions/ADR-008-enforcement-layers-and-adoption-grades.md) | Enforcement layers and adoption grades | proposed | New |
-| [009](decisions/ADR-009-pinned-revision-two-channels.md) | One pinned kit revision, two delivery channels | proposed | New |
-| [010](decisions/ADR-010-simplifier-engine.md) | The kit skill is the simplifier requirement | proposed | New |
-| [011](decisions/ADR-011-review-independence.md) | Review independence levels; human approval is the proof | proposed | New |
+| [008](decisions/ADR-008-enforcement-layers-and-adoption-grades.md) | Enforcement layers and adoption grades | accepted | New |
+| [009](decisions/ADR-009-pinned-revision-two-channels.md) | One pinned kit revision, two delivery channels | accepted | New |
+| [010](decisions/ADR-010-simplifier-engine.md) | The kit skill is the simplifier requirement | accepted | New |
+| [011](decisions/ADR-011-review-independence.md) | Review independence levels; human approval is the proof | accepted | New |
 
 ## Key failure model
 

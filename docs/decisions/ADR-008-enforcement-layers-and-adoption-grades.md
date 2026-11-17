@@ -1,7 +1,7 @@
 # ADR-008: Enforcement layers and adoption grades
 
-- **Status:** proposed. The underlying corrections (DC-04, DC-05) were approved by the owner on 2026-11-16.
-- **Date / owner / approver:** 2026-11-16 / project owner / project owner, pending the Phase 01 exit gate.
+- **Status:** accepted by the owner on 2026-11-17 at the Phase 01 exit gate. The underlying corrections (DC-04, DC-05) were approved by the owner on 2026-11-16.
+- **Date / owner / approver:** 2026-11-16 / project owner / project owner, approved 2026-11-17.
 - **Context and hard constraints:**
   - Claude Code's local controls are best effort by the vendor's own documentation: shell deny rules match command text, hooks fail open on timeout, the sandbox covers shell commands only, and without managed settings a plugin mod can approve what a deny rule refuses (`docs/phase-00/RESEARCH.md`, 5.2–5.5).
   - What a code host can block depends on its plan. Bitbucket Cloud without Premium only warns (RESEARCH 8).

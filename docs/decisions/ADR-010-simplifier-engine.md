@@ -1,7 +1,7 @@
 # ADR-010: The kit skill is the simplifier requirement
 
-- **Status:** proposed. The owner chose option B of DC-07 on 2026-11-16.
-- **Date / owner / approver:** 2026-11-16 / project owner / project owner, pending the Phase 01 exit gate.
+- **Status:** accepted by the owner on 2026-11-17 at the Phase 01 exit gate. The owner chose option B of DC-07 on 2026-11-16.
+- **Date / owner / approver:** 2026-11-16 / project owner / project owner, approved 2026-11-17.
 - **Context and hard constraints:**
   - The specification required the Anthropic `code-simplifier` plugin after every implementation change.
   - That plugin is one subagent prompt that hard-codes JavaScript and React conventions, triggers itself "without requiring explicit requests", restricts no tools, and cannot be pinned through the official marketplace (`docs/phase-00/RESEARCH.md`, 7.1, 5.8).

@@ -1,7 +1,7 @@
 # ADR-011: Review independence levels; human approval is the proof
 
-- **Status:** proposed. The underlying corrections (DC-02, DC-03, DC-06, DC-08, DC-12) were approved by the owner on 2026-11-16, with push model P2.
-- **Date / owner / approver:** 2026-11-16 / project owner / project owner, pending the Phase 01 exit gate.
+- **Status:** accepted by the owner on 2026-11-17 at the Phase 01 exit gate. The underlying corrections (DC-02, DC-03, DC-06, DC-08, DC-12) were approved by the owner on 2026-11-16, with push model P2.
+- **Date / owner / approver:** 2026-11-16 / project owner / project owner, approved 2026-11-17.
 - **Context and hard constraints:**
   - A subagent starts with a fresh context, but the author's session writes its brief, and an isolated worktree starts from the default branch (`docs/phase-00/RESEARCH.md`, 5.6, 5.9).
   - Review and evidence ledgers are written inside the agent's own write scope, and a committed ledger cannot contain its own commit SHA.

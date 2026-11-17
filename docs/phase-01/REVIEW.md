@@ -4,6 +4,18 @@
 - **Rule:** the owner's instruction that independent reviewers review until both agree (`PHASE.md`, owner decisions). Rounds 1 to 5 are recorded in `PHASE.md`, which is part of the approved commit and is not edited after approval.
 - **This file** is added after approval and changes no specification text.
 
+## Exit decision
+
+Given by the owner on 2026-11-17. **Phase 01 is closed.** Phase 02 has not been started.
+
+| Exit item (`PHASE.md`) | Decision |
+|---|---|
+| 1. Vision, acceptance criteria, ADR-008 to ADR-011 | Approved: "Appproved". The four ADRs are now `accepted` |
+| 2. Kit repository's risk on GitHub Free | Accepted: "accept risk". The repository stays private on GitHub Free at advisory grade; the agent identity can push to the default branch and merge its own pull requests, and B02-9 records that its limits cannot be shown |
+| 3. Per-task risk acceptance, relaxing DC-05 | Approved: "Approve the rule". High-risk tasks on the kit repository need the owner's `risk_accepted` entry and the interim R3 review (`docs/07`) |
+
+These are the only changes made after the approved commit: this section and the ADR status lines.
+
 ## Round 6
 
 | Reviewer | Verdict | Medium or higher findings |

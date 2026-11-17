@@ -1,7 +1,7 @@
 # ADR-009: One pinned kit revision, two delivery channels
 
-- **Status:** proposed. The underlying corrections (DC-09, DC-10, DC-13) were approved by the owner on 2026-11-16.
-- **Date / owner / approver:** 2026-11-16 / project owner / project owner, pending the Phase 01 exit gate.
+- **Status:** accepted by the owner on 2026-11-17 at the Phase 01 exit gate. The underlying corrections (DC-09, DC-10, DC-13) were approved by the owner on 2026-11-16.
+- **Date / owner / approver:** 2026-11-16 / project owner / project owner, approved 2026-11-17.
 - **Context and hard constraints:**
   - FR-01 and FR-12 require a pinned kit and a rollback. ADR-005 requires audited revisions.
   - Claude Code discovers skills only in `.claude/skills/` or inside a plugin, and a plugin entry can be pinned to a full commit SHA (`docs/phase-00/RESEARCH.md`, 5.7, 5.8).
