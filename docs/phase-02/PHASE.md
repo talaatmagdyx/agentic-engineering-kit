@@ -12,9 +12,24 @@
 ## Order
 
 1. **B02-1**, licence and project files. Low risk; done in `25e34df`.
-2. **B02-8**, the agent identity: a machine account (owner decision, 2026-11-17). The owner creates it; nothing High-risk starts before it exists.
-3. **B02-2 to B02-7**, the High-risk items, each on its own branch and pull request, each after its risk acceptance below is confirmed.
-4. **B02-9**, verify the identity's limits after B02-6. On GitHub Free this records that they cannot be shown.
+2. **B02-8**, the agent identity: **deferred** (owner decision, 2026-11-17, below).
+3. **B02-2 to B02-7**, the High-risk items, each in its own commit, after its risk acceptance below was confirmed.
+4. **B02-9**, verify the identity's limits: deferred with B02-8.
+
+## Owner decisions during Phase 02
+
+| Date | Question | Answer |
+|---|---|---|
+| 2026-11-17 | Start Phase 02? | "Yes start phase 2" |
+| 2026-11-17 | Which agent identity? | Machine account |
+| 2026-11-17 | How to confirm the risk acceptances? | "Confirm all six as drafted" |
+| 2026-11-17 | Machine account username | "Let's use same account now": the owner's own account is used instead, for now |
+
+What the last decision changes, until the agent identity exists:
+
+- **Pushes and pull requests come from the owner's account.** The agent still pushes only after the owner approves each push.
+- **The owner cannot approve these pull requests.** GitHub does not let an author approve their own pull request. The interim R3 review therefore ends with the owner's merge decision recorded in this file, not a GitHub approval. This departs from the B02-8-first ordering in `docs/phase-00/BACKLOG.md` and from push model P2 (`docs/05`). Both are L1 on this repository either way.
+- **B02-8 and B02-9 are deferred.** Phase 02 can still close; they are carried into a later phase or picked up when the owner creates the identity.
 
 ## Scope
 
@@ -24,7 +39,7 @@ B02-1 to B02-9 only. No skills, profiles, adapter plugin or consumer templates.
 
 Each entry is a `risk_accepted` approval under the security exception process (`docs/07`). It is L1: the agent can write this file and can reach the owner's credential, the interim reviewer loads the owner's user-level hooks and plugins, and the owner's approval is self-review of work the owner directed.
 
-**All six entries were confirmed by the owner on 2026-11-17.** A task still starts only after the agent identity (B02-8) exists.
+**All six entries were confirmed by the owner on 2026-11-17.** The interim R3 review ends with the owner's recorded merge decision while the owner's own account is used (above).
 
 | Item | Risk | Scope | Expiry | Mitigating control | Owner confirmation |
 |---|---|---|---|---|---|
