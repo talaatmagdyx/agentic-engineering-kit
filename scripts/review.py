@@ -86,7 +86,9 @@ def run_r2(repo, base, head, ledger_file, task_id=None, round_=1):
     result = subprocess.run(r2_command(claude), input=brief(repo, base, head, task_id), cwd=repo, capture_output=True,
                             text=True, timeout=TIMEOUT)
     try:
-        output = json.loads(result.stdout).get("structured_output")
+        reply = json.loads(result.stdout)
+        output = reply.get("structured_output")
+        denials = [d.get("tool_name") for d in reply.get("permission_denials") or []]
         jsonschema.validate(output, SCHEMA["$defs"]["reviewer_output"])
     except (ValueError, AttributeError, jsonschema.ValidationError):
         print(f"BLOCKED review r2: the reviewer returned no valid structured output (exit {result.returncode})")
@@ -94,7 +96,9 @@ def run_r2(repo, base, head, ledger_file, task_id=None, round_=1):
     written = ledger(output, base, head, "R2", round_, f"independent-review R2 on Claude Code {version}", task_id)
     jsonschema.validate(written, SCHEMA)
     ledger_file.write_text(json.dumps(written, indent=2) + "\n")
-    print(f"PASS    review r2: {written['verdict']}, {len(written['findings'])} findings, reviewed {head[:12]}")
+    # A denial means the reviewer tried something its reading tools may not do; it is reported, not hidden.
+    print(f"PASS    review r2: {written['verdict']}, {len(written['findings'])} findings, reviewed {head[:12]}, "
+          f"permission denials: {len(denials)} {sorted(set(denials))}")
     return 0
 
 
