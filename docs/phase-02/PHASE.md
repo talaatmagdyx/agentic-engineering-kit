@@ -56,13 +56,13 @@ Each entry is a `risk_accepted` approval under the security exception process (`
 |---|---|---|---|
 | B02-1 | `25e34df` | `LICENSE` is the apache.org text, sha256 `cfc7749b…3d30` | Done |
 | B02-2 | `a0cd982` | Same session: after the edit, the session loaded `AGENTS.md` through `CLAUDE.md`. **Not run:** a fresh session | Partly evidenced |
-| B02-3 | `9e3eb61` | `uv run python -m unittest discover -s tests`: lint, link and reference fixtures rejected, clean fixture passes; `scripts/verify.py` passes on the tree | Done |
+| B02-3 | `9e3eb61` | `uv run python -P -m unittest discover -s tests`: lint, link and reference fixtures rejected, clean fixture passes; `scripts/verify.py` passes on the tree | Done |
 | B02-4 | `b266b8c` | zizmor 1.32.0 `--persona=pedantic`: no findings, nothing suppressed. **Not run:** actionlint, and the workflow itself; both first run in CI after a push | Partly evidenced |
-| B02-5 | `12fe599` | All ten git pins re-resolved upstream on 2026-11-17; malformed-lock fixture rejected with four expected failures | Done |
+| B02-5 | `12fe599` | All ten git pins re-resolved upstream on 2026-11-17; malformed-lock fixture rejected; at the current commit the test asserts six specific failures among the thirteen the fixture produces | Done |
 | B02-6 | `5b28f14` | GitHub API: branch protection and rulesets answer "Upgrade to GitHub Pro or make this repository public to enable this feature."; grade fixture rejected | Done |
 | B02-7 | `24a589d` | Settings are valid JSON; `gh`, `git` and `uv` still work. **Not verified:** the session that wrote the file still ran unsandboxed, since it could read `~/.ssh` and reach `example.com`. A fresh session must confirm it | Not verified |
 | B02-8, B02-9 | — | Deferred by the owner | Deferred |
-| Review | — | — | Not started |
+| Review | — | Rounds 1 and 2 returned "request changes"; fixed in later commits (below) | In progress |
 | Human approval | — | — | Pending |
 
 Deviations from the item text, for the reviewers:
@@ -70,11 +70,14 @@ Deviations from the item text, for the reviewers:
 - The `verify` entry point was created with B02-3 rather than B02-4, because the lint and link checks are its first checks. B02-4 added the workflow that runs it.
 - B02-3 also changed formatting in existing documents where the lint required it: template titles whose `<placeholder>` rendered as an HTML tag, missing blank lines around template headings, one heading level in `docs/14`, and 89 bare URLs wrapped in `<…>` in `docs/03` and the Phase 00 and 01 records. A whitespace-insensitive diff shows the records changed by angle brackets only.
 - Two lint rules are disabled, with reasons in the commit: line length (prose paragraphs) and first-line heading (`CLAUDE.md` starts with the import).
-- `.claude/settings.json` guards CI, policy and gate-definition files at two levels, both L2. Edits through the agent's edit tools ask first (`ask` rules, including `scripts/**`, `tests/**`, `pyproject.toml` and `uv.lock`). Shell writes to the same paths are refused by the sandbox (`sandbox.filesystem.denyWrite`), because `ask` rules do not cover shell redirects or scripts. Neither holds against a local settings file or user settings, which outrank this file. One consequence: `uv lock` cannot run inside the sandbox, so dependency changes need a human.
+- `.claude/settings.json` guards CI, policy and gate-definition files at two levels, both L2. Edits through the agent's edit tools ask first (`ask` rules, including `scripts/**`, `tests/**`, `pyproject.toml` and `uv.lock`). Shell writes to the same paths are meant to be refused by the sandbox (`sandbox.filesystem.denyWrite`), because `ask` rules do not cover shell redirects or scripts; this is not yet verified (owner check 5). Neither holds against `.claude/settings.local.json`, `--settings` or managed settings, which outrank this file. One consequence: `uv lock` cannot run inside the sandbox, so dependency changes need a human.
 - `docs/07` says the template carries `Edit` **deny** rules for these paths. The file uses `ask` rules instead, so the owner can approve a change in the moment, plus sandbox write denials. This is a deliberate departure, recorded here.
 - **B02-4 went beyond its risk-acceptance scope** ("One workflow file and the first `verify` entry point"): it also added zizmor 1.32.0 to `pyproject.toml` and `uv.lock`.
 - **B02-6 went beyond its mitigating control** ("Only the declaration is changed"): it also added the `check_grade` check and its tests to the gate code.
 - The lock names the docs/03 field `commit_or_version` as `pin`; for a git pin it also serves as the docs/12 integrity check.
+- The round-1 fix added three lock rules no item asked for: unknown fields are rejected; a git pin's `source_url` must be `https://github.com/<name>`, which a git pin hosted elsewhere would fail; and any upstream that ships a mod fails unless its status is `rejected`, because the lock has no field to record docs/07's by-name approval yet.
+- The workflow runs Python with `-P`, so a file in the repository root cannot shadow a standard-library module. Without it, a root `unittest.py` made the test step pass without running any test (reproduced locally, then removed).
+- The workflow pins uv 0.13.8, released 2026-11-12, five days before it was chosen; the Phase 02 tools otherwise follow the two-week rule used for pymarkdownlnt.
 
 Checks for the owner to run in a **new** session started in this repository, to settle B02-2 and B02-7:
 

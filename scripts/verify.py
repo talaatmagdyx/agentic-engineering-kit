@@ -1,6 +1,6 @@
 """Deterministic checks for the kit repository.
 
-Usage: uv run python scripts/verify.py [--root PATH]
+Usage: uv run python -P scripts/verify.py [--root PATH]
 
 Exit code 0 when every check passes, 1 when any check fails. A check that cannot run
 (for example a missing tool) fails; it is never reported as passing.
@@ -88,20 +88,28 @@ STATUSES = {"adopted", "approved-pilot", "pilot", "reference", "deferred", "reje
 PIN_FORMATS = {"git-sha": re.compile(r"[0-9a-f]{40}"), "sha256": re.compile(r"[0-9a-f]{64}")}
 
 
+MAY_BE_EMPTY = {"pin", "min_host_version"}
+
+
 def lock_entry_failures(entry):
-    label = entry.get("name", "unnamed entry")
+    name = entry.get("name")
+    label = name if isinstance(name, str) and name.strip() else "unnamed entry"
     failures = []
     for field, kind in LOCK_FIELDS.items():
         value = entry.get(field)
         # A TOML datetime is a datetime.date subclass; the field must be a plain date.
         if value is None or type(value) is not kind:
             failures.append(f"{label}: {field} missing or not {kind.__name__}")
+        elif kind is str and field not in MAY_BE_EMPTY and not value.strip():
+            failures.append(f"{label}: {field} is blank")
     for field in sorted(set(entry) - set(LOCK_FIELDS) - OPTIONAL_FIELDS):
         failures.append(f"{label}: unknown field {field}")
-    if entry.get("status") not in STATUSES:
-        failures.append(f"{label}: unknown status {entry.get('status')!r}")
-    if entry.get("ships_mods") is True and entry.get("status") != "rejected":
-        failures.append(f"{label}: ships a mod, so it must be rejected unless approved by name (docs/07)")
+    status = entry.get("status")
+    if not isinstance(status, str) or status not in STATUSES:
+        failures.append(f"{label}: unknown status {status!r}")
+    if entry.get("ships_mods") is True and status != "rejected":
+        # docs/07 allows a by-name approval; the lock has no field for one yet, so any mod fails.
+        failures.append(f"{label}: ships a mod, so its status must be rejected (no by-name approval is recorded)")
     pin_type, pin = entry.get("pin_type"), entry.get("pin", "")
     if pin_type == "hosted-service":
         if pin or not str(entry.get("endpoint", "")).startswith("https://"):
@@ -126,7 +134,8 @@ def check_lock(root, _files):
         lock = tomllib.loads(path.read_text())
     except tomllib.TOMLDecodeError as error:
         return [f"{LOCK_FILE}: {error}"]
-    if lock.get("schema_version") != 1:
+    version = lock.get("schema_version")
+    if type(version) is not int or version != 1:
         return [f"{LOCK_FILE}: schema_version must be 1"]
     entries = lock.get("upstream", [])
     if not isinstance(entries, list) or not entries:
@@ -137,9 +146,11 @@ def check_lock(root, _files):
             failures.append(f"{LOCK_FILE}: entry {index} is not a table")
             continue
         failures += lock_entry_failures(entry)
-        if entry.get("name") in seen:
-            failures.append(f"{entry.get('name')}: duplicate entry")
-        seen.add(entry.get("name"))
+        name = entry.get("name")
+        if isinstance(name, str):
+            if name in seen:
+                failures.append(f"{name}: duplicate entry")
+            seen.add(name)
     return failures
 
 

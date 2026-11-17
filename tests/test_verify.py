@@ -1,6 +1,6 @@
 """Each `verify` check must reject its failing fixture and accept the clean one.
 
-Run: uv run python -m unittest discover -s tests
+Run: uv run python -P -m unittest discover -s tests
 """
 import pathlib
 import sys
@@ -73,7 +73,20 @@ class LockAndGradeChecks(unittest.TestCase):
         entry.update(ships_mods=True, extra="x")
         failures = verify.lock_entry_failures(entry)
         self.assertIn("example/repo: unknown field extra", failures)
-        self.assertIn("example/repo: ships a mod, so it must be rejected unless approved by name (docs/07)", failures)
+        self.assertIn("example/repo: ships a mod, so its status must be rejected (no by-name approval is recorded)", failures)
+
+    def test_lock_rejects_blank_fields_wrong_types_and_list_values(self):
+        entry = verify.tomllib.loads((FIXTURES / "clean" / "third-party.lock.toml").read_text())["upstream"][0]
+        entry.update(permissions="", reviewer=" ", status=["pilot"],
+                     last_evaluated=verify.datetime.datetime(2026, 11, 17, 9, 0))
+        failures = verify.lock_entry_failures(entry)
+        self.assertIn("example/repo: permissions is blank", failures)
+        self.assertIn("example/repo: reviewer is blank", failures)
+        self.assertIn("example/repo: unknown status ['pilot']", failures)
+        self.assertIn("example/repo: last_evaluated missing or not date", failures)
+
+    def test_lock_rejects_boolean_schema_version(self, tmp=FIXTURES / "lock-bool-schema"):
+        self.assertEqual(verify.check_lock(tmp, []), ["third-party.lock.toml: schema_version must be 1"])
 
     def test_lock_missing_file_fails(self):
         self.assertEqual(verify.check_lock(FIXTURES / "broken-link", []), ["third-party.lock.toml is missing"])
