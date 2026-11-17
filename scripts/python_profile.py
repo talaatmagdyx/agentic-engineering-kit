@@ -32,6 +32,8 @@ SCHEMA = KIT / "schemas" / "evidence.schema.json"
 # As GRADE in verify.py, which this module cannot import: verify.py runs as __main__ and loads this lazily.
 GRADE = re.compile(r"^adoption_grade:\s*(enforced|advisory)\s*(?:#.*)?$", re.M)
 HOME = str(pathlib.Path.home())
+STREAM_HEAD = b"aek secrets stream\n"
+SCANNED = re.compile(rb"scanned ~(\d+) bytes")
 
 
 def gates(target, tools_project, lock_root, files, sources, no_baseline):
@@ -49,10 +51,11 @@ def gates(target, tools_project, lock_root, files, sources, no_baseline):
         # The locked interpreter, so basedpyright never runs a `.venv/bin/python` it finds in the target.
         ("types", "basedpyright", ["basedpyright", "--outputjson", "--pythonpath", str(tools_project / ".venv" / "bin" / "python"),
                                    "--baselinefile", no_baseline, *files], True, False),
-        # Fed every text file in scope on stdin, from a folder outside the target: `gitleaks dir` would skip
+        # Fed every regular file in scope on stdin, from a folder outside the target: `gitleaks dir` would skip
         # paths on its default allowlist (venv/lib/, site-packages/, vendor/, node_modules/ and more) and read
         # the target's own .gitleaks.toml.
-        ("secrets", "gitleaks", ["gitleaks", "stdin", "--no-banner", "--redact", "--exit-code", "1"], False, False),
+        ("secrets", "gitleaks", ["gitleaks", "stdin", "--no-banner", "--no-color", "--redact", "--exit-code", "1"],
+         False, False),
         ("dependency audit", "osv-scanner", ["osv-scanner", "scan", "source", "--lockfile", str(lock)], False, False),
         ("static analysis", "semgrep",
          ["semgrep", "scan", "--config", str(KIT / "profiles" / "python" / "semgrep"), "--metrics=off",
@@ -104,7 +107,9 @@ def text_in_scope(target):
         paths = [p for p in target.rglob("*") if not {".venv", ".git"} & set(p.relative_to(target).parts)]
     # ponytail: one stream in memory; stream it in chunks if targets grow to hundreds of megabytes.
     texts = [p.read_bytes() for p in sorted(paths) if p.is_file() and not p.is_symlink()]
-    return b"\n".join(texts), len(texts)
+    # A fixed text line first: Gitleaks reads a stream that starts with an archive's magic bytes as that
+    # archive, and then scans nothing.
+    return STREAM_HEAD + b"\n".join(texts), len(texts)
 
 
 def stubbed(files):
@@ -213,6 +218,9 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
             if tool in ("basedpyright", "semgrep") and count != expected:
                 status, exit_code = "blocked", None
                 note = f"{tool} checked {count} of {expected} files in scope (exit {result.returncode})"
+            elif tool == "gitleaks" and int((SCANNED.search(output) or [0, b"0"])[1]) < len(stream):
+                status, exit_code = "blocked", None
+                note = f"gitleaks scanned less than the {len(stream)} bytes it was given (exit {result.returncode})"
             elif tool == "import-linter" and status == "pass" and contracts_checked(output) == 0:
                 status, exit_code = "blocked", None
                 note = "import-linter found no contracts, so nothing was checked"

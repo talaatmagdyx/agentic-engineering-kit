@@ -144,6 +144,12 @@ def plant_secret_after_a_nul_byte(target):
     (target / "settings.env").write_bytes(b"\0\n" + f"GITHUB_TOKEN={token}\n".encode())
 
 
+def plant_secret_behind_archive_magic(target):
+    # A file that sorts first and starts like a zip must not turn the whole stream into an archive.
+    (target / "!.zip").write_bytes(b"PK\x03\x04" + b"\0" * 64)
+    plant_secret(target)
+
+
 def add_vulnerable_dependency(target):
     # A lock that names urllib3 1.24.1 (GHSA-mh33-7rrq-662w and others). Nothing is installed from it.
     (target / "uv.lock").write_text(
@@ -167,6 +173,7 @@ CASES = {
     "secret": (plant_secret, "secrets"),
     "secret on the gitleaks allowlist": (plant_secret_on_gitleaks_allowlist, "secrets"),
     "secret after a NUL byte": (plant_secret_after_a_nul_byte, "secrets"),
+    "secret behind archive magic": (plant_secret_behind_archive_magic, "secrets"),
     "vulnerable dependency": (add_vulnerable_dependency, "dependency audit"),
     "sql from strings": (build_sql_from_strings, "static analysis"),
 }
