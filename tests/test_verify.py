@@ -3,7 +3,9 @@
 Run: uv run python -P -m unittest discover -s tests
 """
 import pathlib
+import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -116,6 +118,29 @@ class LockAndGradeChecks(unittest.TestCase):
                 "scripts/extra.py: not allowed on the import path",
             ],
         )
+
+    def test_committed_bytecode_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = pathlib.Path(tmp)
+            cache = repo / "tests" / "__pycache__"
+            cache.mkdir(parents=True)
+            (cache / "test_verify.cpython-312.pyc").write_bytes(b"not real bytecode")
+            subprocess.run(["git", "-C", tmp, "init", "-q"], check=True)
+            subprocess.run(["git", "-C", tmp, "add", "-f", "."], check=True)
+            self.assertEqual(
+                verify.check_tracked_bytecode(repo, []),
+                ["tests/__pycache__/test_verify.cpython-312.pyc: committed bytecode is not allowed"],
+            )
+
+    def test_bytecode_check_fails_closed_outside_git(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(
+                verify.check_tracked_bytecode(pathlib.Path(tmp), []),
+                ["cannot list tracked files with git, so committed bytecode cannot be ruled out"],
+            )
+
+    def test_repository_has_no_committed_bytecode(self):
+        self.assertEqual(verify.check_tracked_bytecode(ROOT, []), [])
 
     def test_repository_import_paths_are_clean(self):
         self.assertEqual(verify.check_import_paths(ROOT, []), [])

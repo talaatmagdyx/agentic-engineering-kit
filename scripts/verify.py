@@ -192,6 +192,23 @@ def check_import_paths(root, _files):
     return failures
 
 
+def check_tracked_bytecode(root, _files):
+    # Python runs a cached .pyc from __pycache__ in place of its source, so committed bytecode
+    # could replace a test or a check without any visible source change. Local caches are
+    # untracked and therefore unaffected; the shadowing fixture is the one allowed exception.
+    result = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, text=True)
+    if result.returncode != 0:
+        return ["cannot list tracked files with git, so committed bytecode cannot be ruled out"]
+    failures = []
+    for name in sorted(filter(None, result.stdout.split("\0"))):
+        parts = pathlib.PurePosixPath(name).parts
+        if "fixtures" in parts:
+            continue
+        if "__pycache__" in parts or name.endswith((".pyc", ".pyo")):
+            failures.append(f"{name}: committed bytecode is not allowed")
+    return failures
+
+
 CHECKS = [
     ("markdown lint", check_lint),
     ("relative links", check_links),
@@ -199,6 +216,7 @@ CHECKS = [
     ("third-party lock", check_lock),
     ("adoption grade", check_grade),
     ("import path contents", check_import_paths),
+    ("committed bytecode", check_tracked_bytecode),
 ]
 
 
