@@ -28,6 +28,7 @@
 - **Negative consequences and new risks:**
   - The design gate is L2: `disableAllHooks`, `.claude/settings.local.json`, `--bare` or a shell write gets past it. A shell write can also add an approval entry, rewind a task's history to reopen the gate, or remove `docs/tasks`, which turns the gate off.
   - Once a task is approved, the agent can point `CURRENT` at another approved, unmerged task.
+  - History steps are claims the agent can append through its tools; only the approval entries are protected. A step into `design_approved`, `draft_pr`, `merged` or `released` still needs its approval entry, and nothing appended after `merged` reopens the gate.
   - On this advisory repository nothing on the host enforces any token.
   - A fail-closed hook that breaks stops all edits until it is fixed.
 - **Data/contracts/migrations impact:** `STATE.json` is a new contract (B06-2): the state, the transition history and the approval entries. `docs/05-workflow.md` points here.

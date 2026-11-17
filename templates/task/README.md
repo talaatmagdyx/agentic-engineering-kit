@@ -18,7 +18,7 @@ Create each file when its step starts; only `TASK.md` and `STATE.json` must exis
 ## `STATE.json`
 
 - `state` is one of the states in `docs/05-workflow.md`, and equals the last `to` in `history`.
-- `history` starts with `{"from": null, "to": "draft", ...}`; every later step starts from the previous `to` and is an allowed transition. A pause (`blocked`, `escalated`) resumes to the state it was entered from; `changes_requested` returns to `implementing`.
+- `history` starts with `{"from": null, "to": "draft", ...}`; every later step starts from the previous `to` and is an allowed transition. A pause (`blocked`, `escalated`) resumes to the state it was entered from; `changes_requested` is entered from a state after `implementing` and before `merged`, and returns to `implementing`.
 - `approvals` holds entries `{"token", "by", "at", "evidence"}`. Entering `design_approved`, `draft_pr`, `merged` or `released` needs the matching `design_approved`, `push_approved`, `merge_approved` or `release_approved` entry.
 - **Only a human writes an approval entry**, in an editor, not through the agent: the design-gate hook refuses an Edit or Write that changes the approvals or rewrites earlier history (L2), though a shell write is not caught (L1). Through the agent's tools the history only grows. For `design_approved` the evidence names the commit of the approved `DESIGN.md`, and the design pull request is merged by a human, which is the host check (ADR-012).
 

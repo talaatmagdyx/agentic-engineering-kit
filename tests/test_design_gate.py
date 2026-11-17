@@ -16,7 +16,8 @@ VALID = ROOT / "tests" / "fixtures" / "dossiers-valid" / "docs" / "tasks"
 
 
 def run_hook(project, path, **extra):
-    event = {"tool_name": "Edit", "tool_input": {"file_path": str(path)}, "cwd": str(project), **extra}
+    event = {"tool_input": {"file_path": str(path)}, "cwd": str(project), **extra}
+    event.setdefault("tool_name", "Write" if "content" in event["tool_input"] else "Edit")
     return subprocess.run([sys.executable, "-I", str(HOOK)], input=json.dumps(event), capture_output=True,
                           text=True, env={"CLAUDE_PROJECT_DIR": str(project)})
 
@@ -85,10 +86,20 @@ class DesignGate(unittest.TestCase):
             "not unique": {"old_string": '"2026-11-17"', "new_string": '"2026-11-18"'},
             "no edit fields": {},
             "invalid result": {"content": "{"},
+            "dollar in new_string": {"old_string": '"T-2"', "new_string": '"$&"'},
         }
         for name, extra in cases.items():
             result = run_hook(self.project, state_file, tool_input={"file_path": str(state_file), **extra})
             self.assertEqual(result.returncode, 2, name)
+        text = state_file.read_text()
+        decoy = {"file_path": str(state_file), "content": text, "old_string": '"approvals": []',
+                 "new_string": '"approvals": [{"token": "design_approved", "by": "a", "at": "b", "evidence": "c"}]'}
+        for tool in ("Edit", "Write", "NotebookEdit"):
+            self.assertEqual(run_hook(self.project, state_file, tool_name=tool, tool_input=decoy).returncode, 2, tool)
+        plain = {"file_path": str(state_file), "content": text}
+        self.assertEqual(run_hook(self.project, state_file, tool_name="Edit", tool_input=plain).returncode, 2)
+        self.assertEqual(run_hook(self.project, state_file, tool_name="NotebookEdit",
+                                  tool_input={"notebook_path": str(state_file), "new_source": "x"}).returncode, 2)
 
     def test_history_cannot_be_rewound_through_the_tools(self):
         self.use("T-1")
@@ -111,6 +122,13 @@ class DesignGate(unittest.TestCase):
         state["state"] = "merged"
         state_file.write_text(json.dumps(state))
         self.assertEqual(run_hook(self.project, self.src).returncode, 2)
+        # Appending a step after merged, by any route, does not reopen it.
+        for dst in ("changes_requested", "blocked"):
+            reopened = json.loads(json.dumps(state))
+            reopened["history"].append({"from": "merged", "to": dst, "at": "x", "by": "agent"})
+            reopened["state"] = dst
+            state_file.write_text(json.dumps(reopened))
+            self.assertEqual(run_hook(self.project, self.src).returncode, 2, dst)
 
     def test_unapproved_task_may_edit_its_own_dossier(self):
         self.use("T-2")

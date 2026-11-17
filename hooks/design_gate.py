@@ -41,7 +41,7 @@ def allowed(src, dst, resume_to):
     if src in PAUSES:
         return dst == resume_to
     if dst == "changes_requested":
-        return src in MAIN and MAIN.index(src) > MAIN.index("implementing")
+        return src in MAIN and MAIN.index("implementing") < MAIN.index(src) < MAIN.index("merged")
     if src in RESUME:
         return dst == RESUME[src]
     return src in MAIN and dst in MAIN and MAIN.index(dst) == MAIN.index(src) + 1
@@ -93,6 +93,8 @@ def design_approved(state, task_id):
     including a pause or changes_requested in that span."""
     if problems(state, task_id) or state["state"] == "cancelled":
         return False
+    if any(step["to"] == "merged" for step in state["history"]):
+        return False  # once merged, no later step reopens the gate
     main_state = None
     for step in state["history"]:
         main_state = step["to"] if step["to"] in MAIN else RESUME.get(step["to"], main_state)
@@ -124,7 +126,11 @@ def parsed_record(text):
     return data["approvals"], data["history"]
 
 
-def state_edit_problem(tool_input, target):
+WRITE_FIELDS = {"file_path", "content"}
+EDIT_FIELDS = {"file_path", "old_string", "new_string", "replace_all"}
+
+
+def state_edit_problem(tool_name, tool_input, target):
     """Why an Edit or Write of a STATE.json is refused, or None. Through these tools the approval
     entries never change and the history only grows; anything the hook cannot simulate exactly is
     refused."""
@@ -133,16 +139,18 @@ def state_edit_problem(tool_input, target):
         old = "" if new_file else target.read_text()
     except (OSError, ValueError):
         return "STATE.json cannot be read, so a human repairs it"
-    if isinstance(tool_input.get("content"), str):
+    a, b = tool_input.get("old_string"), tool_input.get("new_string")
+    if tool_name == "Write" and set(tool_input) <= WRITE_FIELDS and isinstance(tool_input.get("content"), str):
         new = tool_input["content"]
-    else:
-        a, b = tool_input.get("old_string"), tool_input.get("new_string")
-        if not isinstance(a, str) or not isinstance(b, str) or not a:
-            return "a STATE.json change must be a Write or an Edit with old_string and new_string"
+    elif tool_name == "Edit" and set(tool_input) <= EDIT_FIELDS and isinstance(a, str) and isinstance(b, str) and a:
         count = old.count(a)
         if count == 0 or (count > 1 and not tool_input.get("replace_all")):
             return "old_string must match STATE.json exactly, once unless replace_all is set"
+        if "$" in b:
+            return "new_string for STATE.json must not contain `$`, which a replace could expand"
         new = old.replace(a, b)
+    else:
+        return "a STATE.json change must be a plain Write (content) or Edit (old_string, new_string)"
     after, before = parsed_record(new), ([], []) if new_file else parsed_record(old)
     if after is None:
         return "the new STATE.json must be valid JSON with approvals and history lists"
@@ -168,7 +176,7 @@ def decide(event, root):
     if not inside(target, root):
         return None  # outside the project: the settings template's rules apply
     if target.name.casefold() == "state.json" and inside(target, tasks):
-        problem = state_edit_problem(tool_input, target)
+        problem = state_edit_problem(event.get("tool_name"), tool_input, target)
         if problem:
             return problem
     current = tasks / "CURRENT"

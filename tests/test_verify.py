@@ -284,6 +284,7 @@ class DossierChecks(unittest.TestCase):
                 "docs/tasks/MISMATCH/STATE.json: state is 'implementing', but the history ends in 'design_proposed'",
                 "docs/tasks/NO-APPROVAL/STATE.json: history 3: entering design_approved needs a design_approved approval entry",
                 "docs/tasks/NO-TASK-MD: missing TASK.md",
+                "docs/tasks/REOPEN/STATE.json: history 21: merged -> changes_requested is not an allowed transition",
                 "docs/tasks/SKIP/STATE.json: history 1: draft -> design_approved is not an allowed transition",
                 "docs/tasks/UNKNOWN/STATE.json: history 1: draft -> coding is not an allowed transition",
                 "docs/tasks/CURRENT does not name a dossier",
