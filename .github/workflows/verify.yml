@@ -29,6 +29,14 @@ jobs:
           version: "0.13.8"
           enable-cache: false
 
+      - name: Lock matches a fresh resolution from PyPI
+        # Catches a hand-edited uv.lock whose own dates or sources lie: re-resolving under the
+        # same exclude-newer cutoff must change nothing. It runs before anything from the lock is installed.
+        run: |
+          out=$(uv lock --dry-run --upgrade 2>&1)
+          echo "$out"
+          grep -q "No lockfile changes detected" <<< "$out"
+
       - name: Install locked tools
         run: uv sync --locked
 
@@ -37,14 +45,6 @@ jobs:
 
       - name: Repository checks
         run: uv run python -P scripts/verify.py
-
-      - name: Lock matches a fresh resolution from PyPI
-        # Catches a hand-edited uv.lock whose own dates or sources lie: re-resolving under the
-        # same exclude-newer cutoff must change nothing.
-        run: |
-          out=$(uv lock --dry-run --upgrade 2>&1)
-          echo "$out"
-          grep -q "No lockfile changes detected" <<< "$out"
 
       - name: Workflow lint (actionlint 1.7.12, checksum verified)
         run: |

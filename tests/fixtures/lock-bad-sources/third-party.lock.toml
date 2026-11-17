@@ -1,0 +1,20 @@
+schema_version = 1
+
+[[upstream]]
+name = "example/repo"
+source_url = "https://github.com/example/repo"
+pin_type = "git-sha"
+pin = "2222222222222222222222222222222222222222"
+license = "MIT"
+status = "reference"
+scope = "fixture"
+permissions = "none"
+attribution = "none"
+evaluation_id = "fixture"
+reviewer = "fixture"
+ships_hooks = false
+ships_mcp = false
+ships_mods = false
+min_host_version = ""
+owner = "fixture"
+last_evaluated = 2026-11-17

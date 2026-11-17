@@ -200,6 +200,8 @@ class SkillChecks(unittest.TestCase):
                 "undated 1.0: a registry file has no valid upload-time",
                 "direct-url 1.0: source ['url'] is not allowed",
                 "moved-git 0.1.0: git source does not match its pin in third-party.lock.toml",
+                "other-index 1.0: registry https://example.invalid/simple is not PyPI",
+                "other-index 1.0: files not served from files.pythonhosted.org",
             ],
         )
 

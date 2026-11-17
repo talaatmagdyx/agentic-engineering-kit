@@ -16,7 +16,8 @@ dev = [
 [tool.uv]
 required-version = ">=0.12"
 # Two-week rule: `uv lock` resolves no package uploaded after this date; verify checks the dates
-# uv.lock records and CI re-resolves it from PyPI. Git sources are pinned by SHA instead.
+# uv.lock records and admits only PyPI, and CI re-resolves the lock before installing it.
+# Git sources are pinned by SHA instead.
 # Move it forward deliberately, never to today.
 exclude-newer = "2026-11-03T00:00:00Z"
 package = false

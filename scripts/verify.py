@@ -276,6 +276,7 @@ def check_skills(root, _files):
     return failures
 
 
+PYPI, PYPI_FILES = "https://pypi.org/simple", "files.pythonhosted.org"
 GIT_REV = re.compile(r"#([0-9a-f]{40})$")
 
 
@@ -318,6 +319,11 @@ def check_lock_cooldown(root, _files):
         source = package.get("source", {})
         files = ([package["sdist"]] if "sdist" in package else []) + package.get("wheels", [])
         if "registry" in source:
+            if source["registry"] != PYPI:
+                failures.append(f"{label}: registry {source['registry']} is not PyPI")
+            hosts = {f.get("url", "").split("/")[2] if f.get("url", "").count("/") >= 3 else "" for f in files}
+            if hosts - {PYPI_FILES}:
+                failures.append(f"{label}: files not served from {PYPI_FILES}")
             times = [parse_utc(f.get("upload-time")) for f in files]
             if not files or None in times:
                 failures.append(f"{label}: a registry file has no valid upload-time")

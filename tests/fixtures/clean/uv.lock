@@ -9,4 +9,4 @@ exclude-newer = "2026-11-03T00:00:00Z"
 name = "ok-pkg"
 version = "1.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://example.invalid/ok-pkg-1.0.tar.gz", hash = "sha256:00", size = 1, upload-time = "2026-10-01T00:00:00Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/00/ok-pkg-1.0.tar.gz", hash = "sha256:00", size = 1, upload-time = "2026-10-01T00:00:00Z" }
