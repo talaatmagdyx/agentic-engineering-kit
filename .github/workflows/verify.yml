@@ -22,6 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
@@ -74,6 +75,18 @@ jobs:
 
       - name: Repository checks
         run: uv run python -P scripts/verify.py
+
+      - name: Adoption grade and risk floor
+        # As in templates/ci/github-verify.yml: the grade comes from the base (the pull request's base branch,
+        # or the commit before a push), never from the change itself.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$BASE_REF" ]; then base="origin/$BASE_REF"; elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then base="$BEFORE"; else base="HEAD~1"; fi
+          uv run python -P scripts/verify.py --grade-check --base-ref "$base"
+          uv run python -P scripts/verify.py --risk-floor "$base" HEAD
 
       - name: Workflow lint (actionlint 1.7.12, checksum verified)
         run: |

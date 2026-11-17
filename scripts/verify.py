@@ -3,6 +3,7 @@
 Usage: uv run python -P scripts/verify.py [--root PATH]
        uv run python -P scripts/verify.py --profile python --target DIR --evidence FILE
        uv run python -P scripts/verify.py --simplifier-parity TASK_BASE --target DIR --evidence FILE
+       uv run python -P scripts/verify.py --risk-floor BASE HEAD [--task ID] | --grade-check --base-ref REF
 
 Exit code 0 when every check passes, 1 when any check fails. A check that cannot run
 (for example a missing tool) fails; it is never reported as passing.
@@ -179,7 +180,7 @@ def check_grade(root, _files):
 # ponytail: allowlist per folder; widen it when a new script or test helper is added.
 IMPORT_PATH_ALLOWLIST = {
     "tests": (re.compile(r"test_\w+\.py"), {"fixtures", "__pycache__"}),
-    "scripts": (re.compile(r"(verify|python_profile|simplifier_parity|review)\.py"), {"__pycache__"}),
+    "scripts": (re.compile(r"(verify|python_profile|simplifier_parity|review|ci_checks)\.py"), {"__pycache__"}),
 }
 
 
@@ -515,7 +516,22 @@ if __name__ == "__main__":
     parser.add_argument("--ledger", type=pathlib.Path, help="with --review-r2: where to write the ledger")
     parser.add_argument("--round", type=int, default=1, help="with --review-r2: the review round")
     parser.add_argument("--check-ledger", type=pathlib.Path, metavar="FILE", help="check a review ledger against --target")
+    parser.add_argument("--risk-floor", nargs=2, metavar=("BASE", "HEAD"), help="check --task's declared risk against the paths changed")
+    parser.add_argument("--grade-check", action="store_true", help="check the adoption grade declared on --base-ref")
+    parser.add_argument("--base-ref", help="with --grade-check: the base branch's ref, for example origin/main")
     args = parser.parse_args()
+    if args.risk_floor or args.grade_check:
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+        import ci_checks  # pyright: ignore[reportMissingImports]
+        repo = (args.target or args.root).resolve()
+        if args.risk_floor:
+            code, line = ci_checks.check_risk(repo, *args.risk_floor, args.task)
+        elif not args.base_ref:
+            parser.error("--grade-check needs --base-ref")
+        else:
+            code, line = ci_checks.check_grade(repo, args.base_ref)
+        print(line)
+        sys.exit(code)
     if args.review_brief or args.review_r2 or args.check_ledger:
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
         import review  # pyright: ignore[reportMissingImports]

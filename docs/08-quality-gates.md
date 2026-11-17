@@ -27,7 +27,7 @@ Local `EVIDENCE.json` and `FINDINGS.json` are written inside the agent's own wri
 
 - CI re-runs every deterministic gate from a clean checkout of the head SHA and is the only source of `pass` for a protected check.
 - The proof that a human reviewed a change is an approval on the pull request by someone other than its author. AI review improves quality; it is never that proof. The approval counts only for the commit it was given on, so approvals must be dismissed when new commits are pushed. It is forgeable if the agent can reach a credential whose approval counts.
-- CI computes a minimum risk class from the changed paths, using a code-owned mapping. An agent may raise the class; the floor stops it going lower where CI is a required check on an enforced-grade repository.
+- CI computes a minimum risk class from the changed paths, using a code-owned mapping (`profiles/risk-floor.toml`, through `verify.py --risk-floor BASE HEAD --task ID`). An agent may raise the class; the floor stops it going lower where CI is a required check on an enforced-grade repository.
 - A findings ledger (`schemas/findings.schema.json`) records `reviewed_sha`. CI accepts it only if every later commit touches nothing but that task's own `FINDINGS*.json` or `EVIDENCE*.json`; the repository check "review ledgers" applies this to every `FINDINGS*.json` in a dossier, and `verify.py --check-ledger FILE` to one. From round 3, a ledger that does not approve needs a recorded human `escalation`, and an approval with an open blocker or high finding is rejected. These checks show a ledger is fresh and consistent, not that a review happened: anyone who can commit can write one, so the human approval stays the proof.
 - Signed provenance is post-MVP.
 

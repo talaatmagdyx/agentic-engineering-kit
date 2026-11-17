@@ -1,0 +1,92 @@
+# AEK consumer CI for GitHub (docs/08, docs/09; B10-1). Copy to .github/workflows/aek-verify.yml.
+#
+# The kit revision and the adoption grade are read from the BASE branch's aek.yaml, never from the pull
+# request, and the kit is checked out at that revision into .aek-kit: its scripts, schemas, Semgrep rules
+# and risk-floor map never come from the pull request. This workflow file itself does, so on an
+# enforced-grade repository `.github/**` must need a code owner's review (docs/09); without that a pull
+# request can edit its own gate. A first-adoption pull request has no aek.yaml on its base and fails here:
+# it needs human review like any policy change.
+#
+# Replace KIT_OWNER. A private kit needs a read-only token for the kit checkout (docs/09). Secrets are not
+# used anywhere else. Pinned to the same action SHAs as the kit's own CI.
+name: aek-verify
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aek-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Kit revision and task from the base branch
+        id: base
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          manifest="$(git show "origin/$BASE_REF:aek.yaml")" || { echo "no aek.yaml on $BASE_REF: first adoption needs human review" >&2; exit 1; }
+          revision="$(printf '%s\n' "$manifest" | sed -n 's/^kit_revision:[[:space:]]*\([0-9a-f]\{40\}\).*/\1/p')"
+          [ -n "$revision" ] || { echo "aek.yaml on $BASE_REF has no kit_revision" >&2; exit 1; }
+          task="$(git show "HEAD:docs/tasks/CURRENT" 2>/dev/null | tr -d '[:space:]')" || task=""
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          echo "task=$task" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: KIT_OWNER/agentic-engineering-kit
+          ref: ${{ steps.base.outputs.revision }}
+          path: .aek-kit
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.8"
+          enable-cache: false
+
+      - name: Kit tools (locked)
+        run: uv sync --locked --project .aek-kit
+
+      - name: Gitleaks 8.30.1 and OSV-Scanner 2.7.0 (checksum verified)
+        run: |
+          mkdir "$RUNNER_TEMP/profile-tools"
+          curl -fsSLo "$RUNNER_TEMP/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check --strict -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/profile-tools" gitleaks
+          curl -fsSLo "$RUNNER_TEMP/profile-tools/osv-scanner" https://github.com/google/osv-scanner/releases/download/v2.7.0/osv-scanner_linux_amd64
+          echo "160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b  $RUNNER_TEMP/profile-tools/osv-scanner" | sha256sum --check --strict -
+          chmod +x "$RUNNER_TEMP/profile-tools/osv-scanner"
+          echo "$RUNNER_TEMP/profile-tools" >> "$GITHUB_PATH"
+
+      - name: Adoption grade (base branch) and risk floor
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          TASK: ${{ steps.base.outputs.task }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          uv run --project .aek-kit python -P .aek-kit/scripts/verify.py --grade-check --base-ref "origin/$BASE_REF" --target .
+          uv run --project .aek-kit python -P .aek-kit/scripts/verify.py --risk-floor "origin/$BASE_REF" HEAD ${TASK:+--task "$TASK"} --target .
+
+      - name: Python profile
+        run: |
+          uv run --project .aek-kit python -P .aek-kit/scripts/verify.py --profile python --target . \
+            --tools-project .aek-kit --evidence "$RUNNER_TEMP/evidence.json"
+          cat "$RUNNER_TEMP/evidence.json"
+
+      - name: Review ledgers
+        run: |
+          for ledger in docs/tasks/*/FINDINGS*.json; do
+            [ -e "$ledger" ] || continue
+            uv run --project .aek-kit python -P .aek-kit/scripts/verify.py --check-ledger "$ledger" --target . || exit 1
+          done

@@ -1,0 +1,37 @@
+# The lowest risk class a change may declare, from the paths it touches (docs/05, docs/08).
+# Code-owned on an enforced-grade repository: an agent may raise a task's class, never lower it.
+# Patterns are fnmatch-style against paths from the repository root; the highest match wins.
+# A path matching nothing is `medium`, except documentation, which is `low`.
+
+[[floor]]
+class = "high"
+reason = "CI configuration"
+paths = [".github/*", ".github/**", "bitbucket-pipelines.yml"]
+
+[[floor]]
+class = "high"
+reason = "policy files"
+paths = [".claude/*", ".claude/**", ".mcp.json", "AGENTS.md", "CLAUDE.md", "CODEOWNERS", "aek.yaml",
+         "*/AGENTS.md", "*/CLAUDE.md"]
+
+[[floor]]
+class = "high"
+reason = "gate definitions (docs/09)"
+paths = ["ruff.toml", "*/ruff.toml", ".ruff.toml", "*/.ruff.toml", "pyrightconfig.json", "*/pyrightconfig.json",
+         ".importlinter", "*/.importlinter", "pyproject.toml", "*/pyproject.toml", "uv.lock", "*/uv.lock",
+         ".gitleaks.toml", "*/.gitleaks.toml", ".gitleaksignore", "*/.gitleaksignore", "osv-scanner.toml",
+         "*/osv-scanner.toml", ".semgrepignore", "*/.semgrepignore", ".gitignore", "*/.gitignore", "*.pyi",
+         "typings/*", "*/typings/*", ".basedpyright/*", "*/.basedpyright/*", "conftest.py", "*/conftest.py",
+         "pytest.ini", "*/pytest.ini", ".pytest.ini", "*/.pytest.ini", "pytest.toml", "*/pytest.toml",
+         ".pytest.toml", "*/.pytest.toml", "setup.cfg", "*/setup.cfg", "tox.ini", "*/tox.ini",
+         "third-party.lock.toml"]
+
+[[floor]]
+class = "high"
+reason = "database schema"
+paths = ["*/migrations/*", "migrations/*", "*.sql"]
+
+[[floor]]
+class = "low"
+reason = "documentation"
+paths = ["*.md", "docs/*", "docs/**"]

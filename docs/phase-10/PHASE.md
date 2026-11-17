@@ -78,6 +78,24 @@ On GitHub Free with a private repository there is no branch protection, ruleset 
 | The agent identity merging its own pull request | No agent identity exists (B02-8 deferred); the owner's credential can |
 | A pushed branch whose workflow reads CI secrets | The kit's workflow has no secrets (`docs/07`); a pushed workflow gets the default token's read access |
 
+## Evidence
+
+| Item | Evidence | State |
+|---|---|---|
+| B10-1 | `templates/ci/github-verify.yml` (zizmor: no findings): reads `kit_revision` and the task from the base branch, checks the kit out at that SHA into `.aek-kit`, installs its locked tools and the two checksum-pinned binaries, then runs the grade check, the risk floor, the Python profile and every ledger check from the kit's copy. The kit's own `.github/workflows/verify.yml` now also runs the grade check and the risk floor against the base of each push or pull request | Template done; CI evidence comes with this phase's run on `main` |
+| B10-2 | `profiles/risk-floor.toml` and `scripts/ci_checks.py`, through `verify.py --risk-floor` and `--grade-check`. `tests/test_ci_checks.py`: CI configuration, a gate definition, a migration and a policy file each raise the floor to high; a task declaring `low` for a CI change fails, and one declaring no class fails; a missing or invalid grade fails; with `enforced` on the base branch and `advisory` in the pull request, the check follows the base; an enforced grade fails when the host's rules lack an approving review, a code owner, a required check or the block on force pushes, or cannot be read | Done; the host comparison is tested with recorded rule sets, not against a live enforced repository |
+| B10-3 | Written above as the advisory grade's expected limits | Done as written limits; no live attempt (owner decision) |
+| B10-4 | `probes/secret_access_probe.py`, run 2 (evidence in `secret-access-run-2.json` beside this file): all 7 checks match. The sandbox denied listing `~/.ssh`, `~/.aws`, `~/.config/gh` and `~/.gnupg`; it did not cover `~/.kube`; a fake token in the environment and a fake secret in the repository's `.env` were both visible to the session | Done |
+| B10-5 | — | Deferred: needs a Bitbucket Premium consumer |
+
+## Deviations
+
+- **B10-4 run 1 was not judged**: its method for S1 to S4 could not tell a denied folder from an open one (see run 2's expected outcomes).
+- **B10-1 has no Bitbucket template**: B10-5 is deferred, and Bitbucket's pipeline definition comes from the source branch unless Premium's workspace dynamic pipelines are used.
+- **The grade check reads GitHub's branch rules (rulesets) only**, through `gh api repos/<repo>/rules/branches/<branch>`; classic branch protection settings are not read, so a repository protected only that way fails the check.
+- **The risk floor classes paths, not intent**: it cannot see that a code change touches authentication or money; those stay the author's and reviewer's call (docs/05), and the floor only stops a class going below what the paths show.
+- **The template's kit checkout of a private kit needs a token**, which the template leaves to the consumer.
+
 ## Open items carried in
 
 - B05-2's real Context7 query, the Phase 04 dev container and marketplace checks, and Phase 09's user-level R2 test wait for the final release gate.
