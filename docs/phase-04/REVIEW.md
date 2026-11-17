@@ -55,3 +55,7 @@ Recorded, not applied, so the approved commit stays final.
 3. In the dev container, review of the fetched commits is the only control on what the agent changes; a `.envrc`, `.gitmodules` or settings change approved in review runs on the host after checkout.
 4. VS Code's handling of credentials in the dev container, and the dev container CLI itself, were not run; the array-form `initializeCommand` and its variable substitution rest on the specification (U9).
 5. CI has not run at any Phase 04 commit; its first run follows the push.
+
+## Exit decision
+
+Given by the owner on 2026-11-17: "Yes push and merge", in answer to whether to push and whether the deviations are acknowledged and the exit approved. **Phase 04 is closed.** Acknowledged deviations: CI pins Claude Code 2.1.326 and fetches the platform binary instead of running `npm install`; the repository root is both plugin and marketplace, with one tolerated `CLAUDE.md` warning; the B04-5 method changed after runs 1 and 2 while the expected outcomes did not; the B04-7 recipe was redesigned well beyond its backlog line; and `.openidea/.gitignore` was committed in `c314c44`. `main` is fast-forwarded to this branch, which also brings in Phase 03.
