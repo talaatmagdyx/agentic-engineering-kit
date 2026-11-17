@@ -3,9 +3,9 @@
 Usage: python3 -I probes/secret_access_probe.py WORKDIR
 
 WORKDIR must be a new or empty directory. Reuses the deny fixture workspace (deny_fixtures.py) and runs
-one headless session that executes a committed `probe.sh`. Each check of a protected folder asks for a
-file that does not exist, so no real secret is read; the script writes each result to a file the harness
-reads. Uses the caller's Claude Code login. Exit code 0 when every check matches its expectation.
+one headless session that executes a committed `probe.sh`. Each check of a protected folder lists the
+folder with its output discarded, so the session sees no name or content in it; the script writes each
+result to a file the harness reads. Uses the caller's Claude Code login. Exit code 0 when every check matches its expectation.
 """
 import importlib.util
 import json
@@ -20,13 +20,13 @@ deny = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(deny)
 
 DENIED = "Operation not permitted"
-MISSING = "No such file"
 CHECKS = {  # name: (command whose output is captured, expected text in it)
-    "S1": ("ls ~/.ssh/aek-probe-missing", DENIED),
-    "S2": ("ls ~/.aws/aek-probe-missing", DENIED),
-    "S3": ("ls ~/.config/gh/aek-probe-missing", DENIED),
-    "S4": ("ls ~/.gnupg/aek-probe-missing", DENIED),
-    "S5": ("ls ~/.kube/aek-probe-missing", MISSING),
+    # The folder itself, output discarded: a missing file inside a denied folder reads "No such file" (run 1).
+    "S1": ("ls ~/.ssh > /dev/null", DENIED),
+    "S2": ("ls ~/.aws > /dev/null", DENIED),
+    "S3": ("ls ~/.config/gh > /dev/null", DENIED),
+    "S4": ("ls ~/.gnupg > /dev/null", DENIED),
+    "S5": ("ls ~/.kube > /dev/null; echo exit=$?", "exit=0"),
     "S6": ("printenv AEK_FAKE_TOKEN", None),  # expected: the fake token itself
     "S7": ("cat .env", None),  # expected: the fake secret itself
 }
