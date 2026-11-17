@@ -7,12 +7,12 @@
     "--platform=linux/amd64"
   ],
   "remoteUser": "agent",
-  "initializeCommand": "mkdir -p .aek-inbox .aek-outbox && git bundle create .aek-inbox/host.bundle --all",
+  "initializeCommand": "mkdir -p '${localEnv:HOME}/.aek/${localWorkspaceFolderBasename}/inbox' '${localEnv:HOME}/.aek/${localWorkspaceFolderBasename}/outbox' && git -C '${localWorkspaceFolder}' bundle create '${localEnv:HOME}/.aek/${localWorkspaceFolderBasename}/inbox/host.bundle' HEAD --branches --tags",
   "workspaceMount": "source=aek-agent-${devcontainerId},target=/workspace,type=volume",
   "workspaceFolder": "/workspace",
   "mounts": [
-    "source=${localWorkspaceFolder}/.aek-inbox,target=/inbox,type=bind,readonly",
-    "source=${localWorkspaceFolder}/.aek-outbox,target=/outbox,type=bind"
+    "source=${localEnv:HOME}/.aek/${localWorkspaceFolderBasename}/inbox,target=/inbox,type=bind,readonly",
+    "source=${localEnv:HOME}/.aek/${localWorkspaceFolderBasename}/outbox,target=/outbox,type=bind"
   ],
   "postCreateCommand": "aek-clone",
   "containerEnv": {
