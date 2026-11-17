@@ -45,6 +45,10 @@ Round 1 of the review found that the rendered workflow named the owner wrongly (
 
 Every other step as in run 1.
 
+## Run 2 outcome and expectations for run 3, written before it
+
+Run 2 (`consumer-run-2.json`, R2 `ec48fae`) matched nine steps. P5 shows DIFF: the check failed on the channel mismatch and on the changed settings file, as expected, but the probe's test still looked for run 1's message ("changed since it was copied"), which the round 1 fix replaced with "not the kit's copy". Run 3 changes only that string in the probe; the expectations are those of run 2.
+
 ## Evidence
 
 Run 1: `python3 -I probes/consumer_probe.py <work> 3153ca9 a95ba9c`, on 2026-11-18, evidence in `consumer-run-1.json` beside this file. All ten steps match.

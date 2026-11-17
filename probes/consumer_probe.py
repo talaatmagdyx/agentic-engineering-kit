@@ -99,7 +99,7 @@ def main(work, r1, r2):
     (app / SETTINGS).write_bytes(settings_before.replace(r1.encode(), b"0" * 40))
     code, lines = consumer.check(app)
     record("P5", "fail: channels differ and settings drifted", lines,
-           code == 1 and any("the channels differ" in x for x in lines) and any(f"{SETTINGS}: changed" in x for x in lines))
+           code == 1 and any("the channels differ" in x for x in lines) and any(f"{SETTINGS}: not the kit's copy" in x for x in lines))
     (app / SETTINGS).write_bytes(settings_before)
 
     git(app, "add", "-A")
