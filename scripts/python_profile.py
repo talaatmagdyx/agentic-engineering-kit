@@ -19,30 +19,32 @@ import jsonschema
 
 KIT = pathlib.Path(__file__).resolve().parent.parent
 SCHEMA = KIT / "schemas" / "evidence.schema.json"
+# As GRADE in verify.py, which this module cannot import: verify.py runs as __main__ and loads this lazily.
 GRADE = re.compile(r"^adoption_grade:\s*(enforced|advisory)\s*(?:#.*)?$", re.M)
+HOME = str(pathlib.Path.home())
 
 
 def gates(target, tools_project):
-    """(gate name, tool, argv) in run order. A tool given as a bare name is looked up in the locked
-    environment first, then on PATH."""
+    """(gate name, tool, argv, locked) in run order. A locked gate's program must come from the tools
+    project's locked environment, never from elsewhere on PATH."""
     lock = target / "uv.lock" if (target / "uv.lock").is_file() else tools_project / "uv.lock"
     return [
-        ("locked sync", "uv", ["uv", "sync", "--locked", "--project", str(tools_project)]),
-        ("lint", "ruff", ["ruff", "check", "--no-cache", "."]),
-        ("format", "ruff", ["ruff", "format", "--check", "--no-cache", "."]),
-        ("types", "basedpyright", ["basedpyright"]),
-        ("tests", "pytest", ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]),
-        ("import contracts", "import-linter", ["lint-imports", "--no-cache"]),
-        ("secrets", "gitleaks", ["gitleaks", "dir", ".", "--no-banner", "--redact", "--exit-code", "1"]),
-        ("dependency audit", "osv-scanner", ["osv-scanner", "scan", "source", "--lockfile", str(lock)]),
+        ("locked sync", "uv", ["uv", "sync", "--locked", "--project", str(tools_project)], False),
+        ("lint", "ruff", ["ruff", "check", "--no-cache", "."], True),
+        ("format", "ruff", ["ruff", "format", "--check", "--no-cache", "."], True),
+        ("types", "basedpyright", ["basedpyright"], True),
+        ("tests", "pytest", ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider"], True),
+        ("import contracts", "import-linter", ["lint-imports", "--no-cache"], True),
+        ("secrets", "gitleaks", ["gitleaks", "dir", ".", "--no-banner", "--redact", "--exit-code", "1"], False),
+        ("dependency audit", "osv-scanner", ["osv-scanner", "scan", "source", "--lockfile", str(lock)], False),
         ("static analysis", "semgrep",
          ["semgrep", "scan", "--config", str(KIT / "profiles" / "python" / "semgrep"), "--metrics=off",
-          "--disable-version-check", "--error", "--quiet", "."]),
+          "--disable-version-check", "--error", "--quiet", "."], True),
     ]
 
 
-# Gates whose tool must come from the locked environment, never from elsewhere on PATH.
-LOCKED = {"lint", "format", "types", "tests", "import contracts", "static analysis"}
+def redact(text):
+    return text.replace(HOME, "~")
 
 
 def now():
@@ -80,28 +82,26 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
            "SEMGREP_ENABLE_VERSION_CHECK": "0", "PYTHONDONTWRITEBYTECODE": "1"}
     shared = context(target, task_id)
     dirty = bool(git(target, "status", "--porcelain", "--", "."))
-    records, synced = [], True
-    for name, tool, argv in gates(target, tools_project):
-        program = str(bin_dir / argv[0]) if name in LOCKED else shutil.which(argv[0]) or ""
-        missing = not pathlib.Path(program).is_file()
+    records = []
+    for name, tool, argv, locked in gates(target, tools_project):
+        program = str(bin_dir / argv[0]) if locked else shutil.which(argv[0]) or ""
         started = now()
-        if name in LOCKED and not synced:
-            status, exit_code, digest, note = "blocked", None, None, "the locked sync failed, so the environment is not trusted"
-        elif missing:
-            status, exit_code, digest, note = "blocked", None, None, f"{argv[0]} is not installed"
+        exit_code = digest = None
+        if locked and records[0]["status"] != "pass":
+            status, note = "blocked", "the locked sync failed, so the environment is not trusted"
+        elif not pathlib.Path(program).is_file():
+            status, note = "blocked", f"{argv[0]} is not installed"
         else:
             result = subprocess.run([program, *argv[1:]], cwd=target, env=env, capture_output=True)
             output = result.stdout + result.stderr
             status = "pass" if result.returncode == 0 else "fail"
             exit_code, digest = result.returncode, hashlib.sha256(output).hexdigest()
             lines = [line for line in output.decode(errors="replace").splitlines() if line.strip()]
-            note = "" if status == "pass" or not lines else lines[-1].replace(str(pathlib.Path.home()), "~")[:200]
-        if name == "locked sync" and status != "pass":
-            synced = False
+            note = "" if status == "pass" or not lines else redact(lines[-1])[:200]
         if dirty:
-            note = f"{note}; uncommitted changes in the target".lstrip("; ")
+            note = "; ".join(filter(None, [note, "uncommitted changes in the target"]))
         completed = now()
-        records.append({**shared, "tool": tool, "command": " ".join(argv).replace(str(pathlib.Path.home()), "~"),
+        records.append({**shared, "tool": tool, "command": redact(" ".join(argv)),
                         "exit_code": exit_code, "started_at": started.isoformat(timespec="milliseconds"),
                         "completed_at": completed.isoformat(timespec="milliseconds"),
                         "artifact_sha256": digest, "status": status, "notes": note})
