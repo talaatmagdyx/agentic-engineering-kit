@@ -86,7 +86,7 @@ On an advisory repository a High or Critical task runs only after the owner reco
 
 Until Phase 06 defines where approvals are recorded and Phase 09 builds R2, the kit's own repository uses an interim form, also L1:
 
-- **Record:** the owner's `risk_accepted` entry in the current phase record (`docs/phase-NN/PHASE.md`), with scope and expiry, committed before the task starts.
+- **Record:** the owner's `risk_accepted` entry in the current phase's `PHASE.md` record under `docs/`, with scope and expiry, committed before the task starts.
 - **Review:** a fresh-context reviewer given reading tools only, on the exact commit, followed by the owner's approval of the pull request.
 
 ## Incident response

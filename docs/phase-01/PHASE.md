@@ -40,14 +40,15 @@ All are specification; none is implemented.
 | Evidence fields | `adoption_grade`, `profile` and `tool` added; this list is the single source | `docs/08` |
 | Adoption grade | A human attestation in `aek.yaml`; CI reads it and the kit revision from the base branch; `verify` fails when it is undeclared | `docs/09` |
 | Risk classes | CI configuration, policy files and gate definitions are High risk. On an advisory repository High and Critical tasks need a per-task `risk_accepted` record and R3 review | `docs/05`, `docs/07`, `docs/09` |
-| Human approval | Counts only for the commit it was given on; only approvals from code owners or default reviewers count on an enforced host | `docs/08`, `docs/09` |
+| Human approval | Counts only for the commit it was given on; only approvals from code owners or default reviewers count on an enforced-grade repository | `docs/08`, `docs/09` |
+| Review levels | R1, R2 and R3 selected by risk class; R2 runs with no project or user settings, hooks, MCP servers, environment or plugins; an interim R3 for the kit's own repository until Phase 09 | `docs/08`, ADR-011 |
 | Findings ledger | `reviewed_sha` added | `docs/08` |
 | Lock manifest | `pin_type`, `min_host_version`, hooks/MCP/mods flags added | `docs/03`, `docs/12` |
 | Requirements tables | "Enforcing layer" and "Evidence" columns added | `docs/15` |
 
 ## Tests
 
-Documents have no executable tests yet; Markdown lint arrives in Phase 02. A throwaway script ran six mechanical checks instead. It is not part of the repository, so **these results cannot be reproduced from the repository**; they are a statement of what was run. It was re-run after every fix commit, most recently on `0edd9bb`, with the output `files checked: 21  ADRs: 4  backlog items: 59` and `PASS`.
+Documents have no executable tests yet; Markdown lint arrives in Phase 02. A throwaway script ran six mechanical checks instead. It is not part of the repository, so **these results cannot be reproduced from the repository**; they are a statement of what was run. It is re-run after every fix commit and on each commit sent for review, and has passed each time; its last output was `files checked: 21  ADRs: 4  backlog items: 59` and `PASS`.
 
 | Check | Result |
 |---|---|
@@ -93,6 +94,8 @@ Documents have no executable tests yet; Markdown lint arrives in Phase 02. A thr
 | `77cbdf0` | Add four upstream candidates to the inventory as pilot candidates | Owner request |
 | `b1fb336` | Record the Phase 01 review outcome, owner decisions and new upstream pins | — |
 | `0edd9bb` | Apply the findings of the second Phase 01 review round | Review |
+| `704d450` | Record the second Phase 01 review round | — |
+| `1a85cba` | Apply the findings of the third Phase 01 review round | Review |
 
 ## Re-verification of code-host facts
 
@@ -207,6 +210,7 @@ Each round uses two new fresh-context reviewers on one commit. A reviewer approv
 |---|---|---|---|
 | 1 | `bc5c1ac` | request changes | request changes |
 | 2 | `b1fb336` | request changes | request changes |
+| 3 | `704d450` | request changes | request changes |
 
 ### Round 1
 
@@ -256,7 +260,22 @@ Two new reviewers examined commit `b1fb336`. Both returned "request changes". Of
 | S2-6 | Low | Two relaxations were not called out | Recorded below |
 | S2-7 | Low | Four threat rows cited fixtures that did not test them; the mechanism that stops a write collaborator's approval counting was not named | Fixed: `docs/07`, `docs/09`, B04-5, B02-8 |
 
-Two changes in Phase 01 relax earlier drafts, and are called out here as the security reviewer asked:
+### Round 3
+
+Two new reviewers examined commit `704d450`. Both returned "request changes", and both named the same medium defect. The security reviewer raised one more medium finding. Neither found a blocker or a high-severity defect.
+
+| ID | Severity | Finding | Disposition in commit `1a85cba` |
+|---|---|---|---|
+| A3-1, S3-1 | Medium | The round-2 rule needs R3 review and a `risk_accepted` record, which arrive only in Phases 09 and 06, so Phase 02 still could not meet it. The record also sat inside the agent's write scope, and gate definitions were missing from exit item 3 | Fixed: an interim record and interim R3 for the kit's own repository, both labelled L1 (`docs/07`, `docs/08`, ADR-008); exit item 3 rewritten |
+| S3-2 | Medium | A fine-grained token cannot be used by a collaborator on another user's repository (GitHub's documented gap, re-checked directly), so "scoped to the one repository" was not achievable as written | Fixed: `docs/07` names the two mechanisms; B02-8 records the choice |
+| A3-2, S3-3 | Low | The rule was worded three different ways | Fixed: `docs/05`, `docs/07`, ADR-008 |
+| A3-3 | Low | The upgrade checks were ambiguous about which `aek.yaml` they read | Fixed: `docs/09` |
+| A3-4 | Low | The rule relaxes the approved DC-05 without saying so | Recorded below and in ADR-008 |
+| A3-5, S3-4, S3-5 | Low | Leftovers without a layer, "enforced host" wording, the `CODEOWNERS` coverage behind "only approvals from code owners count", and stale details in BACKLOG, ADR-008 and this record | Fixed: `docs/02`, `04`, `07`, `08`, `09`, ADR-008, BACKLOG, this record |
+
+Changes in Phase 01 that relax earlier drafts or approved text, called out as the reviewers asked:
+
+- **DC-05, approved by the owner, barred High and Critical tasks on an advisory repository outright.** Phase 01 relaxes this: such a task may run with a per-task `risk_accepted` record and R3 review. Without the relaxation, most of Phase 02 could not run on the kit's own repository. It is exit decision 3.
 
 - ADR-011 no longer contains the rule "If the R2 hardening cannot be proven, Medium-risk work falls back to R3". No approved correction called for it. The same rule now sits in backlog item B09-4 as the outcome if the fixture fails.
 - `docs/06` no longer says the profile "never calls a globally installed tool". Non-Python tools are pinned by version and by the `sha256` of their release archive, and `verify` checks both.
@@ -290,6 +309,6 @@ Roadmap: "Human-approved vision, acceptance criteria and ADRs".
 
 1. Approve or reject the vision with the recorded owner decisions (`docs/01`), the acceptance criteria (`docs/15`), and ADR-008 to ADR-011.
 2. **The kit repository's risk.** While it is private on GitHub Free, the agent's machine account can push to the default branch and merge its own pull requests, and backlog item B02-8 cannot show that push being rejected. Choose one: accept that risk for the kit's own repository; move to GitHub Pro before B02-8, which adds protection the owner can still switch off; or make the repository public or move it to an organisation.
-3. **Per-task risk acceptance.** On the advisory kit repository, Phase 02 tasks that touch CI or policy files are High risk, so each needs the owner's `risk_accepted` record and R3 review. Approve this rule, or choose another way to run them.
+3. **Per-task risk acceptance, which relaxes the approved DC-05.** On the advisory kit repository, Phase 02 tasks that touch CI configuration, policy files or gate definitions (B02-2 to B02-7) are High risk. Each would need your `risk_accepted` entry in the Phase 02 record, with scope and expiry, before it starts, and an interim R3 review: a fresh-context reviewer with reading tools only, then your approval of the pull request. All of this is L1 on the kit repository. Approve the rule, or keep DC-05 as approved, which bars those tasks there.
 4. Phase 02 creates the license, lint, a first `verify` entry point and CI. It also needs things only the owner can do or authorise: creating the remote repository, the first push, and the agent's machine account.
 5. Still open: native Windows; where the kit lives so that other teams' repositories can use its CI gates (Phase 10).
