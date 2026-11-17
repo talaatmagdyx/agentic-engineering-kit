@@ -179,7 +179,7 @@ def check_grade(root, _files):
 # ponytail: allowlist per folder; widen it when a new script or test helper is added.
 IMPORT_PATH_ALLOWLIST = {
     "tests": (re.compile(r"test_\w+\.py"), {"fixtures", "__pycache__"}),
-    "scripts": (re.compile(r"(verify|python_profile|simplifier_parity)\.py"), {"__pycache__"}),
+    "scripts": (re.compile(r"(verify|python_profile|simplifier_parity|review)\.py"), {"__pycache__"}),
 }
 
 
@@ -451,6 +451,23 @@ def check_dossiers(root, _files):
     return failures
 
 
+def check_ledgers(root, _files):
+    """Every review ledger in a dossier must be one CI can accept (docs/08, B09-5)."""
+    ledgers = sorted((root / "docs" / "tasks").glob("*/FINDINGS*.json"))
+    if not ledgers:
+        return []
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import review  # pyright: ignore[reportMissingImports]
+    failures = []
+    for path in ledgers:
+        try:
+            problems = review.ledger_problems(root, json.loads(path.read_text()))
+        except ValueError as error:
+            problems = [f"not JSON ({error})"]
+        failures += [f"{path.relative_to(root)}: {p}" for p in problems]
+    return failures
+
+
 CHECKS = [
     ("markdown lint", check_lint),
     ("relative links", check_links),
@@ -464,6 +481,7 @@ CHECKS = [
     ("claude version and plugin", check_claude),
     ("dependency age", check_lock_cooldown),
     ("task dossiers", check_dossiers),
+    ("review ledgers", check_ledgers),
 ]
 
 
@@ -489,7 +507,24 @@ if __name__ == "__main__":
     parser.add_argument("--task", help="with --profile: the task dossier's ID")
     parser.add_argument("--simplifier-parity", metavar="TASK_BASE",
                         help="check the uncommitted simplification against the task that started at TASK_BASE")
+    parser.add_argument("--review-brief", nargs=2, metavar=("BASE", "HEAD"), help="print the R2 reviewer's brief")
+    parser.add_argument("--review-r2", nargs=2, metavar=("BASE", "HEAD"), help="run the R2 reviewer and write --ledger")
+    parser.add_argument("--ledger", type=pathlib.Path, help="with --review-r2: where to write the ledger")
+    parser.add_argument("--round", type=int, default=1, help="with --review-r2: the review round")
+    parser.add_argument("--check-ledger", type=pathlib.Path, metavar="FILE", help="check a review ledger against --target")
     args = parser.parse_args()
+    if args.review_brief or args.review_r2 or args.check_ledger:
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+        import review  # pyright: ignore[reportMissingImports]
+        repo = (args.target or args.root).resolve()
+        if args.review_brief:
+            print(review.brief(repo, *args.review_brief, args.task))
+            sys.exit(0)
+        if args.review_r2:
+            if not args.ledger:
+                parser.error("--review-r2 needs --ledger")
+            sys.exit(review.run_r2(repo, *args.review_r2, args.ledger, args.task, args.round))
+        sys.exit(review.check_ledger(repo, args.check_ledger))
     if args.simplifier_parity:
         if not args.target or not args.evidence:
             parser.error("--simplifier-parity needs --target and --evidence")
