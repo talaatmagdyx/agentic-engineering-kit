@@ -96,6 +96,8 @@ Documents have no executable tests yet; Markdown lint arrives in Phase 02. A thr
 | `0edd9bb` | Apply the findings of the second Phase 01 review round | Review |
 | `704d450` | Record the second Phase 01 review round | — |
 | `1a85cba` | Apply the findings of the third Phase 01 review round | Review |
+| `fbb8419` | Record the third Phase 01 review round and fix a placeholder path | — |
+| `a3c92df` | Apply the findings of the fourth Phase 01 review round | Review |
 
 ## Re-verification of code-host facts
 
@@ -211,6 +213,7 @@ Each round uses two new fresh-context reviewers on one commit. A reviewer approv
 | 1 | `bc5c1ac` | request changes | request changes |
 | 2 | `b1fb336` | request changes | request changes |
 | 3 | `704d450` | request changes | request changes |
+| 4 | `fbb8419` | request changes | request changes |
 
 ### Round 1
 
@@ -273,7 +276,24 @@ Two new reviewers examined commit `704d450`. Both returned "request changes", an
 | A3-4 | Low | The rule relaxes the approved DC-05 without saying so | Recorded below and in ADR-008 |
 | A3-5, S3-4, S3-5 | Low | Leftovers without a layer, "enforced host" wording, the `CODEOWNERS` coverage behind "only approvals from code owners count", and stale details in BACKLOG, ADR-008 and this record | Fixed: `docs/02`, `04`, `07`, `08`, `09`, ADR-008, BACKLOG, this record |
 
+### Round 4
+
+Two new reviewers examined commit `fbb8419`. Both returned "request changes" and both named the same single medium defect. Neither found a blocker or a high-severity defect.
+
+| ID | Severity | Finding | Disposition in commit `a3c92df` |
+|---|---|---|---|
+| A4-1, S4-1 | Medium | The interim review ended with the owner approving the pull request, but the agent identity came last in Phase 02, so the owner would author those pull requests and GitHub does not let an author approve | Fixed: B02-8 runs first in Phase 02 (BACKLOG, `docs/10`, `docs/07`) |
+| A4-2, S4-5 | Low | The interim reviewer lacks R2's isolation, and ADR-011 did not mention the interim | Fixed: `docs/07`, `docs/08`, ADR-011; listed as a relaxation below |
+| A4-3 | Low | Medium-risk work before Phase 09 had no stated review level | Fixed: R1 (`docs/08`) |
+| A4-4 | Low | The interim record omitted the risk and mitigating control | Fixed: `docs/07` |
+| A4-5, S4-3 | Low | A pushed workflow can raise the automatic token's permissions, so its default is not a control | Fixed: `docs/07` says "no secrets" is the only control |
+| S4-2 | Low | Exit item 3 did not restate the limits of the interim form | Fixed: exit item 3 |
+| S4-4 | Low | App tokens expire hourly and the private key is the long-lived secret; rotation is L1; both mechanisms can approve, so "unable to approve" means "approval does not count" | Fixed: `docs/05`, `docs/07`, B02-8 |
+| A4-6 | Low | Remaining "enforced host" and "enforced repository" wording, and one statement without a layer | Fixed: BACKLOG, `docs/05`, `docs/15` |
+
 Changes in Phase 01 that relax earlier drafts or approved text, called out as the reviewers asked:
+
+- **DC-12, approved by the owner, defines R3 as R2 plus a human reviewer.** Until Phase 09 the kit's own repository uses an interim R3 without R2's isolation from user-level hooks and plugins.
 
 - **DC-05, approved by the owner, barred High and Critical tasks on an advisory repository outright.** Phase 01 relaxes this: such a task may run with a per-task `risk_accepted` record and R3 review. Without the relaxation, most of Phase 02 could not run on the kit's own repository. It is exit decision 3.
 
@@ -309,6 +329,6 @@ Roadmap: "Human-approved vision, acceptance criteria and ADRs".
 
 1. Approve or reject the vision with the recorded owner decisions (`docs/01`), the acceptance criteria (`docs/15`), and ADR-008 to ADR-011.
 2. **The kit repository's risk.** While it is private on GitHub Free, the agent's machine account can push to the default branch and merge its own pull requests, and backlog item B02-8 cannot show that push being rejected. Choose one: accept that risk for the kit's own repository; move to GitHub Pro before B02-8, which adds protection the owner can still switch off; or make the repository public or move it to an organisation.
-3. **Per-task risk acceptance, which relaxes the approved DC-05.** On the advisory kit repository, Phase 02 tasks that touch CI configuration, policy files or gate definitions (B02-2 to B02-7) are High risk. Each would need your `risk_accepted` entry in the Phase 02 record, with scope and expiry, before it starts, and an interim R3 review: a fresh-context reviewer with reading tools only, then your approval of the pull request. All of this is L1 on the kit repository. Approve the rule, or keep DC-05 as approved, which bars those tasks there.
+3. **Per-task risk acceptance, which relaxes the approved DC-05.** On the advisory kit repository, Phase 02 tasks that touch CI configuration, policy files or gate definitions (B02-2 to B02-7) are High risk. Each would need your `risk_accepted` entry in the Phase 02 record, with scope and expiry, before it starts, and an interim R3 review: a fresh-context reviewer with reading tools only, then your approval of the pull request. The agent identity (B02-8) is created first so that you are never the author of what you approve. All of this is L1 on the kit repository: the agent can write the entry itself and can reach your credential, the interim reviewer loads your user-level hooks and plugins, and your approval is self-review of work you directed. Approve the rule, or keep DC-05 as approved, which bars those tasks there.
 4. Phase 02 creates the license, lint, a first `verify` entry point and CI. It also needs things only the owner can do or authorise: creating the remote repository, the first push, and the agent's machine account.
 5. Still open: native Windows; where the kit lives so that other teams' repositories can use its CI gates (Phase 10).
