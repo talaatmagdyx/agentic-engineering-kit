@@ -69,7 +69,8 @@ def ledger(output, base, head, level, round_, reviewer, task_id):
 
 def r2_command(claude):
     """The R2 reviewer: every customisation off, reading tools only, structured output."""
-    output_schema = {**SCHEMA["$defs"]["reviewer_output"], "$schema": SCHEMA["$schema"]}
+    # No `$schema` key: Claude Code's validator does not resolve the draft 2020-12 meta-schema reference.
+    output_schema = {k: v for k, v in SCHEMA["$defs"]["reviewer_output"].items() if k != "description"}
     return [claude, "-p", "--safe-mode", "--restricted", "--strict-mcp-config", "--tools", "Read,Grep,Glob",
             "--permission-mode", "dontAsk", "--no-session-persistence", "--output-format", "json",
             "--json-schema", json.dumps(output_schema)]
