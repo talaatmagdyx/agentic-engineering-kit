@@ -11,6 +11,12 @@ dev = [
     "pymarkdownlnt==0.9.41",
     "zizmor==1.32.0",
     "skills-ref @ git+https://github.com/agentskills/agentskills@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref",
+    "ruff==0.17.3",
+    "basedpyright==1.40.2",
+    "pytest==9.2.0",
+    "import-linter==2.15",
+    "semgrep==1.183.0",
+    "jsonschema==4.25.1",
 ]
 
 [tool.uv]
