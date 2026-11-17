@@ -276,6 +276,29 @@ def check_skills(root, _files):
     return failures
 
 
+READ_ONLY_TOOLS = {"Read", "Grep", "Glob"}
+
+
+def check_roles(root, _files):
+    """Every kit role is read-only and must say so with a `tools` list (DC-02); no field inherits every tool."""
+    roles = sorted((root / ".claude" / "agents").glob("*.md"))
+    if not roles:
+        return [".claude/agents/ has no role files"]
+    failures = []
+    for role in roles:
+        label = f".claude/agents/{role.name}"
+        text = role.read_text()
+        frontmatter = text[4:].split("\n---\n", 1)[0] if text.startswith("---\n") else ""
+        match = re.search(r"^tools:[ \t]*(.*)$", frontmatter, re.M)
+        tools = {t.strip() for t in match.group(1).split(",")} - {""} if match else set()
+        if not tools:
+            failures.append(f"{label}: no tools list, so the role inherits every tool")
+        elif tools - READ_ONLY_TOOLS:
+            failures.append(f"{label}: tools beyond {', '.join(sorted(READ_ONLY_TOOLS))}: "
+                            f"{', '.join(sorted(tools - READ_ONLY_TOOLS))}")
+    return failures
+
+
 PYPI, PYPI_FILES = "https://pypi.org/simple", "files.pythonhosted.org"
 GIT_REV = re.compile(r"#([0-9a-f]{40})$")
 
@@ -350,6 +373,7 @@ CHECKS = [
     ("import path contents", check_import_paths),
     ("committed bytecode", check_tracked_bytecode),
     ("skills", check_skills),
+    ("read-only roles", check_roles),
     ("dependency age", check_lock_cooldown),
 ]
 

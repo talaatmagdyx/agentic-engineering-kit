@@ -215,6 +215,25 @@ class SkillChecks(unittest.TestCase):
         self.assertEqual(verify.check_skills(ROOT, []), [])
 
 
+class RoleChecks(unittest.TestCase):
+    def test_each_invalid_role_fails_for_its_reason(self):
+        self.assertEqual(
+            verify.check_roles(FIXTURES / "roles-invalid", []),
+            [
+                ".claude/agents/edits.md: tools beyond Glob, Grep, Read: Edit",
+                ".claude/agents/list-form.md: no tools list, so the role inherits every tool",
+                ".claude/agents/no-tools.md: no tools list, so the role inherits every tool",
+                ".claude/agents/shell.md: tools beyond Glob, Grep, Read: Bash",
+            ],
+        )
+
+    def test_missing_roles_fail(self):
+        self.assertEqual(verify.check_roles(FIXTURES / "broken-link", []), [".claude/agents/ has no role files"])
+
+    def test_repository_roles_are_read_only(self):
+        self.assertEqual(verify.check_roles(ROOT, []), [])
+
+
 class CleanFixture(unittest.TestCase):
     def test_clean_fixture_passes_every_check(self):
         root = FIXTURES / "clean"
