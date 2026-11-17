@@ -1,4 +1,4 @@
-# Review — <task id> / <SHA>
+# Review — {task id} / {SHA}
 
 - Reviewer role and fresh-context session reference:
 - Requirements/design consulted:

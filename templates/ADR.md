@@ -1,4 +1,4 @@
-# ADR-<number>: <decision>
+# ADR-{number}: {decision}
 
 - Status: proposed | accepted | rejected | superseded
 - Date / owner / approver:

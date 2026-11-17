@@ -1,4 +1,4 @@
-# TASK-<id> — <short title>
+# TASK-{id} — {short title}
 
 - State: draft
 - Owner: TBD

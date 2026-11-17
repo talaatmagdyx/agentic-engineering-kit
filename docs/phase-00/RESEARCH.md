@@ -253,7 +253,7 @@ Nothing was installed or executed. File contents were read through the GitHub AP
 
 ### 7.3 Context7
 
-- **V** (read directly) — The official plugin is only an MCP declaration: `{"type": "http", "url": "https://mcp.context7.com/mcp?client=claude-code-plugin"}`, with sign-in on first use. No local code runs. `[S16]`
+- **V** (read directly) — The official plugin is only an MCP declaration: `{"type": "http", "url": "<https://mcp.context7.com/mcp?client=claude-code-plugin"}>`, with sign-in on first use. No local code runs. `[S16]`
 - **V** † — Stable tools are `resolve-library-id` and `query-docs`. Each query sends the query text and library ID, plus client name and version, a session ID and a client-IP assertion. `[S52]`
 - **V** † — Upstash states "we cannot guarantee the accuracy, completeness, or security of all library documentation"; the backend is not open source. `[S52]`
 - **V** (advisory re-checked directly) — "ContextCrush", CVE-2026-75130 / GHSA-97r6-3rgm-v39r, published 2026-08-18: library "custom rules" were delivered verbatim to agents as instructions. The vendor reports a server-side fix on 2026-02-23. `[S51]`
@@ -450,57 +450,57 @@ Accessed 2026-11-16, except S59, which lists pages found by search and not opene
 
 | ID | Source |
 |---|---|
-| S1 | https://code.claude.com/docs/en/settings |
-| S2 | https://code.claude.com/docs/en/permissions |
-| S3 | https://code.claude.com/docs/en/hooks |
-| S4 | https://code.claude.com/docs/en/sub-agents |
-| S5 | https://code.claude.com/docs/en/skills |
-| S6 | https://code.claude.com/docs/en/memory |
-| S7 | https://code.claude.com/docs/en/sandboxing |
-| S8 | https://code.claude.com/docs/en/plugins/marketplace-reference |
-| S9 | https://code.claude.com/docs/en/code-review |
-| S10 | https://agentskills.io/specification |
-| S11 | https://agentskills.io/home |
+| S1 | <https://code.claude.com/docs/en/settings> |
+| S2 | <https://code.claude.com/docs/en/permissions> |
+| S3 | <https://code.claude.com/docs/en/hooks> |
+| S4 | <https://code.claude.com/docs/en/sub-agents> |
+| S5 | <https://code.claude.com/docs/en/skills> |
+| S6 | <https://code.claude.com/docs/en/memory> |
+| S7 | <https://code.claude.com/docs/en/sandboxing> |
+| S8 | <https://code.claude.com/docs/en/plugins/marketplace-reference> |
+| S9 | <https://code.claude.com/docs/en/code-review> |
+| S10 | <https://agentskills.io/specification> |
+| S11 | <https://agentskills.io/home> |
 | S12 | GitHub REST API: `repos/<owner>/<repo>`, `/commits?per_page=1`, `/releases?per_page=1` for every repository in sections 4 and 9 |
 | S13 | `anthropics/claude-plugins-official` `plugins/code-simplifier/` (`.claude-plugin/plugin.json`, `agents/code-simplifier.md`, `LICENSE`) at `f59aa2e` |
 | S14 | `anthropics/claude-plugins-official` `plugins/code-review/` (`.claude-plugin/plugin.json`, `commands/code-review.md`, `LICENSE`) at `f59aa2e` |
 | S15 | `anthropics/claude-plugins-official` `.claude-plugin/marketplace.json` at `f59aa2e` |
 | S16 | `anthropics/claude-plugins-official` `external_plugins/context7/.mcp.json` and `plugin.json` at `f59aa2e` |
 | S17 | `anthropics/claude-code` `LICENSE.md` |
-| S18 | https://code.claude.com/docs/en/headless , https://code.claude.com/docs/en/cli-reference |
-| S19 | https://code.claude.com/docs/en/worktrees |
-| S20 | https://code.claude.com/docs/en/permission-modes#protected-paths |
-| S21 | https://code.claude.com/docs/en/security |
-| S22 | https://github.com/anthropics/claude-code/security/advisories (API: `repos/anthropics/claude-code/security-advisories`) |
-| S23 | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets |
-| S24 | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets |
-| S25 | https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners |
-| S26 | https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/approving-a-pull-request-with-required-reviews |
-| S27 | https://docs.github.com/en/enterprise-cloud@latest/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets |
-| S28 | https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations |
-| S29 | https://docs.github.com/en/actions/reference/security/secure-use |
-| S30 | https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2 |
-| S31 | https://support.atlassian.com/bitbucket-cloud/docs/suggest-or-require-checks-before-a-merge/ |
-| S32 | https://jira.atlassian.com/browse/BCLOUD-23606 |
-| S33 | https://support.atlassian.com/bitbucket-cloud/docs/dynamic-pipelines/ |
-| S34 | https://support.atlassian.com/bitbucket-cloud/docs/set-up-and-use-custom-merge-checks/ |
-| S35 | https://support.atlassian.com/bitbucket-cloud/docs/set-up-and-use-code-owners/ |
-| S36 | https://code.claude.com/docs/en/platforms , https://code.claude.com/docs/en/github-actions , https://code.claude.com/docs/en/gitlab-ci-cd |
-| S37 | https://docs.astral.sh/uv/concepts/projects/sync/ , https://docs.astral.sh/uv/reference/settings/ , https://docs.astral.sh/uv/concepts/preview/ |
-| S38 | https://docs.astral.sh/ruff/versioning/ |
-| S39 | https://github.com/microsoft/pyright/blob/main/docs/installation.md |
-| S40 | https://github.com/astral-sh/ty , https://github.com/pyrefly-org/pyrefly |
-| S41 | https://import-linter.readthedocs.io/en/stable/get_started/configure/ , https://docs.astral.sh/ruff/rules/banned-api/ |
-| S42 | https://docs.semgrep.dev/licensing , https://semgrep.dev/legal/rules-license/ , https://docs.semgrep.dev/metrics |
-| S43 | https://github.com/opengrep/opengrep |
-| S44 | https://github.com/gitleaks/gitleaks (README) |
-| S45 | https://github.com/betterleaks/betterleaks |
-| S46 | https://google.github.io/osv-scanner/supported-languages-and-lockfiles/ , https://github.com/pypa/pip-audit |
-| S47 | https://github.com/rhysd/actionlint , https://docs.zizmor.sh/audits/ |
-| S48 | https://github.com/nodejs/Release/blob/main/schedule.json |
-| S49 | https://code.claude.com/docs/en/commands |
-| S50 | https://code.claude.com/docs/en/code-review-local |
-| S51 | https://github.com/advisories/GHSA-97r6-3rgm-v39r , https://context7.com/guides/contextcrush |
+| S18 | <https://code.claude.com/docs/en/headless> , <https://code.claude.com/docs/en/cli-reference> |
+| S19 | <https://code.claude.com/docs/en/worktrees> |
+| S20 | <https://code.claude.com/docs/en/permission-modes#protected-paths> |
+| S21 | <https://code.claude.com/docs/en/security> |
+| S22 | <https://github.com/anthropics/claude-code/security/advisories> (API: `repos/anthropics/claude-code/security-advisories`) |
+| S23 | <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets> |
+| S24 | <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets> |
+| S25 | <https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners> |
+| S26 | <https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/approving-a-pull-request-with-required-reviews> |
+| S27 | <https://docs.github.com/en/enterprise-cloud@latest/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets> |
+| S28 | <https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations> |
+| S29 | <https://docs.github.com/en/actions/reference/security/secure-use> |
+| S30 | <https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2> |
+| S31 | <https://support.atlassian.com/bitbucket-cloud/docs/suggest-or-require-checks-before-a-merge/> |
+| S32 | <https://jira.atlassian.com/browse/BCLOUD-23606> |
+| S33 | <https://support.atlassian.com/bitbucket-cloud/docs/dynamic-pipelines/> |
+| S34 | <https://support.atlassian.com/bitbucket-cloud/docs/set-up-and-use-custom-merge-checks/> |
+| S35 | <https://support.atlassian.com/bitbucket-cloud/docs/set-up-and-use-code-owners/> |
+| S36 | <https://code.claude.com/docs/en/platforms> , <https://code.claude.com/docs/en/github-actions> , <https://code.claude.com/docs/en/gitlab-ci-cd> |
+| S37 | <https://docs.astral.sh/uv/concepts/projects/sync/> , <https://docs.astral.sh/uv/reference/settings/> , <https://docs.astral.sh/uv/concepts/preview/> |
+| S38 | <https://docs.astral.sh/ruff/versioning/> |
+| S39 | <https://github.com/microsoft/pyright/blob/main/docs/installation.md> |
+| S40 | <https://github.com/astral-sh/ty> , <https://github.com/pyrefly-org/pyrefly> |
+| S41 | <https://import-linter.readthedocs.io/en/stable/get_started/configure/> , <https://docs.astral.sh/ruff/rules/banned-api/> |
+| S42 | <https://docs.semgrep.dev/licensing> , <https://semgrep.dev/legal/rules-license/> , <https://docs.semgrep.dev/metrics> |
+| S43 | <https://github.com/opengrep/opengrep> |
+| S44 | <https://github.com/gitleaks/gitleaks> (README) |
+| S45 | <https://github.com/betterleaks/betterleaks> |
+| S46 | <https://google.github.io/osv-scanner/supported-languages-and-lockfiles/> , <https://github.com/pypa/pip-audit> |
+| S47 | <https://github.com/rhysd/actionlint> , <https://docs.zizmor.sh/audits/> |
+| S48 | <https://github.com/nodejs/Release/blob/main/schedule.json> |
+| S49 | <https://code.claude.com/docs/en/commands> |
+| S50 | <https://code.claude.com/docs/en/code-review-local> |
+| S51 | <https://github.com/advisories/GHSA-97r6-3rgm-v39r> , <https://context7.com/guides/contextcrush> |
 | S52 | `upstash/context7` at `27ef14c`: `plugins/claude/context7/`, `packages/mcp/src/lib/`, `packages/cli/src/setup/`, README |
 | S53 | `obra/superpowers` at `22f0b46`: `hooks/hooks.json`, `hooks/session-start`, `skills/`, `RELEASE-NOTES.md` |
 | S54 | `trailofbits/skills` at `149d7b2`: `plugins/*/hooks/hooks.json`, `plugins/zeroize-audit/.mcp.json`, `LICENSE` |
@@ -508,7 +508,7 @@ Accessed 2026-11-16, except S59, which lists pages found by search and not opene
 | S56 | `affaan-m/ECC` at `d2ef268`: `.claude-plugin/plugin.json`, `hooks/hooks.json`, `hooks/README.md` |
 | S57 | `anthropics/skills` at `e4bb5d9`: `skills/*/LICENSE.txt`, README |
 | S58 | `agentskills/agentskills` at `83021e2`: `skills-ref/README.md`, `skills-ref/` |
-| S59 | https://snyk.io/blog/toxicskills-malicious-ai-agent-skills-clawhub/ , https://koi.ai/blog/clawhavoc-341-malicious-clawedbot-skills-found-by-the-bot-they-were-targeting , https://www.koi.ai/blog/postmark-mcp-npm-malicious-backdoor-email-theft , https://invariantlabs.ai/blog/mcp-security-notification |
+| S59 | <https://snyk.io/blog/toxicskills-malicious-ai-agent-skills-clawhub/> , <https://koi.ai/blog/clawhavoc-341-malicious-clawedbot-skills-found-by-the-bot-they-were-targeting> , <https://www.koi.ai/blog/postmark-mcp-npm-malicious-backdoor-email-theft> , <https://invariantlabs.ai/blog/mcp-security-notification> |
 
 ## 13. Independent review
 

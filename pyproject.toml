@@ -1,0 +1,16 @@
+[project]
+name = "agentic-engineering-kit"
+version = "0.1.0"
+description = "Development-time kit for governed, reviewable AI-assisted engineering"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+
+# The kit has no runtime dependencies. Tools used by `verify` are dev dependencies, pinned exactly.
+[dependency-groups]
+dev = [
+    "pymarkdownlnt==0.9.41",
+]
+
+[tool.uv]
+required-version = ">=0.12"
+package = false

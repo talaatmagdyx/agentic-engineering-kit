@@ -140,23 +140,23 @@ Backlog item B01-1 required re-checking the single-sourced host facts from Phase
 
 | ID | URL |
 |---|---|
-| G1 | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches |
-| G2 | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets |
-| G4 | https://docs.github.com/en/get-started/learning-about-github/githubs-plans |
-| G5 | https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/permission-levels-for-a-personal-account-repository |
-| G6 | https://docs.github.com/en/site-policy/github-terms/github-terms-of-service |
-| G7 | https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews |
-| G8 | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets |
-| G8e | https://docs.github.com/en/enterprise-cloud@latest/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets |
-| G11 | https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows |
-| G12 | https://docs.github.com/en/actions/concepts/workflows-and-actions/workflows |
-| G13 | https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows |
-| G15 | https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository |
-| B1 | https://support.atlassian.com/bitbucket-cloud/docs/suggest-or-require-checks-before-a-merge/ |
-| B2 | https://support.atlassian.com/bitbucket-cloud/docs/dynamic-pipelines/ |
-| B3 | https://support.atlassian.com/bitbucket-cloud/docs/set-up-and-use-custom-merge-checks/ |
-| B5 | https://support.atlassian.com/bitbucket-cloud/docs/share-pipelines-configurations/ |
-| B6 | https://support.atlassian.com/bitbucket-cloud/docs/use-branch-permissions/ |
+| G1 | <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches> |
+| G2 | <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets> |
+| G4 | <https://docs.github.com/en/get-started/learning-about-github/githubs-plans> |
+| G5 | <https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/permission-levels-for-a-personal-account-repository> |
+| G6 | <https://docs.github.com/en/site-policy/github-terms/github-terms-of-service> |
+| G7 | <https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews> |
+| G8 | <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets> |
+| G8e | <https://docs.github.com/en/enterprise-cloud@latest/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets> |
+| G11 | <https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows> |
+| G12 | <https://docs.github.com/en/actions/concepts/workflows-and-actions/workflows> |
+| G13 | <https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows> |
+| G15 | <https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository> |
+| B1 | <https://support.atlassian.com/bitbucket-cloud/docs/suggest-or-require-checks-before-a-merge/> |
+| B2 | <https://support.atlassian.com/bitbucket-cloud/docs/dynamic-pipelines/> |
+| B3 | <https://support.atlassian.com/bitbucket-cloud/docs/set-up-and-use-custom-merge-checks/> |
+| B5 | <https://support.atlassian.com/bitbucket-cloud/docs/share-pipelines-configurations/> |
+| B6 | <https://support.atlassian.com/bitbucket-cloud/docs/use-branch-permissions/> |
 
 ## Unknowns
 
