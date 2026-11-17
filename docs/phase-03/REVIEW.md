@@ -36,3 +36,7 @@ Recorded, not applied, so the approved commit stays final.
 3. The repository is advisory: a passing CI run proves nothing against a hostile pull request (accepted).
 4. Both reviewers tested with uv 0.12.19; CI pins uv 0.13.8. If 0.13.8 writes the lock differently, a clean CI run fails rather than passes falsely. The first CI run after the push settles it.
 5. The workflow has not run on GitHub runners at this commit.
+
+## Exit decision
+
+Given by the owner on 2026-11-17: "Commit and push then start". Read as approval of the Phase 03 exit and acknowledgement of the deviations put to the owner: the two-week rule and the lock checks beyond the B03-1 scope, four skills upgraded instead of two, twelve invalid fixtures instead of four, and the red intermediate commit `ffb94bb`. **Phase 03 is closed.** `phase-03-skills` was pushed on 2026-11-17; no pull request is open, so CI has not yet run at this commit.
