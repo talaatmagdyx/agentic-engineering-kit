@@ -7,11 +7,11 @@
     "--platform=linux/amd64"
   ],
   "remoteUser": "agent",
-  "initializeCommand": "mkdir -p .aek-outbox",
+  "initializeCommand": "mkdir -p .aek-inbox .aek-outbox && git bundle create .aek-inbox/host.bundle --all",
   "workspaceMount": "source=aek-agent-${devcontainerId},target=/workspace,type=volume",
   "workspaceFolder": "/workspace",
   "mounts": [
-    "source=${localWorkspaceFolder}/.git,target=/host-repo.git,type=bind,readonly",
+    "source=${localWorkspaceFolder}/.aek-inbox,target=/inbox,type=bind,readonly",
     "source=${localWorkspaceFolder}/.aek-outbox,target=/outbox,type=bind"
   ],
   "postCreateCommand": "aek-clone",

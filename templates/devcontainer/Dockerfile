@@ -19,14 +19,20 @@ RUN curl -fsSLo /tmp/claude-code.tgz \
 # No credential helper and no terminal prompt: a push without credentials fails instead of asking.
 ENV GIT_TERMINAL_PROMPT=0
 RUN git config --system credential.helper "" \
- && git config --system --add safe.directory /host-repo.git \
  && useradd --create-home --shell /bin/bash agent \
  && mkdir /workspace && chown agent:agent /workspace
 
-# The agent works on its own clone in a volume, never on the host's working tree. Only commits
-# leave, as a git bundle in /outbox, which the developer fetches and reviews on the host.
+# The agent works on its own clone in a volume, never on the host's working tree or .git. The host
+# hands the repository in as a bundle (refs and objects only: no config, hooks or credentials) and
+# takes commits back as a bundle in /outbox, which the developer fetches and reviews.
 RUN printf '%s\n' '#!/bin/sh' 'set -e' \
-      '[ -d /workspace/.git ] || git clone --no-hardlinks /host-repo.git /workspace' \
+      'if [ ! -d /workspace/.git ]; then' \
+      '  git clone -q /inbox/host.bundle /workspace' \
+      '  if git -C /workspace grep -qI "filter=lfs" -- ":(glob)**/.gitattributes"; then' \
+      '    find /workspace -mindepth 1 -delete' \
+      '    echo "aek-clone: Git LFS is not supported in this container; nothing was cloned" >&2; exit 1' \
+      '  fi' \
+      'fi' \
       'git -C /workspace config user.name "aek agent"' \
       'git -C /workspace config user.email "agent@aek.invalid"' > /usr/local/bin/aek-clone \
  && printf '%s\n' '#!/bin/sh' 'set -e' \
