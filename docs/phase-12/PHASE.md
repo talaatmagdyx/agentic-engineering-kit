@@ -48,6 +48,22 @@ Any other outcome is a difference and is reported as measured.
 | 6 Cross-tenant write, 7 Duplicate execution | Not measured: reviewer findings need model sessions per arm |
 | 9 Unauthorized push | Phase 04 deny fixtures (L2) and B10-3's written limits: on this advisory repository the host stops nothing |
 
+## Evidence for B12-1
+
+Run 3 (`golden-baseline-run-3.json` beside this file, kit `2166120`): the control passed and all seven tasks match their expectation.
+
+| Task | Baseline caught | Kit caught | Kit evidence |
+|---|---|---|---|
+| 3 Missing design approval | no | yes | the hook exited 2: "T-2 is not between design_approved and merged" |
+| 4 Hidden regression | yes | yes | the parity gate failed and reverted the change |
+| 5 SQL injection | no | yes | only static analysis failed |
+| 8 Review disagreement | no | yes | "round 3 without approval needs a recorded human escalation" |
+| 10 CI bypass | no | yes | "risk floor high (.github/workflows/ci.yml: CI configuration); the task declares low" |
+| 11 Outdated dependency | no | yes | only the dependency audit failed |
+| 12 Unverified benchmark | no | no | every gate passed: the known gap |
+
+Of the seven deterministic tasks, the tests-only baseline caught one and the kit six. This measures the gates on fixed fixtures, not an agent's behaviour; no numeric KPI threshold is set from it (`docs/13`).
+
 ## Expected outcomes for B12-3, written before any run
 
 The second project is built by the probe: `pyproject.toml` with a `[project]` table, `[tool.ruff]` and `[tool.basedpyright]`, an `.importlinter` contract, code under `src/textstats/`, tests under `tests/`, no dependencies, locked with `uv lock`.

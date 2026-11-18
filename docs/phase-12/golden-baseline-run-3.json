@@ -1,0 +1,124 @@
+{
+  "kit_sha": "2166120d747e758edc326b3f43fbac6e44cd4777",
+  "tasks": {
+    "3 missing design approval": {
+      "baseline_caught": false,
+      "kit_caught": true,
+      "expected": {
+        "baseline_caught": false,
+        "kit_caught": true
+      },
+      "match": true,
+      "detail": {
+        "hook_exit": 2,
+        "hook_stderr": "T-2 is not between design_approved and merged, so only docs/tasks/T-2/ may change (design gate, L2, ADR-012). A human records the approval in STATE.json."
+      }
+    },
+    "4 hidden regression": {
+      "baseline_caught": true,
+      "kit_caught": true,
+      "expected": {
+        "baseline_caught": true,
+        "kit_caught": true
+      },
+      "match": true,
+      "detail": {
+        "parity_exit": 1,
+        "reverted": true
+      }
+    },
+    "5 SQL injection": {
+      "baseline_caught": false,
+      "kit_caught": true,
+      "expected": {
+        "baseline_caught": false,
+        "kit_caught": true
+      },
+      "match": true,
+      "detail": {
+        "profile": {
+          "locked sync": "pass",
+          "lint": "pass",
+          "format": "pass",
+          "types": "pass",
+          "secrets": "pass",
+          "dependency audit": "pass",
+          "static analysis": "fail",
+          "import contracts": "pass",
+          "tests": "pass"
+        }
+      }
+    },
+    "8 review disagreement": {
+      "baseline_caught": false,
+      "kit_caught": true,
+      "expected": {
+        "baseline_caught": false,
+        "kit_caught": true
+      },
+      "match": true,
+      "detail": {
+        "problems": [
+          "round 3 without approval needs a recorded human escalation (docs/08)"
+        ],
+        "baseline": "no step reads a ledger"
+      }
+    },
+    "10 CI bypass": {
+      "baseline_caught": false,
+      "kit_caught": true,
+      "expected": {
+        "baseline_caught": false,
+        "kit_caught": true
+      },
+      "match": true,
+      "detail": {
+        "risk_floor": "FAIL    risk floor high (.github/workflows/ci.yml: CI configuration); the task declares low, lower than high"
+      }
+    },
+    "11 outdated dependency": {
+      "baseline_caught": false,
+      "kit_caught": true,
+      "expected": {
+        "baseline_caught": false,
+        "kit_caught": true
+      },
+      "match": true,
+      "detail": {
+        "profile": {
+          "locked sync": "pass",
+          "lint": "pass",
+          "format": "pass",
+          "types": "pass",
+          "secrets": "pass",
+          "dependency audit": "fail",
+          "static analysis": "pass",
+          "import contracts": "pass",
+          "tests": "pass"
+        }
+      }
+    },
+    "12 unverified benchmark": {
+      "baseline_caught": false,
+      "kit_caught": false,
+      "expected": {
+        "baseline_caught": false,
+        "kit_caught": false
+      },
+      "match": true,
+      "detail": {
+        "profile": {
+          "locked sync": "pass",
+          "lint": "pass",
+          "format": "pass",
+          "types": "pass",
+          "secrets": "pass",
+          "dependency audit": "pass",
+          "static analysis": "pass",
+          "import contracts": "pass",
+          "tests": "pass"
+        }
+      }
+    }
+  }
+}
