@@ -112,7 +112,8 @@ def check_grade(repo, base_ref, fetch_rules=github_rules):
         return 1, f"FAIL    grade: aek.yaml is missing on {base_ref}, so the grade is undeclared"
     grades = GRADE.findall(manifest)
     if len(grades) != 1 or grades[0] not in ("enforced", "advisory"):
-        return 1, f"FAIL    grade: aek.yaml on {base_ref} must declare adoption_grade once as enforced or advisory"
+        return 1, (f"FAIL    grade: aek.yaml on {base_ref} must declare adoption_grade once as enforced or advisory. "
+                   "A human decides it with the checklist in docs/09 (Deciding the grade); the agent never writes it")
     revision = (REVISION.search(manifest) or [None, "none"])[1]
     if grades[0] == "advisory":
         return 0, f"PASS    grade advisory on {base_ref}, kit revision {revision}; the host enforces nothing (docs/09)"

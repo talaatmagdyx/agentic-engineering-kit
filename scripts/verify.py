@@ -170,7 +170,7 @@ def check_grade(root, _files):
     # ponytail: one-key line parse; switch to a YAML parser when aek.yaml grows nested keys.
     path = root / "aek.yaml"
     if not path.exists():
-        return ["aek.yaml is missing, so the adoption grade is undeclared"]
+        return ["aek.yaml is missing, so the adoption grade is undeclared"]  # the kit's own repository
     grades = GRADE.findall(path.read_text())
     if len(grades) != 1 or grades[0] not in {"enforced", "advisory"}:
         return [f"aek.yaml: adoption_grade must be declared once as enforced or advisory, found {grades}"]

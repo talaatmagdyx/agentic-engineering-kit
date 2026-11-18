@@ -2,6 +2,24 @@
 
 The kit has no release yet. Each entry is a completed phase; commit SHAs refer to this repository.
 
+## 0.2.0 — proposed, not tagged (2026-11-18)
+
+Hardening after the first consumer adoption. Audit and plan: `docs/hardening/K01-AUDIT.md`; evidence and what is not yet proven: `docs/hardening/RELEASE-PROPOSAL.md`. The kit stays beta. The plugin manifest is 0.5.0: its version only ever goes up, and it was 0.4.0.
+
+- **Tools (H06):** the profile's `PATH` tools are pinned in `profiles/python/tools.toml`; another version is `blocked`. `verify.py --preflight` reports what is installed and installs nothing. A lock with no third-party package gets the status `nothing_to_audit` (release gate K2). The kit's tests that run the real scanners are skipped locally without them and fail in CI.
+- **Layout (H05):** the Python profile supports a `src` layout (release gate K1); flat projects are unchanged. New reference service `examples/python-service-src`.
+- **Roles (H02):** read-only `reliability-reviewer` and `performance-reviewer` (ADR-013).
+- **Skills (H03):** `tdd-implementation`, `requirements-analysis`, and `templates/REQUIREMENTS.md` (ADR-014).
+- **CI (H04):** `verify.py --ci` is the one command both CI stubs run. New `templates/ci/bitbucket-pipelines.yml` and `--install --host bitbucket`. Not yet run on Bitbucket.
+- **Adoption (H07):** a consumer may append host names to `sandbox.network.allowedDomains` in its copied settings (release gate K5); a grade checklist in `docs/09`.
+- **Probe:** the deny fixtures cover every reviewer role and a folder beside the repository, and write a summary.
+
+**Migration.** A workstation whose Gitleaks or OSV-Scanner is not the pinned version is now `blocked`: run `--preflight`. A pull request that upgrades a consumer from a revision before 0.2.0 fails its own check once (the new stub calls `--ci`, which the old kit lacks) and needs human review. Evidence files may carry the new status `nothing_to_audit`.
+
+## Phases 03 to 12 (2026-11-17 to 2026-11-18)
+
+Not itemised here; each phase's record and review outcome are in its folder under `docs/` (`PHASE.md` and `REVIEW.md`), and what they left open is in `docs/RELEASE-GATE.md`.
+
 ## Unreleased
 
 ### Phase 02 — Repository foundation (2026-11-17)

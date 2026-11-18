@@ -68,7 +68,43 @@ adoption_grade: enforced   # declared by a human: enforced | advisory
 
 The manifest holds only what `verify` and CI read. Gate lists, review rounds and protected paths come from the pinned kit revision and from the host's configuration; they are not repeated here.
 
-From a checkout of the kit, `verify.py --install REV --owner OWNER --target DIR` writes `aek.yaml` without the grade, copies `.claude/settings.json` and `.github/workflows/aek-verify.yml` from the templates at REV, and stamps each copy in `aek.copies.json`. The same command with a newer or older SHA upgrades or rolls back. `--consumer-check --target DIR` fails on a channel mismatch, or when a copy is not exactly what the kit's template renders at the pinned revision; the CI template runs it, but the pull request controls that workflow file, so code-owner review stays the control. `--uninstall --target DIR` removes the manifest, the stamps and every unmodified copy, and reports a modified one.
+From a checkout of the kit, `verify.py --install REV --owner OWNER [--host github|bitbucket] --target DIR` writes `aek.yaml` without the grade, copies `.claude/settings.json` and the host's CI stub from the templates at REV, and stamps each copy and the host in `aek.copies.json`. The stub is `.github/workflows/aek-verify.yml` for GitHub, which is also what a consumer with no recorded host has, and `bitbucket-pipelines.yml` for Bitbucket. The host is fixed at the first install; changing it needs an uninstall. The same command with a newer or older SHA upgrades or rolls back. `--consumer-check --target DIR` fails on a channel mismatch, or when a copy is not exactly what the kit's template renders at the pinned revision; the CI template runs it, but the pull request controls that workflow file, so code-owner review stays the control. `--uninstall --target DIR` removes the manifest, the stamps and every unmodified copy, and reports a modified one.
+
+### The one edit a consumer may make to its copied settings
+
+A consumer adds its package registries to `sandbox.network.allowedDomains` in `.claude/settings.json`. `--consumer-check` accepts a copy that differs from the kit's only by host names appended to that list, and names them in its output so they are seen in review; an upgrade carries them to the new copy. Each entry must be a host name, optionally starting with `*.`; a bare `*`, a URL, a removed or reordered kit entry, or any other difference fails the check as before. This widens what the sandbox can reach, so each added host is a decision for the human who reviews the settings file.
+
+### Both CI stubs run one command
+
+Each stub checks out the kit at the revision the base branch's `aek.yaml` names, installs uv, Gitleaks and OSV-Scanner at the versions in `profiles/python/tools.toml`, and runs `verify.py --ci --base-ref REF --target . --tools-project .aek-kit --evidence FILE`. That command runs, in order and stopping at the first failure: the grade check, the risk floor, every review ledger, the consumer check and the Python profile. A test fails the kit if a stub runs anything else from `verify.py` or names a different tool version.
+
+`--ci` exists from kit 0.2.0. A pull request that upgrades a consumer from an older revision runs the new stub against the old kit, so that one pull request fails its own check and needs human review, like a first adoption.
+
+Bitbucket limits, beyond the host table above: the pipeline file comes from the pull request, the kit checkout needs a read-only token for a private kit (`AEK_KIT_TOKEN`, a secured variable), a repository can have only one pipeline file, and the enforced grade cannot be verified. The Bitbucket stub has not been run on a real repository yet.
+
+### Local tools
+
+Gitleaks and OSV-Scanner are binaries on `PATH`. The profile accepts only the versions pinned in `profiles/python/tools.toml`; another version is `blocked`, like an absent tool, so a workstation and CI judge with the same scanner. `verify.py --preflight` lists what it finds and where to get the pinned release. It installs nothing.
+
+### Project layout
+
+The Python profile imports the target's packages from the target folder, or from its `src/` folder when the target has no package or module of its own at the top level. A project with both keeps the flat behaviour.
+
+## Deciding the grade
+
+A human answers these and writes `adoption_grade` in `aek.yaml`. Declare `enforced` only when every answer is yes; otherwise declare `advisory`. `verify` can confirm the rows marked "checked", on GitHub only.
+
+| # | Question | Checked by `verify --grade-check` |
+|---|---|---|
+| 1 | Does the host block a merge when the `verify` check fails? | Yes, on GitHub (required status check) |
+| 2 | Is at least one approving review required, from a code owner (GitHub) or default reviewer (Bitbucket)? | Yes, on GitHub |
+| 3 | Does a push after approval dismiss the approval? | Yes, on GitHub |
+| 4 | Are force pushes to the default branch blocked? | Yes, on GitHub |
+| 5 | Are the three path groups above (CI configuration, policy, gate definitions) owned by a human code owner? | No: read `CODEOWNERS` yourself |
+| 6 | Is the agent's identity neither a code owner nor a default reviewer, and without admin or bypass rights? | No: bypass actors are not in the API's answer |
+| 7 | On this workstation, can the agent reach no credential with admin, bypass or approval rights? | No: each developer attests it |
+
+A repository with no host yet, a GitHub Free private repository, Bitbucket below Premium, and any Bitbucket repository whose controls are not yet proven are all `advisory`.
 
 ## Claude Code adapter
 

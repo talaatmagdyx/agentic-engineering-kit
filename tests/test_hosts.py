@@ -86,6 +86,67 @@ class Hosts(unittest.TestCase):
         self.assertEqual([p.name for p in self.target.iterdir()], [])
 
 
+class AllowedDomains(unittest.TestCase):
+    """A consumer may add host names to the sandbox's allowed domains and nothing else (release gate K5)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.target = pathlib.Path(self.tmp.name)
+        consumer.install(self.target, HEAD, "acme")
+        self.path = self.target / SETTINGS
+
+    def edit(self, change):
+        settings = json.loads(self.path.read_text())
+        change(settings)
+        self.path.write_text(json.dumps(settings, indent=2) + "\n")
+
+    def test_added_registries_pass_the_check_and_are_named_in_its_output(self):
+        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].extend(["pypi.org", "*.pythonhosted.org"]))
+        code, lines = consumer.check(self.target)
+        self.assertEqual(code, 0, lines)
+        self.assertIn(f"NOTE    consumer: {SETTINGS} allows the consumer's own domains: pypi.org, *.pythonhosted.org", lines)
+
+    def test_any_other_edit_still_fails_alone_or_beside_added_domains(self):
+        for name, change in {
+            "deny rule removed": lambda s: s["permissions"]["deny"].pop(),
+            "sandbox off": lambda s: s["sandbox"].update(enabled=False),
+            "unsandboxed commands": lambda s: s["sandbox"].update(allowUnsandboxedCommands=True),
+            "kit domain removed": lambda s: s["sandbox"]["network"]["allowedDomains"].pop(0),
+            "kit domains reordered": lambda s: s["sandbox"]["network"]["allowedDomains"].reverse(),
+            "bare wildcard": lambda s: s["sandbox"]["network"]["allowedDomains"].append("*"),
+            "wildcard tld": lambda s: s["sandbox"]["network"]["allowedDomains"].append("*.com/../x"),
+            "url not host": lambda s: s["sandbox"]["network"]["allowedDomains"].append("https://pypi.org/"),
+            "not a string": lambda s: s["sandbox"]["network"]["allowedDomains"].append({"host": "pypi.org"}),
+            "duplicate": lambda s: s["sandbox"]["network"]["allowedDomains"].extend(["pypi.org", "pypi.org"]),
+            "domain and a new allow rule": lambda s: (s["sandbox"]["network"]["allowedDomains"].append("pypi.org"),
+                                                      s["permissions"].update(allow=["Bash(git push *)"])),
+            "domain and another marketplace": lambda s: (s["sandbox"]["network"]["allowedDomains"].append("pypi.org"),
+                                                         s["extraKnownMarketplaces"].update(other={"source": {}})),
+        }.items():
+            with self.subTest(case=name):
+                original = self.path.read_text()
+                self.edit(change)
+                self.assertEqual(consumer.check(self.target)[0], 1)
+                self.path.write_text(original)
+
+    def test_a_reinstall_carries_the_added_domains_and_then_checks_clean(self):
+        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org"))
+        code, lines = consumer.install(self.target, HEAD)
+        self.assertEqual(code, 0, lines)
+        self.assertIn(f"KEPT    {SETTINGS}: the consumer's allowed domains pypi.org", lines)
+        self.assertEqual(json.loads(self.path.read_text())["sandbox"]["network"]["allowedDomains"][-1], "pypi.org")
+        self.assertEqual(consumer.check(self.target)[0], 0)
+
+    def test_a_reinstall_leaves_any_other_edit_for_a_human(self):
+        self.edit(lambda s: s["sandbox"].update(enabled=False))
+        before = self.path.read_text()
+        code, lines = consumer.install(self.target, HEAD)
+        self.assertEqual(code, 1)
+        self.assertIn(f"REPORT  {SETTINGS}: changed since it was copied; left for a human", lines)
+        self.assertEqual(self.path.read_text(), before)
+
+
 class SharedSequence(unittest.TestCase):
     """`run_ci` runs the checks in the documented order and stops at the first failure."""
 
