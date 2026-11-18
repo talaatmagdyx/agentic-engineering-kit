@@ -70,6 +70,8 @@ Use the MCP plugin mode only: it is a hosted HTTP endpoint with sign-in, and no 
 
 The first skills release should implement **only** research, design, simplification, independent review and evidence, while referencing other upstream skills instead of writing copies.
 
+Built so far: `context7-research`, `architecture-review`, `code-simplification`, `independent-review`, and, written in the kit rather than vendored (ADR-014), `tdd-implementation` and `requirements-analysis` with `templates/REQUIREMENTS.md`.
+
 ## Prevent conflicts
 
 Never install two plugins that register the same slash-command name without a namespace plan. Distinguish mandatory lifecycle policy from optional skill discovery. Prefer one review orchestrator with specialized reviewers instead of overlapping automatic reviewers that duplicate feedback.
