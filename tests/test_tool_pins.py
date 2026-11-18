@@ -22,6 +22,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SERVICE = ROOT / "examples" / "python-service"
 SCHEMA = json.loads((ROOT / "schemas" / "evidence.schema.json").read_text())
 EMPTY_LOCK = 'version = 1\nrequires-python = ">=3.12"\n\n[[package]]\nname = "svc"\nversion = "0.0.0"\nsource = { virtual = "." }\n'
+NO_DEPENDENCIES = '[project]\nname = "svc"\nversion = "0.0.0"\nrequires-python = ">=3.12"\ndependencies = []\n'
 
 
 def fake(folder, name, version):
@@ -69,6 +70,11 @@ class Pins(unittest.TestCase):
         self.assertTrue(any("osv-scanner 2.7.0" in line and "releases/tag/v2.7.0" in line for line in lines), lines)
         self.assertEqual(sorted(p.name for p in self.bin.iterdir()), ["git", "uv"])
 
+    @unittest.skipIf(any((pathlib.Path(d) / t).exists() for d in ("/usr/bin", "/bin") for t in ("gitleaks", "osv-scanner")),
+                     "a system scanner in /usr/bin or /bin is on every PATH these tests build")
+    def test_the_test_path_holds_no_real_scanner(self):
+        self.assertIsNone(shutil.which("osv-scanner", path=self.env["PATH"]))
+
     def test_preflight_rejects_another_version_and_accepts_the_pinned_one(self):
         fake(self.bin, "gitleaks", python_profile.PINS["gitleaks"]["version"])
         fake(self.bin, "osv-scanner", "2.7.1")
@@ -96,6 +102,7 @@ class Pins(unittest.TestCase):
         target = pathlib.Path(self.tmp.name) / "svc"
         shutil.copytree(SERVICE, target, ignore=shutil.ignore_patterns("__pycache__", ".*_cache"))
         (target / "uv.lock").write_text(EMPTY_LOCK)
+        (target / "pyproject.toml").write_text(NO_DEPENDENCIES)
         evidence = pathlib.Path(self.tmp.name) / "evidence.json"
         result, records = run_profile(target, evidence, self.env)
         audit = records["osv-scanner"]
@@ -103,16 +110,64 @@ class Pins(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         jsonschema.validate(json.loads(evidence.read_text()), SCHEMA)
 
-    def test_only_a_lock_with_no_third_party_package_counts_as_empty(self):
-        lock = pathlib.Path(self.tmp.name) / "uv.lock"
-        lock.write_text(EMPTY_LOCK)
-        self.assertEqual(python_profile.third_party_packages(lock), 0)
-        lock.write_text(EMPTY_LOCK + '\n[[package]]\nname = "urllib3"\nversion = "1.24.1"\n'
-                        'source = { registry = "https://pypi.org/simple" }\n')
-        self.assertEqual(python_profile.third_party_packages(lock), 1)
-        lock.write_text("not toml [")
-        self.assertIsNone(python_profile.third_party_packages(lock))
-        self.assertIsNone(python_profile.third_party_packages(lock.with_name("absent.lock")))
+    def test_only_a_project_with_no_dependencies_and_a_lock_naming_only_itself_has_nothing_to_audit(self):
+        folder = pathlib.Path(self.tmp.name) / "p"
+        folder.mkdir()
+        lock, project = folder / "uv.lock", folder / "pyproject.toml"
+        registry = '\n[[package]]\nname = "urllib3"\nversion = "1.24.1"\nsource = { registry = "https://pypi.org/simple" }\n'
+        cases = {
+            "the project alone": (EMPTY_LOCK, NO_DEPENDENCIES, True),
+            "a registry package": (EMPTY_LOCK + registry, NO_DEPENDENCIES, False),
+            "an empty file": ("", NO_DEPENDENCIES, False),
+            "a lock with no packages": ("version = 1\n", NO_DEPENDENCIES, False),
+            "an empty package list": ("package = []\n", NO_DEPENDENCIES, False),
+            "a vendored editable package": (EMPTY_LOCK + '\n[[package]]\nname = "requests"\nversion = "1"\n'
+                                            'source = { editable = "vendor/requests" }\n', NO_DEPENDENCIES, False),
+            "a registry source relabelled editable": ('[[package]]\nname = "x"\nversion = "1"\n'
+                                                      'source = { registry = "https://pypi.org/simple", editable = "." }\n',
+                                                      NO_DEPENDENCIES, False),
+            "every package virtual elsewhere": ('[[package]]\nname = "x"\nversion = "1"\nsource = { virtual = "pkgs/x" }\n',
+                                                NO_DEPENDENCIES, False),
+            "a declared dependency": (EMPTY_LOCK, NO_DEPENDENCIES.replace("dependencies = []", 'dependencies = ["requests"]'), False),
+            "an optional dependency": (EMPTY_LOCK, NO_DEPENDENCIES + '\n[project.optional-dependencies]\nx = ["requests"]\n', False),
+            "a dependency group": (EMPTY_LOCK, NO_DEPENDENCIES + '\n[dependency-groups]\ndev = ["pytest"]\n', False),
+            "no pyproject": (EMPTY_LOCK, None, False),
+            "not toml": ("not toml [", NO_DEPENDENCIES, False),
+            "package is a table": ("[package]\nname = 'x'\n", NO_DEPENDENCIES, False),
+            "package is a number": ("package = 3\n", NO_DEPENDENCIES, False),
+            "package entries are strings": ('package = ["a"]\n', NO_DEPENDENCIES, False),
+            "source is a number": ('[[package]]\nname = "x"\nsource = 3\n', NO_DEPENDENCIES, False),
+        }
+        for name, (lock_text, project_text, expected) in cases.items():
+            with self.subTest(case=name):
+                lock.write_text(lock_text)
+                project.unlink(missing_ok=True)
+                if project_text is not None:
+                    project.write_text(project_text)
+                self.assertIs(python_profile.nothing_to_audit(lock), expected)
+        self.assertIs(python_profile.nothing_to_audit(folder / "absent.lock"), False)
+
+    def test_the_version_is_a_whole_release_number(self):
+        for text, expected in {"osv-scanner version: 2.7.0\ncommit: abc": "2.7.0", "8.30.1": "8.30.1", "v8.30.1": "8.30.1",
+                               "gitleaks 8.30.1-rc1": None, "go1.22.3 gitleaks 8.30.1": "8.30.1", "1.2.3.4": None,
+                               "": None}.items():
+            with self.subTest(text=text):
+                tool = self.bin / "printer"
+                tool.write_text(f"#!/bin/sh\ncat <<'EOT'\n{text}\nEOT\n")
+                tool.chmod(0o755)
+                self.assertEqual(python_profile.found_version(str(tool), {"version_args": []}), expected)
+
+    def test_a_tool_whose_answer_changes_between_calls_is_asked_once(self):
+        fake(self.bin, "gitleaks", "8.30.1")
+        flapping = self.bin / "osv-scanner"
+        flapping.write_text(f"#!/bin/sh\nif [ -e {self.bin}/asked ]; then echo 2.7.0; else touch {self.bin}/asked; echo 9.9.9; fi\n")
+        flapping.chmod(0o755)
+        target = pathlib.Path(self.tmp.name) / "svc"
+        shutil.copytree(SERVICE, target, ignore=shutil.ignore_patterns("__pycache__", ".*_cache"))
+        shutil.copy2(ROOT / "uv.lock", target / "uv.lock")
+        result, records = run_profile(target, pathlib.Path(self.tmp.name) / "evidence.json", self.env)
+        self.assertEqual(records["osv-scanner"]["status"], "blocked")
+        self.assertTrue(records["osv-scanner"]["notes"].startswith("osv-scanner is 9.9.9"), records["osv-scanner"]["notes"])
 
 
 if __name__ == "__main__":

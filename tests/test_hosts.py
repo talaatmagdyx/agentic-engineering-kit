@@ -4,7 +4,9 @@ Run: uv run python -P -m unittest discover -s tests
 Reads the templates from the kit's HEAD commit, like the installer.
 """
 import json
+import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,6 +18,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import ci_checks  # noqa: E402  # pyright: ignore[reportMissingImports]
 import consumer  # noqa: E402  # pyright: ignore[reportMissingImports]
 
+BEFORE_HOSTS = "2250e4217bbcfa4d948f878b4760b04a534ab125"  # the last kit commit before hosts and added domains
 HEAD = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
 GITHUB, BITBUCKET, SETTINGS = ".github/workflows/aek-verify.yml", "bitbucket-pipelines.yml", ".claude/settings.json"
 
@@ -80,6 +83,48 @@ class Hosts(unittest.TestCase):
         (self.target / "aek.copies.json").write_text(json.dumps(stamps))
         self.assertEqual(consumer.load_stamps(self.target)["host"], "github")
 
+    def test_a_revision_without_the_hosts_template_changes_nothing(self):
+        consumer.install(self.target, HEAD, "acme", host="bitbucket")
+        before = {p: p.read_bytes() for p in self.target.rglob("*") if p.is_file()}
+        code, lines = consumer.install(self.target, BEFORE_HOSTS)
+        self.assertEqual(code, 1)
+        self.assertTrue(all(line.startswith("BLOCKED") and "nothing was changed" in line for line in lines), lines)
+        self.assertEqual({p: p.read_bytes() for p in self.target.rglob("*") if p.is_file()}, before)
+
+    def test_the_other_hosts_stub_may_not_be_present(self):
+        consumer.install(self.target, HEAD, "acme")
+        other = pathlib.Path(self.tmp.name + "-other")
+        other.mkdir()
+        self.addCleanup(shutil.rmtree, other)
+        consumer.install(other, HEAD, "acme", host="bitbucket")
+        # The pull request of the review: gut the GitHub workflow, add a faithful Bitbucket copy, flip the host.
+        (self.target / GITHUB).write_text("name: gutted\n")
+        shutil.copy2(other / BITBUCKET, self.target / BITBUCKET)
+        stamps = self.stamps()
+        stamps["host"] = "bitbucket"
+        (self.target / "aek.copies.json").write_text(json.dumps(stamps))
+        code, lines = consumer.check(self.target)
+        self.assertEqual(code, 1)
+        self.assertTrue(any(GITHUB in line and "another host" in line for line in lines), lines)
+
+    def test_a_host_that_is_not_a_string_is_read_as_none(self):
+        consumer.install(self.target, HEAD, "acme")
+        for value in ([], {}, 3, None, ["bitbucket"]):
+            stamps = self.stamps()
+            stamps["host"] = value
+            (self.target / "aek.copies.json").write_text(json.dumps(stamps))
+            self.assertEqual(consumer.load_stamps(self.target)["host"], "github")
+            self.assertEqual(consumer.check(self.target)[0], 0)
+
+    def test_an_install_interrupted_before_its_stamps_is_adopted_on_the_next(self):
+        consumer.install(self.target, HEAD, "acme", host="bitbucket")
+        (self.target / "aek.copies.json").unlink()
+        code, lines = consumer.install(self.target, HEAD, "acme", host="bitbucket")
+        self.assertEqual(code, 0, lines)
+        self.assertEqual(sorted(self.stamps()["copies"]), sorted([SETTINGS, BITBUCKET]))
+        self.assertEqual(consumer.uninstall(self.target)[0], 0)
+        self.assertEqual([p.name for p in self.target.iterdir()], [])
+
     def test_uninstall_removes_the_bitbucket_copy(self):
         consumer.install(self.target, HEAD, "acme", host="bitbucket")
         self.assertEqual(consumer.uninstall(self.target)[0], 0)
@@ -102,10 +147,26 @@ class AllowedDomains(unittest.TestCase):
         self.path.write_text(json.dumps(settings, indent=2) + "\n")
 
     def test_added_registries_pass_the_check_and_are_named_in_its_output(self):
-        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].extend(["pypi.org", "*.pythonhosted.org"]))
+        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].extend(["pypi.org", "files.pythonhosted.org"]))
         code, lines = consumer.check(self.target)
         self.assertEqual(code, 0, lines)
-        self.assertIn(f"NOTE    consumer: {SETTINGS} allows the consumer's own domains: pypi.org, *.pythonhosted.org", lines)
+        self.assertIn(f"NOTE    consumer: {SETTINGS} allows the consumer's own domains: pypi.org, files.pythonhosted.org", lines)
+
+    def test_a_copy_that_is_not_byte_for_byte_the_kits_with_domains_appended_fails(self):
+        with_domain = self.path.read_text().replace('"*.githubusercontent.com"', '"*.githubusercontent.com",\n        "pypi.org"')
+        self.path.write_text(with_domain)
+        self.assertEqual(consumer.check(self.target)[0], 0, "the plain appended form must pass, or the cases below prove nothing")
+        for name, text in {
+            "true as 1": with_domain.replace('"enabled": true', '"enabled": 1'),
+            "false as 0.0": with_domain.replace('"allowUnsandboxedCommands": false', '"allowUnsandboxedCommands": 0.0'),
+            "a duplicate key first": with_domain.replace('{\n', '{\n  "sandbox": {"enabled": false},\n  "permissions": {"deny": []},\n', 1),
+            "a duplicate key last": with_domain.rstrip()[:-1] + ',\n  "sandbox": {"enabled": false, "network": {"allowedDomains": []}}\n}\n',
+            "other formatting": json.dumps(json.loads(with_domain)) + "\n",
+            "a trailing space": with_domain + " ",
+        }.items():
+            with self.subTest(case=name):
+                self.path.write_text(text)
+                self.assertEqual(consumer.check(self.target)[0], 1)
 
     def test_any_other_edit_still_fails_alone_or_beside_added_domains(self):
         for name, change in {
@@ -115,7 +176,14 @@ class AllowedDomains(unittest.TestCase):
             "kit domain removed": lambda s: s["sandbox"]["network"]["allowedDomains"].pop(0),
             "kit domains reordered": lambda s: s["sandbox"]["network"]["allowedDomains"].reverse(),
             "bare wildcard": lambda s: s["sandbox"]["network"]["allowedDomains"].append("*"),
-            "wildcard tld": lambda s: s["sandbox"]["network"]["allowedDomains"].append("*.com/../x"),
+            "wildcard tld": lambda s: s["sandbox"]["network"]["allowedDomains"].append("*.com"),
+            "wildcard host": lambda s: s["sandbox"]["network"]["allowedDomains"].append("*.amazonaws.com"),
+            "ip address": lambda s: s["sandbox"]["network"]["allowedDomains"].append("169.254.169.254"),
+            "single label": lambda s: s["sandbox"]["network"]["allowedDomains"].append("localhost"),
+            "upper case": lambda s: s["sandbox"]["network"]["allowedDomains"].append("PyPI.org"),
+            "with a port": lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org:443"),
+            "hyphen label": lambda s: s["sandbox"]["network"]["allowedDomains"].append("-.-"),
+            "path": lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org/../x"),
             "url not host": lambda s: s["sandbox"]["network"]["allowedDomains"].append("https://pypi.org/"),
             "not a string": lambda s: s["sandbox"]["network"]["allowedDomains"].append({"host": "pypi.org"}),
             "duplicate": lambda s: s["sandbox"]["network"]["allowedDomains"].extend(["pypi.org", "pypi.org"]),
@@ -130,13 +198,23 @@ class AllowedDomains(unittest.TestCase):
                 self.assertEqual(consumer.check(self.target)[0], 1)
                 self.path.write_text(original)
 
-    def test_a_reinstall_carries_the_added_domains_and_then_checks_clean(self):
+    def test_every_reinstall_carries_the_added_domains_and_then_checks_clean(self):
         self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org"))
-        code, lines = consumer.install(self.target, HEAD)
-        self.assertEqual(code, 0, lines)
-        self.assertIn(f"KEPT    {SETTINGS}: the consumer's allowed domains pypi.org", lines)
-        self.assertEqual(json.loads(self.path.read_text())["sandbox"]["network"]["allowedDomains"][-1], "pypi.org")
-        self.assertEqual(consumer.check(self.target)[0], 0)
+        for attempt in range(3):
+            with self.subTest(install=attempt + 1):
+                code, lines = consumer.install(self.target, HEAD)
+                self.assertEqual(code, 0, lines)
+                self.assertIn(f"KEPT    {SETTINGS}: the consumer's allowed domains pypi.org", lines)
+                self.assertEqual(json.loads(self.path.read_text())["sandbox"]["network"]["allowedDomains"][-1], "pypi.org")
+                self.assertEqual(consumer.check(self.target)[0], 0)
+
+    def test_a_rollback_to_a_kit_that_rejects_added_domains_leaves_the_file_for_a_human(self):
+        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org"))
+        before = self.path.read_text()
+        code, lines = consumer.install(self.target, BEFORE_HOSTS)
+        self.assertEqual(code, 1)
+        self.assertTrue(any(line.startswith(f"REPORT  {SETTINGS}: allows pypi.org") for line in lines), lines)
+        self.assertEqual(self.path.read_text(), before)
 
     def test_a_reinstall_leaves_any_other_edit_for_a_human(self):
         self.edit(lambda s: s["sandbox"].update(enabled=False))
@@ -147,35 +225,109 @@ class AllowedDomains(unittest.TestCase):
         self.assertEqual(self.path.read_text(), before)
 
 
-class SharedSequence(unittest.TestCase):
-    """`run_ci` runs the checks in the documented order and stops at the first failure."""
+class AgainstTheBase(unittest.TestCase):
+    """A pull request cannot change the recorded host or add an allowed domain and stay green."""
 
-    def run_ci(self, grade=0, risk=0, ledgers=(), consumer_code=0, profile=0):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.target = pathlib.Path(self.tmp.name)
+        consumer.install(self.target, HEAD, "acme")
+        self.git("init", "-q", "-b", "main")
+        self.commit("base")
+
+    def git(self, *args):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=self.target, check=True,
+                       capture_output=True)
+
+    def commit(self, message):
+        self.git("add", "-A")
+        self.git("commit", "-qm", message)
+
+    def add_domain(self, name):
+        path = self.target / SETTINGS
+        settings = json.loads(path.read_text())
+        settings["sandbox"]["network"]["allowedDomains"].append(name)
+        path.write_text(json.dumps(settings, indent=2) + "\n")
+
+    def test_nothing_changed_is_no_problem(self):
+        self.assertEqual(consumer.base_problems(self.target, "main"), [])
+
+    def test_a_domain_new_in_the_pull_request_fails_and_one_already_on_the_base_does_not(self):
+        self.add_domain("pypi.org")
+        problems = consumer.base_problems(self.target, "main")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("allowed domains not on main: pypi.org", problems[0])
+        self.assertEqual(consumer.check(self.target)[0], 0)  # the copy itself is acceptable; the base comparison is what fails
+        self.commit("a human merged the domain")
+        self.assertEqual(consumer.base_problems(self.target, "main"), [])
+
+    def test_a_host_change_fails(self):
+        stamps = json.loads((self.target / "aek.copies.json").read_text())
+        stamps["host"] = "bitbucket"
+        (self.target / "aek.copies.json").write_text(json.dumps(stamps))
+        self.assertTrue(any("the host changed from github" in p for p in consumer.base_problems(self.target, "main")))
+
+    def test_a_first_adoption_has_no_base_to_compare_with(self):
+        self.assertEqual(consumer.base_problems(self.target, "refs/heads/absent"), [])
+
+
+class SharedSequence(unittest.TestCase):
+    """`run_ci` runs the checks in the documented order, with the right arguments, and stops at the first failure."""
+
+    def run_ci(self, grade=0, risk=0, ledgers=(), bad_ledger=None, consumer_code=0, base=(), profile=0, task="T1\n"):
         calls = []
         with tempfile.TemporaryDirectory() as tmp:
             repo = pathlib.Path(tmp)
             for name in ledgers:
                 (repo / "docs" / "tasks" / "T1").mkdir(parents=True, exist_ok=True)
                 (repo / "docs" / "tasks" / "T1" / name).write_text("{}")
-            with mock.patch.object(ci_checks, "check_grade", lambda *a: (calls.append("grade"), (grade, "g"))[1]), \
-                 mock.patch.object(ci_checks, "check_risk", lambda *a: (calls.append("risk"), (risk, "r"))[1]), \
-                 mock.patch.object(ci_checks, "git", lambda *a: None), \
-                 mock.patch("review.check_ledger", lambda repo, path: (calls.append(f"ledger {path.name}"), 0)[1]), \
-                 mock.patch("consumer.check", lambda repo: (calls.append("consumer"), (consumer_code, ["c"]))[1]), \
-                 mock.patch("python_profile.run", lambda *a: (calls.append("profile"), profile)[1]), \
-                 mock.patch("builtins.print"):
-                return ci_checks.run_ci(repo, "origin/main", repo / "evidence.json", repo), calls
 
-    def test_every_check_runs_in_order_with_the_profile_last(self):
+            def seen(name, result):
+                def call(*args):
+                    calls.append((name, *[a.name if isinstance(a, pathlib.Path) and a != repo else "REPO" if a == repo else a for a in args]))
+                    return result(*args) if callable(result) else result
+                return call
+
+            with mock.patch.object(ci_checks, "check_grade", seen("grade", (grade, "g"))), \
+                 mock.patch.object(ci_checks, "check_risk", seen("risk", (risk, "r"))), \
+                 mock.patch.object(ci_checks, "git", lambda *a: task), \
+                 mock.patch("review.check_ledger", seen("ledger", lambda repo, path: int(path.name == bad_ledger))), \
+                 mock.patch("consumer.check", seen("consumer", (consumer_code, ["c"]))), \
+                 mock.patch("consumer.base_problems", seen("base", list(base))), \
+                 mock.patch("python_profile.run", seen("profile", lambda *a: (calls.append(("tokens", sorted(
+                     k for k in ("GH_TOKEN", "GITHUB_TOKEN", "AEK_KIT_TOKEN") if k in os.environ))), profile)[1])), \
+                 mock.patch.dict(os.environ, {"GH_TOKEN": "x", "GITHUB_TOKEN": "y", "AEK_KIT_TOKEN": "z"}), \
+                 mock.patch("builtins.print"):
+                return ci_checks.run_ci(repo, "refs/remotes/origin/main", repo / "evidence.json", repo / "kit"), calls
+
+    def test_every_check_runs_in_order_with_its_arguments_and_the_profile_last_without_tokens(self):
         code, calls = self.run_ci(ledgers=["FINDINGS.json", "FINDINGS-2.json"])
         self.assertEqual(code, 0)
-        self.assertEqual(calls, ["grade", "risk", "ledger FINDINGS-2.json", "ledger FINDINGS.json", "consumer", "profile"])
+        self.assertEqual(calls, [
+            ("grade", "REPO", "refs/remotes/origin/main"),
+            ("risk", "REPO", "refs/remotes/origin/main", "HEAD", "T1"),
+            ("ledger", "REPO", "FINDINGS-2.json"),
+            ("ledger", "REPO", "FINDINGS.json"),
+            ("consumer", "REPO"),
+            ("base", "REPO", "refs/remotes/origin/main"),
+            ("profile", "REPO", "evidence.json", "kit", "T1"),
+            ("tokens", []),
+        ])
+
+    def test_no_current_task_is_passed_as_none(self):
+        _, calls = self.run_ci(task=None)
+        self.assertEqual(calls[1], ("risk", "REPO", "refs/remotes/origin/main", "HEAD", None))
 
     def test_the_first_failure_stops_the_sequence(self):
-        self.assertEqual(self.run_ci(grade=1), (1, ["grade"]))
-        self.assertEqual(self.run_ci(risk=1), (1, ["grade", "risk"]))
-        self.assertEqual(self.run_ci(consumer_code=1), (1, ["grade", "risk", "consumer"]))
-        self.assertEqual(self.run_ci(profile=1), (1, ["grade", "risk", "consumer", "profile"]))
+        def names(result):
+            return result[0], [call[0] for call in result[1]]
+        self.assertEqual(names(self.run_ci(grade=1)), (1, ["grade"]))
+        self.assertEqual(names(self.run_ci(risk=1)), (1, ["grade", "risk"]))
+        self.assertEqual(names(self.run_ci(ledgers=["FINDINGS.json"], bad_ledger="FINDINGS.json")), (1, ["grade", "risk", "ledger"]))
+        self.assertEqual(names(self.run_ci(consumer_code=1)), (1, ["grade", "risk", "consumer", "base"]))
+        self.assertEqual(names(self.run_ci(base=["a new domain"])), (1, ["grade", "risk", "consumer", "base"]))
+        self.assertEqual(names(self.run_ci(profile=1)), (1, ["grade", "risk", "consumer", "base", "profile", "tokens"]))
 
 
 if __name__ == "__main__":

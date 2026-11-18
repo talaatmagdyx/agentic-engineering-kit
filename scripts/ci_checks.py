@@ -152,7 +152,11 @@ def run_ci(repo, base_ref, evidence, tools_project):
         if review.check_ledger(repo, ledger):
             return 1
     code, lines = consumer.check(repo)
+    lines += [f"FAIL    consumer: {problem}" for problem in consumer.base_problems(repo, base_ref)]
     print("\n".join(lines))
-    if code:
-        return code
+    if code or any(line.startswith("FAIL") for line in lines):
+        return 1
+    # The profile runs the pull request's tests: no token the earlier steps used stays in their environment.
+    for name in ("GH_TOKEN", "GITHUB_TOKEN", "AEK_KIT_TOKEN"):
+        os.environ.pop(name, None)
     return python_profile.run(repo, evidence, tools_project, task)

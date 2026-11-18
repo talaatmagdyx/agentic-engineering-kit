@@ -44,7 +44,7 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          manifest="$(git show "origin/$BASE_REF:aek.yaml")" || { echo "no aek.yaml on $BASE_REF: first adoption needs human review" >&2; exit 1; }
+          manifest="$(git show "refs/remotes/origin/$BASE_REF:aek.yaml")" || { echo "no aek.yaml on $BASE_REF: first adoption needs human review" >&2; exit 1; }
           revision="$(printf '%s\n' "$manifest" | sed -n 's/^aek_revision:[[:space:]]*"\{0,1\}\([0-9a-f]\{40\}\).*/\1/p')"
           [ -n "$revision" ] || { echo "aek.yaml on $BASE_REF has no aek_revision" >&2; exit 1; }
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
@@ -76,6 +76,10 @@ jobs:
           chmod +x "$RUNNER_TEMP/profile-tools/osv-scanner"
           echo "$RUNNER_TEMP/profile-tools" >> "$GITHUB_PATH"
 
+      # The base branch is named as refs/remotes/origin/..., which a tag or branch called origin/<name> cannot
+      # stand in for. GH_TOKEN is for the grade check; verify.py drops it before the pull request's tests run.
+      # The kit checkout is inside the workspace because the checkout action requires it; the kit declares
+      # itself a uv workspace root (from 0.2.0), so the pull request's own pyproject.toml cannot adopt it.
       # One command runs every check, the same one the Bitbucket template calls: the grade and the risk floor
       # against the base branch, the review ledgers, the channels and copied files, then the Python profile.
       - name: Pull-request checks (the profile runs the pull request's tests, so it is last)
@@ -85,6 +89,6 @@ jobs:
           AEK_CHECK: verify  # this job's name, which the enforced grade requires as a status check
           GH_TOKEN: ${{ github.token }}
         run: |
-          uv run --project .aek-kit python -P .aek-kit/scripts/verify.py --ci --base-ref "origin/$BASE_REF" --target . \
-            --tools-project .aek-kit --evidence "$RUNNER_TEMP/evidence.json" || { cat "$RUNNER_TEMP/evidence.json" 2>/dev/null; exit 1; }
+          uv run --locked --project .aek-kit python -P .aek-kit/scripts/verify.py --ci --profile python \
+            --base-ref "refs/remotes/origin/$BASE_REF" --target . --tools-project .aek-kit --evidence "$RUNNER_TEMP/evidence.json" || { cat "$RUNNER_TEMP/evidence.json" 2>/dev/null; exit 1; }
           cat "$RUNNER_TEMP/evidence.json"

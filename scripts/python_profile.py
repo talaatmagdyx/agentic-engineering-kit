@@ -51,8 +51,9 @@ def found_version(program, pin):
         result = subprocess.run([program, *pin["version_args"]], capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
         return None
-    match = re.search(r"\d+\.\d+\.\d+", result.stdout + result.stderr)
-    return match[0] if match else None
+    # A whole x.y.z: not part of a longer number, and not a pre-release such as 8.30.1-rc1.
+    match = re.search(r"(?<![\w.])v?(\d+\.\d+\.\d+)(?![\w.-])", result.stdout + result.stderr)
+    return match[1] if match else None
 
 
 def pin_problem(tool, program):
@@ -81,28 +82,53 @@ def preflight():
     return code, lines
 
 
-def third_party_packages(lock):
-    """How many packages a uv.lock names besides the project's own (virtual or editable) ones, or None if unreadable."""
+def nothing_to_audit(lock):
+    """Whether a uv.lock leaves the dependency audit nothing to do: the `pyproject.toml` beside it declares no
+    dependency of any kind, and the lock names only the project itself. Anything unreadable, an empty lock,
+    or a package that is not exactly the project (`virtual` or `editable` at ".") is not that."""
     try:
-        packages = tomllib.loads(lock.read_text()).get("package", [])
+        packages = tomllib.loads(lock.read_text()).get("package")
+        project = tomllib.loads((lock.parent / "pyproject.toml").read_text())
     except (OSError, ValueError):
-        return None
-    return sum(1 for p in packages if not {"virtual", "editable"} & set(p.get("source", {})))
+        return False
+    declared = [project.get("project", {}).get("dependencies"), project.get("project", {}).get("optional-dependencies"),
+                project.get("dependency-groups"), project.get("tool", {}).get("uv", {}).get("dev-dependencies")]
+    if any(declared) or not isinstance(packages, list) or not packages:
+        return False
+    return all(isinstance(p, dict) and p.get("source") in ({"virtual": "."}, {"editable": "."}) for p in packages)
+
+
+def is_package(folder):
+    try:
+        return folder.is_dir() and not folder.is_symlink() and (folder / "__init__.py").is_file()
+    except OSError:
+        return False
+
+
+def packages_in(folder):
+    try:
+        return sorted(entry.name for entry in folder.iterdir() if not entry.name.startswith(".") and is_package(entry))
+    except OSError:
+        return []
 
 
 def import_root(target):
-    """The folder the target's own packages are imported from: its `src/` when that is a real folder holding
-    Python files and the target has no package or module of its own at the top; otherwise the target, as
-    before `src/` was supported. A symlinked `src` is never followed."""
+    """(folder, note). The folder the target's own packages are imported from: its `src/` when that is a real
+    folder holding a package and the target has no package of its own at the top (other than `tests`);
+    otherwise the target, as before `src/` was supported. A symlinked `src` is never followed. The note is
+    set when both hold packages: the target stays the root, so a flat project is never changed, and the
+    record says which was chosen."""
     src = target / "src"
-    flat = any((entry / "__init__.py").is_file() if entry.is_dir() else entry.suffix == ".py" and entry.name != "conftest.py"
-               for entry in target.iterdir() if entry.name not in ("src", "tests") and not entry.name.startswith("."))
-    if flat or src.is_symlink() or not src.is_dir() or not any(src.rglob("*.py")):
-        return target
-    return src
+    inner = [] if src.is_symlink() else packages_in(src)
+    top = [name for name in packages_in(target) if name not in ("src", "tests")]
+    if inner and not top:
+        return src, ""
+    if inner:
+        return target, f"packages at the top ({', '.join(top)}) and in src/ ({', '.join(inner)}): imported from the top"
+    return target, ""
 
 
-def gates(target, tools_project, lock_root, files, sources, no_baseline):
+def gates(target, tools_project, lock_root, files, sources, no_baseline, imports):
     """(gate name, tool, argv, locked, loads_target) in run order. A locked gate's program must come
     from the tools project's locked environment, never from elsewhere on PATH. A gate that loads
     modules from the target runs last and is refused when the target shadows an installed module."""
@@ -128,23 +154,31 @@ def gates(target, tools_project, lock_root, files, sources, no_baseline):
           "--disable-version-check", "--error", "--quiet", "--max-target-bytes=0", "--json", *sources], True, False),
         # The last two put the target on the import path, so its code can run inside the tool. They come
         # after every other gate, so that code cannot tamper with a tool that has yet to run.
-        ("import contracts", "import-linter", ["lint-imports", "--no-cache"], True, True),
+        # import-linter puts its working folder on the import path when it runs, so in a src layout it runs
+        # from src/ with the target's configuration named. (PYTHONPATH would be read at interpreter start.)
+        ("import contracts", "import-linter",
+         ["lint-imports", "--no-cache", *([] if imports == target else ["--config", str(contracts_file(target))])], True, True),
         # The locked entry point, not `python -m pytest`, which would put the target first on the path.
         ("tests", "pytest",
-         ["pytest", "-q", "-p", "no:cacheprovider", "--rootdir", str(target), "-o", f"pythonpath={import_root(target)}"], True, True),
+         ["pytest", "-q", "-p", "no:cacheprovider", "--rootdir", str(target), "-o", f"pythonpath={imports}"], True, True),
     ]
 
 
-def shadowed(target, tools_project):
+def contracts_file(target):
+    return target / (".importlinter" if (target / ".importlinter").is_file() else "pyproject.toml")
+
+
+def shadowed(target, tools_project, imports):
     """Top-level names in the target that would be imported instead of an installed or standard-library
     module once the target is on the import path, for example a `pytest.py` or `typing_extensions.py`."""
-    installed = set(sys.stdlib_module_names)
+    # Python imports these two by name at interpreter start from any folder already on the path.
+    installed = set(sys.stdlib_module_names) | {"sitecustomize", "usercustomize"}
     for site in (tools_project / ".venv" / "lib").glob("python*/site-packages"):
         installed |= {entry.name.split(".")[0] for entry in site.iterdir() if not entry.name.endswith("-info")}
     # Every form Python imports a module from: source, bytecode with no source, extension modules, packages.
     suffixes = tuple(importlib.machinery.all_suffixes())
     # Every folder a gate puts on the import path: the target, and its `src/` in a src layout.
-    mine = {entry.name.split(".")[0] for folder in {target, import_root(target)} for entry in folder.iterdir()
+    mine = {entry.name.split(".")[0] for folder in {target, imports} for entry in folder.iterdir()
             if entry.name.endswith(suffixes) or entry.is_dir()}
     return sorted((mine & installed) - {"__pycache__", ""})
 
@@ -254,14 +288,15 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
                (pathlib.Path(tempfile.gettempdir()).resolve(), "<tmp>")]
     sources = [name for name in files if name.endswith(".py")]
     stubs = stubbed(files)
-    shadows = shadowed(target, tools_project)
+    imports, layout_note = import_root(target)
+    shadows = shadowed(target, tools_project, imports)
     top = git(target, "rev-parse", "--show-toplevel")
     records = []
     # ponytail: file lists go on the command line; switch to the tools' file-list options past a few thousand files.
     root = pathlib.Path(top) if top else target
     scratch = tempfile.TemporaryDirectory()
     no_baseline = str(pathlib.Path(scratch.name) / "baseline.json")
-    for name, tool, argv, locked, loads_target in gates(target, tools_project, root, files, sources, no_baseline):
+    for name, tool, argv, locked, loads_target in gates(target, tools_project, root, files, sources, no_baseline, imports):
         program = str(bin_dir / argv[0]) if locked else shutil.which(argv[0]) or ""
         started = now()
         exit_code = digest = None
@@ -275,19 +310,18 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
             status, note = "blocked", f"the target shadows installed modules: {', '.join(shadows)}"
         elif tool == "osv-scanner" and not pathlib.Path(argv[-1]).is_file():
             status, note = "blocked", "no uv.lock at or above the target in its repository, so there is nothing to audit"
-        elif tool == "osv-scanner" and third_party_packages(pathlib.Path(argv[-1])) == 0:
-            status, note = "nothing_to_audit", "the lock names no third-party package"
+        elif tool == "osv-scanner" and nothing_to_audit(pathlib.Path(argv[-1])):
+            status, note = "nothing_to_audit", "the project declares no dependency and the lock names only the project"
         elif tool == "gitleaks" and not streamed:
             status, note = "blocked", "the target has no files, so there is nothing to scan"
         elif not pathlib.Path(program).is_file():
             status, note = "blocked", f"{argv[0]} is not installed" + ("; run verify.py --preflight" if tool in PINS else "")
-        elif not locked and pin_problem(tool, program):
-            status, note = "blocked", pin_problem(tool, program)
+        elif not locked and (wrong := pin_problem(tool, program)):
+            status, note = "blocked", wrong
         else:
             # Gitleaks reads the stream from a folder outside the target, so no target config applies.
-            # import-linter imports the target's packages from the working folder; in a src layout they are in src/.
-            gate_env = {**env, "PYTHONPATH": str(import_root(target))} if tool == "import-linter" else env
-            result = subprocess.run([program, *argv[1:]], cwd=scratch.name if tool == "gitleaks" else target, env=gate_env,
+            cwd = scratch.name if tool == "gitleaks" else imports if tool == "import-linter" else target
+            result = subprocess.run([program, *argv[1:]], cwd=cwd, env=env,
                                     capture_output=True, input=stream if tool == "gitleaks" else None)
             output = result.stdout + result.stderr
             status = "pass" if result.returncode == 0 else "fail"
@@ -302,12 +336,16 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
             elif tool == "gitleaks" and int((SCANNED.search(output) or [0, b"0"])[1]) < len(stream):
                 status, exit_code = "blocked", None
                 note = f"gitleaks scanned less than the {len(stream)} bytes it was given (exit {result.returncode})"
-            elif tool == "import-linter" and status == "pass" and contracts_checked(output) == 0:
+            elif tool == "import-linter" and status == "pass" and not contracts_checked(output):
+                # No count in the output is not a pass either: code in the target could have ended the run.
                 status, exit_code = "blocked", None
-                note = "import-linter found no contracts, so nothing was checked"
+                note = ("import-linter found no contracts, so nothing was checked" if contracts_checked(output) == 0
+                        else "import-linter did not report its contracts, so nothing is known to be checked")
             elif status == "fail" and count is not None:
                 note = f"{tool} found problems in {count} checked files; see its output"
 
+        if loads_target and layout_note:
+            note = "; ".join(filter(None, [note, layout_note]))
         if dirty:
             note = "; ".join(filter(None, [note, "uncommitted changes in the target"]))
         completed = now()

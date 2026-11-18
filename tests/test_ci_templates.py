@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import python_profile  # noqa: E402  # pyright: ignore[reportMissingImports]
 
 TEMPLATES = {name: (ROOT / "templates" / "ci" / name).read_text() for name in ("github-verify.yml", "bitbucket-pipelines.yml")}
-VERIFY = re.compile(r"verify\.py\s+(--[a-z-]+)")
+VERIFY = re.compile(r"verify\.py\"?\s+(--[a-z-]+)")
 
 
 class Templates(unittest.TestCase):
@@ -20,8 +20,21 @@ class Templates(unittest.TestCase):
         for name, text in TEMPLATES.items():
             code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
             self.assertEqual(VERIFY.findall(code), ["--ci"], name)
-            for flag in ("--base-ref", "--target .", "--tools-project .aek-kit", "--evidence"):
+            for flag in ("--profile python", "--base-ref", "--target .", "--tools-project", "--evidence", "uv run --locked"):
                 self.assertIn(flag, code, f"{name}: {flag}")
+
+    def test_the_base_branch_is_always_named_by_its_full_ref(self):
+        for name, text in TEMPLATES.items():
+            code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+            self.assertNotRegex(code, r'"origin/\$', name)
+            self.assertIn("refs/remotes/origin/$", code, name)
+
+    def test_the_bitbucket_kit_checkout_is_outside_the_pull_requests_tree_and_the_token_is_dropped(self):
+        bitbucket = TEMPLATES["bitbucket-pipelines.yml"]
+        self.assertIn('kit="$work/aek-kit"', bitbucket)
+        self.assertNotIn(".aek-kit", bitbucket)
+        self.assertLess(bitbucket.index("unset AEK_KIT_TOKEN"), bitbucket.index("uv sync"))
+        self.assertEqual(bitbucket.count("            - |"), 1)
 
     def test_each_template_downloads_exactly_the_pinned_tools_with_their_checksums(self):
         for name, text in TEMPLATES.items():
@@ -33,8 +46,8 @@ class Templates(unittest.TestCase):
     def test_the_kit_is_checked_out_at_the_base_branchs_revision(self):
         self.assertIn("ref: ${{ steps.base.outputs.revision }}", TEMPLATES["github-verify.yml"])
         bitbucket = TEMPLATES["bitbucket-pipelines.yml"]
-        self.assertIn('git show "origin/$BITBUCKET_PR_DESTINATION_BRANCH:aek.yaml"', bitbucket)
-        self.assertIn('git -C .aek-kit checkout --quiet --detach "$revision"', bitbucket)
+        self.assertIn('git show "$base:aek.yaml"', bitbucket)
+        self.assertIn('git -C "$kit" checkout --quiet --detach "$revision"', bitbucket)
 
     def test_the_bitbucket_image_is_pinned_by_digest_and_the_token_is_never_in_a_url(self):
         bitbucket = TEMPLATES["bitbucket-pipelines.yml"]

@@ -29,35 +29,39 @@ pipelines:
           name: aek-verify
           max-time: 20
           script:
+            # One shell block, so every variable set here is still set where it is used.
             - |
               set -eu
-              git fetch origin "+refs/heads/$BITBUCKET_PR_DESTINATION_BRANCH:refs/remotes/origin/$BITBUCKET_PR_DESTINATION_BRANCH"
-              manifest="$(git show "origin/$BITBUCKET_PR_DESTINATION_BRANCH:aek.yaml")" || { echo "no aek.yaml on $BITBUCKET_PR_DESTINATION_BRANCH: first adoption needs human review" >&2; exit 1; }
+              base="refs/remotes/origin/$BITBUCKET_PR_DESTINATION_BRANCH"
+              git fetch origin "+refs/heads/$BITBUCKET_PR_DESTINATION_BRANCH:$base"
+              # The full ref name: a tag or branch called origin/<name> cannot stand in for the destination.
+              manifest="$(git show "$base:aek.yaml")" || { echo "no aek.yaml on $BITBUCKET_PR_DESTINATION_BRANCH: first adoption needs human review" >&2; exit 1; }
               revision="$(printf '%s\n' "$manifest" | sed -n 's/^aek_revision:[[:space:]]*"\{0,1\}\([0-9a-f]\{40\}\).*/\1/p')"
               [ -n "$revision" ] || { echo "aek.yaml on $BITBUCKET_PR_DESTINATION_BRANCH has no aek_revision" >&2; exit 1; }
+              # The kit is checked out beside the repository, never inside the pull request's tree.
+              work="$(mktemp -d)"
+              kit="$work/aek-kit"
               # The token goes in a request header, so it is in no URL, no log line and no git config file.
               if [ -n "${AEK_KIT_TOKEN:-}" ]; then
                 auth="Authorization: Basic $(printf 'x-access-token:%s' "$AEK_KIT_TOKEN" | base64 | tr -d '\n')"
-                git -c "http.extraHeader=$auth" clone --quiet https://github.com/KIT_OWNER/agentic-engineering-kit.git .aek-kit
+                git -c "http.extraHeader=$auth" clone --quiet https://github.com/KIT_OWNER/agentic-engineering-kit.git "$kit"
               else
-                git clone --quiet https://github.com/KIT_OWNER/agentic-engineering-kit.git .aek-kit
+                git clone --quiet https://github.com/KIT_OWNER/agentic-engineering-kit.git "$kit"
               fi
-              git -C .aek-kit checkout --quiet --detach "$revision"
-            - pip install --quiet --no-cache-dir uv==0.13.8
-            - uv sync --locked --project .aek-kit
-            # Gitleaks 8.30.1 and OSV-Scanner 2.7.0, checksum verified (the kit's profiles/python/tools.toml).
-            - |
-              set -eu
-              tools="$(mktemp -d)"
-              curl -fsSLo "$tools/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
-              echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $tools/gitleaks.tar.gz" | sha256sum --check --strict -
-              tar -xzf "$tools/gitleaks.tar.gz" -C "$tools" gitleaks
-              curl -fsSLo "$tools/osv-scanner" https://github.com/google/osv-scanner/releases/download/v2.7.0/osv-scanner_linux_amd64
-              echo "160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b  $tools/osv-scanner" | sha256sum --check --strict -
-              chmod +x "$tools/osv-scanner"
-              export PATH="$tools:$PATH"
-              evidence="$(mktemp)"
+              unset AEK_KIT_TOKEN auth
+              git -C "$kit" checkout --quiet --detach "$revision"
+              pip install --quiet --no-cache-dir uv==0.13.8
+              uv sync --locked --project "$kit"
+              # Gitleaks 8.30.1 and OSV-Scanner 2.7.0, checksum verified (the kit's profiles/python/tools.toml).
+              curl -fsSLo "$work/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+              echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $work/gitleaks.tar.gz" | sha256sum --check --strict -
+              mkdir "$work/bin"
+              tar -xzf "$work/gitleaks.tar.gz" -C "$work/bin" gitleaks
+              curl -fsSLo "$work/bin/osv-scanner" https://github.com/google/osv-scanner/releases/download/v2.7.0/osv-scanner_linux_amd64
+              echo "160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b  $work/bin/osv-scanner" | sha256sum --check --strict -
+              chmod +x "$work/bin/osv-scanner"
+              export PATH="$work/bin:$PATH"
               # The same command as the GitHub template. The profile runs the pull request's tests, so it is last.
-              CI=true uv run --project .aek-kit python -P .aek-kit/scripts/verify.py --ci \
-                --base-ref "origin/$BITBUCKET_PR_DESTINATION_BRANCH" --target . --tools-project .aek-kit --evidence "$evidence" || { cat "$evidence"; exit 1; }
-              cat "$evidence"
+              CI=true uv run --locked --project "$kit" python -P "$kit/scripts/verify.py" --ci --profile python \
+                --base-ref "$base" --target . --tools-project "$kit" --evidence "$work/evidence.json" || { cat "$work/evidence.json" 2>/dev/null; exit 1; }
+              cat "$work/evidence.json"

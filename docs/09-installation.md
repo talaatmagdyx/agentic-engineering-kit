@@ -72,23 +72,33 @@ From a checkout of the kit, `verify.py --install REV --owner OWNER [--host githu
 
 ### The one edit a consumer may make to its copied settings
 
-A consumer adds its package registries to `sandbox.network.allowedDomains` in `.claude/settings.json`. `--consumer-check` accepts a copy that differs from the kit's only by host names appended to that list, and names them in its output so they are seen in review; an upgrade carries them to the new copy. Each entry must be a host name, optionally starting with `*.`; a bare `*`, a URL, a removed or reordered kit entry, or any other difference fails the check as before. This widens what the sandbox can reach, so each added host is a decision for the human who reviews the settings file.
+A consumer adds its package registries to `sandbox.network.allowedDomains` in `.claude/settings.json` (ADR-015). The rule is narrow on purpose:
+
+- Only exact host names may be appended, after the kit's own entries: no wildcard, no IP address, no port, no URL.
+- The file must then be byte for byte the kit's copy with those names appended, in the kit's formatting (two-space JSON). A retyped value, a duplicate key, a reordered list or any other difference fails `--consumer-check`, as before.
+- `--consumer-check` names the added hosts in a `NOTE` line.
+- In CI, a host that is not already allowed on the base branch **fails the pull request that adds it**. A human reviews that pull request and merges it, like a first adoption; later pull requests pass. A green build therefore never widens the sandbox.
+- An install, upgrade or rollback carries the added hosts to the new copy every time. A rollback to a kit older than 0.2.0, which accepts no added host, is refused until they are removed.
 
 ### Both CI stubs run one command
 
-Each stub checks out the kit at the revision the base branch's `aek.yaml` names, installs uv, Gitleaks and OSV-Scanner at the versions in `profiles/python/tools.toml`, and runs `verify.py --ci --base-ref REF --target . --tools-project .aek-kit --evidence FILE`. That command runs, in order and stopping at the first failure: the grade check, the risk floor, every review ledger, the consumer check and the Python profile. A test fails the kit if a stub runs anything else from `verify.py` or names a different tool version.
+Each stub checks out the kit at the revision the base branch's `aek.yaml` names, installs uv, Gitleaks and OSV-Scanner, and runs `verify.py --ci --profile python --base-ref REF --target . --tools-project KIT --evidence FILE`. That command runs, in order and stopping at the first failure: the grade check, the risk floor, every review ledger, the consumer check (with the base-branch comparison of the host and the allowed domains), and the Python profile. It removes `GH_TOKEN`, `GITHUB_TOKEN` and `AEK_KIT_TOKEN` from the environment before the profile runs the pull request's tests. The base branch is always named `refs/remotes/origin/<branch>`, which a tag called `origin/<branch>` cannot stand in for. A test fails the kit if a stub runs anything else from `verify.py` or names a different tool version.
 
-`--ci` exists from kit 0.2.0. A pull request that upgrades a consumer from an older revision runs the new stub against the old kit, so that one pull request fails its own check and needs human review, like a first adoption.
+Three limits of this design, none hidden by a passing check:
 
-Bitbucket limits, beyond the host table above: the pipeline file comes from the pull request, the kit checkout needs a read-only token for a private kit (`AEK_KIT_TOKEN`, a secured variable), a repository can have only one pipeline file, and the enforced grade cannot be verified. The Bitbucket stub has not been run on a real repository yet.
+- **The stub belongs to the pull request and the kit to the base branch.** A pull request that upgrades the kit runs the new stub against the old kit. From a revision before 0.2.0 it fails because the old kit has no `--ci`. After that it fails whenever the upgrade changes a pinned scanner version, because the new stub downloads the new version and the old kit accepts only the old one. Each such pull request needs human review and, on an enforced-grade repository, a merge by someone allowed to merge past a failed check. Moving the downloads into a kit script would remove the second case; that is an open decision (ADR-015).
+- **The kit checkout on GitHub is inside the workspace**, because the checkout action requires it. From 0.2.0 the kit declares itself a uv workspace root, so the pull request's own `pyproject.toml` cannot adopt it as a member and supply its lock. A consumer still pinned to an older kit revision does not have that protection. On Bitbucket the kit is cloned outside the repository.
+- **Bitbucket.** The pipeline file comes from the pull request. The kit checkout needs a read-only token for a private kit (`AEK_KIT_TOKEN`, a secured variable). The enforced grade cannot be verified. A repository can have only one pipeline file, so the stub is for a repository that has none: where `bitbucket-pipelines.yml` already exists the installer skips it and `--consumer-check` fails until a human resolves it. The stub has not been run on a real repository yet.
+
+The recorded host cannot be changed by a pull request: the consumer check fails when the other host's stub is present, and the CI sequence fails when the host differs from the base branch's.
 
 ### Local tools
 
-Gitleaks and OSV-Scanner are binaries on `PATH`. The profile accepts only the versions pinned in `profiles/python/tools.toml`; another version is `blocked`, like an absent tool, so a workstation and CI judge with the same scanner. `verify.py --preflight` lists what it finds and where to get the pinned release. It installs nothing.
+Gitleaks and OSV-Scanner are binaries on `PATH`. The profile accepts only the versions pinned in `profiles/python/tools.toml`; another version is `blocked`, like an absent tool, so a workstation and CI judge with the same scanner. The pin is exact, so a package manager's newer build is refused until the kit moves its pin; take the pinned release from the project's release page. `verify.py --preflight` lists what it finds and where to get the pinned release. It installs nothing.
 
 ### Project layout
 
-The Python profile imports the target's packages from the target folder, or from its `src/` folder when the target has no package or module of its own at the top level. A project with both keeps the flat behaviour.
+The Python profile imports the target's packages from the target folder, or from its `src/` folder when `src/` holds a package and the target has no package of its own at the top level other than `tests`. Loose files such as `setup.py` do not count. A project with packages in both places keeps the flat behaviour, and its evidence says so (`docs/08`, Import root).
 
 ## Deciding the grade
 

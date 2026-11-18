@@ -55,31 +55,40 @@ def render(text, rev, owner):
                 .replace("OWNER/agentic-engineering-kit", f"{owner}/agentic-engineering-kit"))
 
 
-DOMAIN = re.compile(r"(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+")
+# One exact host name: labels of letters, digits and inner hyphens, at least two, the last not all digits
+# (so no IP address). No wildcard: a registry is named host by host.
+DOMAIN = re.compile(r"(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\.(?!\d+$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
+
+
+def with_domains(rendered, added):
+    """The kit's settings copy with `added` appended to the sandbox's allowed domains, in the one byte form
+    a consumer's copy must then have: the kit's own formatting."""
+    settings = json.loads(rendered)
+    settings["sandbox"]["network"]["allowedDomains"] += added
+    return (json.dumps(settings, indent=2) + "\n").encode()
 
 
 def added_domains(found, expected):
-    """The one edit a consumer may make to its copied settings (docs/09): more entries in the sandbox's
-    `allowedDomains`, for its package registries. Returns the added host names when that is the only
-    difference from the kit's copy, else None. A bare wildcard or anything that is not a host name is refused."""
+    """The one edit a consumer may make to its copied settings (docs/09, ADR-015): exact host names appended
+    to the sandbox's `allowedDomains`, for its package registries. Returns them when the copy is byte for byte
+    the kit's copy with only those names appended, else None. The comparison is of bytes, so a retyped value,
+    a duplicate key or any other difference is refused."""
     try:
-        mine, kit = json.loads(found), json.loads(expected)
-        domains, base = mine["sandbox"]["network"]["allowedDomains"], kit["sandbox"]["network"]["allowedDomains"]
+        domains = json.loads(found)["sandbox"]["network"]["allowedDomains"]
+        base = json.loads(expected)["sandbox"]["network"]["allowedDomains"]
     except (ValueError, KeyError, TypeError):
         return None
     if not isinstance(domains, list) or domains[:len(base)] != base:
         return None
     added = domains[len(base):]
-    if not all(isinstance(d, str) and DOMAIN.fullmatch(d) for d in added) or len(set(added)) != len(added):
+    if not added or not all(isinstance(d, str) and DOMAIN.fullmatch(d) for d in added) or len(set(added)) != len(added):
         return None
-    mine["sandbox"]["network"]["allowedDomains"] = base
-    return added if mine == kit else None
+    return added if found == with_domains(expected, added) else None
 
 
-def with_domains(rendered, added):
-    settings = json.loads(rendered)
-    settings["sandbox"]["network"]["allowedDomains"] += added
-    return (json.dumps(settings, indent=2) + "\n").encode()
+def carries_domains(kit, rev):
+    """Whether the kit at `rev` accepts added domains; an older kit's check fails any changed copy."""
+    return b"def added_domains(" in (git_blob(kit, rev, "scripts/consumer.py") or b"")
 
 
 def unsafe(target, rel):
@@ -93,7 +102,7 @@ def unsafe(target, rel):
 
 
 def load_stamps(target):
-    """The consumer's stamps, kept only where they name one of COPIES with a well-formed stamp: the file is
+    """The consumer's stamps, kept only where they name one of KNOWN with a well-formed stamp: the file is
     the consumer's to edit, so it never decides which paths are touched."""
     try:
         data = json.loads((target / STAMPS).read_text())
@@ -102,7 +111,8 @@ def load_stamps(target):
     data = data if isinstance(data, dict) else {}
     copies = data.get("copies") if isinstance(data.get("copies"), dict) else {}
     owner = data.get("owner") if isinstance(data.get("owner"), str) and OWNER.fullmatch(data["owner"]) else None
-    host = data.get("host") if data.get("host") in CI else "github"  # stamps written before hosts existed name none
+    # Stamps written before hosts existed name none; anything but a known host name is read as none.
+    host = data["host"] if isinstance(data.get("host"), str) and data["host"] in CI else "github"
     return {"owner": owner, "host": host,
             "copies": {rel: s for rel, s in copies.items() if rel in KNOWN and isinstance(s, dict)
                                        and isinstance(s.get("copy_sha256"), str) and SHA.fullmatch(s["copy_sha256"])
@@ -139,26 +149,37 @@ def install(target, rev, owner=None, kit=KIT, host=None):
     blocked = [p for p in (unsafe(target, rel) for rel in [*wanted, STAMPS, MANIFEST]) if p]
     if blocked:
         return 1, [f"BLOCKED {b}" for b in blocked]
+    # Every template is read before anything is written, so a revision that lacks one changes nothing.
+    sources = {rel: git_blob(kit, full, template) for rel, template in wanted.items()}
+    missing = [f"BLOCKED {rel}: {wanted[rel]} is not in the kit at {full[:12]}; nothing was changed"
+               for rel, source in sources.items() if source is None]
+    if missing:
+        return 1, missing
     lines, code = [], 0
     for rel, template in wanted.items():
-        source = git_blob(kit, full, template)
-        if source is None:
-            lines.append(f"BLOCKED {rel}: {template} is not in the kit at {full[:12]}")
-            code = 1
-            continue
+        source = sources[rel]
         new = render(source.decode(), full, owner).encode()
         path, stamp = target / rel, stamps["copies"].get(rel)
-        if stamp and path.exists() and sha256(path.read_bytes()) != stamp["copy_sha256"]:
-            # The consumer's own allowed domains are carried to the new copy; any other change is a human's.
+        if stamp and path.exists():
+            # The consumer's own allowed domains are carried to the new copy on every install, judged from
+            # the file itself against the copy it was made from; any other change is a human's.
             old = git_blob(kit, stamp["revision"], template) if rel in SETTINGS else None
-            added = added_domains(path.read_bytes(), render(old.decode(), stamp["revision"], owner)) if old else None
-            if not added:
+            added = added_domains(path.read_bytes(), render(old.decode(), stamp["revision"], owner).encode()) if old else None
+            if added and not carries_domains(kit, full):
+                lines.append(f"REPORT  {rel}: allows {', '.join(added)}, which the kit at {full[:12]} does not accept; "
+                             "remove them first; left for a human")
+                code = 1
+                continue
+            if added:
+                new = with_domains(new, added)
+                lines.append(f"KEPT    {rel}: the consumer's allowed domains {', '.join(added)}")
+            elif sha256(path.read_bytes()) != stamp["copy_sha256"]:
                 lines.append(f"REPORT  {rel}: changed since it was copied; left for a human")
                 code = 1
                 continue
-            new = with_domains(new, added)
-            lines.append(f"KEPT    {rel}: the consumer's allowed domains {', '.join(added)}")
-        if not stamp and path.exists():
+        # A file with no stamp that is already exactly the kit's copy is adopted: an install that was
+        # interrupted before the stamps were written.
+        if not stamp and path.exists() and path.read_bytes() != new:
             lines.append(f"REPORT  {rel}: exists and is not a kit copy; skipped")
             continue
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -174,8 +195,10 @@ def install(target, rev, owner=None, kit=KIT, host=None):
 
 def check(target, kit=KIT):
     """(code, lines): both channels name one revision, and each copy is byte for byte what the kit's
-    template renders at that revision. The stamps are not trusted here: only their owner is used, and a
-    changed owner changes the expected copies too, so it shows in review of `aek.copies.json`."""
+    template renders at that revision, or that copy with host names appended to the sandbox's allowed domains
+    (`added_domains`). The stamps are not trusted: only their owner and host are used. A changed owner changes
+    the expected copies, and the CI stub of a host other than the recorded one must not exist, so neither can
+    take a file out of the check. `run_ci` also compares the host and the added domains with the base branch."""
     problems, notes = [], []
     manifest = (target / MANIFEST).read_text() if (target / MANIFEST).exists() else ""
     found = REVISION.findall(manifest)
@@ -205,9 +228,46 @@ def check(target, kit=KIT):
                 notes.append(f"{rel} allows the consumer's own domains: {', '.join(added)}")
             else:
                 problems.append(f"{rel}: not the kit's copy at {revision[:12]} (changed, or the consumer's own)")
+    for rel in KNOWN.keys() - copies(stamps["host"]).keys():
+        if (target / rel).exists() or (target / rel).is_symlink():
+            problems.append(f"{rel}: the CI stub of another host is present, but the consumer is recorded as {stamps['host']}")
     if problems:
         return 1, [f"FAIL    consumer: {p}" for p in problems]
     return 0, [f"PASS    consumer: both channels name {revision}; no copy has drifted"] + [f"NOTE    consumer: {n}" for n in notes]
+
+
+def base_problems(target, base_ref, kit=KIT):
+    """What a pull request may not change about the consumer without a human (docs/09), judged against the
+    base branch: the recorded host, and the sandbox's allowed domains. A new domain fails its own pull
+    request once, like a first adoption, so a green build never widens the sandbox."""
+    def at_base(rel):
+        result = subprocess.run(["git", *NO_HOOKS, "-C", str(target), "cat-file", "blob", f"{base_ref}:{rel}"], capture_output=True)
+        return result.stdout if result.returncode == 0 else None
+
+    def domains(data):
+        try:
+            found = json.loads(data)["sandbox"]["network"]["allowedDomains"]
+        except (ValueError, KeyError, TypeError):
+            return []
+        return [d for d in found if isinstance(d, str)] if isinstance(found, list) else []
+
+    problems = []
+    stamps = at_base(STAMPS)
+    if stamps is not None:
+        try:
+            before = json.loads(stamps).get("host")
+        except (ValueError, AttributeError):
+            before = None
+        before = before if isinstance(before, str) and before in CI else "github"
+        if load_stamps(target)["host"] != before:
+            problems.append(f"{STAMPS}: the host changed from {before}; that needs an uninstall and a human")
+    settings, rel = at_base(".claude/settings.json"), ".claude/settings.json"
+    if settings is not None and (target / rel).is_file():
+        new = sorted(set(domains((target / rel).read_bytes())) - set(domains(settings)))
+        if new:
+            problems.append(f"{rel}: allowed domains not on {base_ref}: {', '.join(new)}; a human approves them, "
+                            "and this pull request fails its own check once")
+    return problems
 
 
 def uninstall(target):
