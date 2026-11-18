@@ -75,3 +75,20 @@ The second project is built by the probe: `pyproject.toml` with a `[project]` ta
 | Q3 The same profile with one SQL f-string planted | Static analysis fails, every other gate as in Q2 |
 
 Any difference is a portability finding: recorded in the report, not fixed in this phase unless it blocks Q1.
+
+## Portability report (B12-3)
+
+Run 1 (`portability-run-1.json` beside this file): `uv run --locked python -I probes/portability_probe.py <work> 5a2b57e`, kit at `634231f`, on 2026-11-18. The second project is a `src`-layout library, `textstats`, with its configuration in `pyproject.toml`, an `.importlinter` contract and no dependencies.
+
+| Step | Expected | Observed | Finding |
+|---|---|---|---|
+| Q1 install and channel check | Pass | Pass: both channels name `5a2b57e…`, the two copies and `aek.yaml` written | The Phase 11 install is layout-independent |
+| Q2 profile, locked sync, lint, format, types, secrets, static analysis | Pass | Pass | Ruff, basedpyright and Semgrep read the project's own `pyproject.toml` settings |
+| Q2 dependency audit | Pass | **Fail**: OSV-Scanner reads "No package sources found" | **P1**: a lock that holds only the project itself, with no third-party package, gives OSV-Scanner nothing to scan, and the profile records its non-zero exit as a fail. A dependency-free project cannot pass the gate |
+| Q2 import contracts | Pass | **Fail**: "Could not find package 'textstats' in your Python path" | **P2**: the profile puts the target root on the import path; code under `src/` is not importable from there |
+| Q2 tests | Pass | **Fail**: a collection error | **P3**: the profile passes `-o pythonpath=<target>`, which replaces the project's own `pythonpath = ["src"]`; the same cause as P2 |
+| Q3 profile with a SQL f-string | Static analysis fails, every other gate as in Q2 | Static analysis fails, and so do types | basedpyright, at its default settings in this project, also reports the planted line (an untyped database row); a property of the fixture, not of portability |
+
+**Conclusion.** The install, upgrade and channel model carries over unchanged. The Python profile as it stands assumes the reference service's shape: code importable from the repository root, and at least one third-party dependency in the lock. It does not yet support a `src` layout or a dependency-free project. Both are recorded here and not fixed in this phase (the plan's rule: fix only what blocks Q1). The fixes are named in the final release list: honour the project's `src` path (a `src/` folder, or `[tool.pytest.ini_options] pythonpath`) for import-linter and pytest, and record a lock with no third-party package as `pass` with a note rather than running OSV-Scanner on nothing.
+
+Until then, the kit's stable claim (NFR-05, `docs/13` release acceptance) does not hold for projects of this shape.

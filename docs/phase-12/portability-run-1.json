@@ -1,0 +1,59 @@
+{
+  "kit_sha": "634231f620f24f88d992f2dd3c28bff46cdcfca9",
+  "kit_rev_installed": "5a2b57e",
+  "steps": {
+    "lock": {
+      "exit": 0,
+      "stderr": "Using CPython 3.14.7\nResolved 1 package in 7ms"
+    },
+    "Q1": {
+      "install": [
+        0,
+        [
+          "WROTE   .claude/settings.json at 5a2b57e98de4",
+          "WROTE   .github/workflows/aek-verify.yml at 5a2b57e98de4",
+          "WROTE   aek.yaml: written"
+        ]
+      ],
+      "check": [
+        0,
+        [
+          "PASS    consumer: both channels name 5a2b57e98de46c8b55a97ec47f96ef6ed04d22c0; no copy has drifted"
+        ]
+      ]
+    },
+    "Q2": {
+      "exit": 1,
+      "statuses": {
+        "locked sync": "pass",
+        "lint": "pass",
+        "format": "pass",
+        "types": "pass",
+        "secrets": "pass",
+        "dependency audit": "fail",
+        "static analysis": "pass",
+        "import contracts": "fail",
+        "tests": "fail"
+      },
+      "notes": {
+        "osv-scanner": "No package sources found, --help for usage information.",
+        "import-linter": "Could not find package 'textstats' in your Python path.",
+        "pytest": "1 error in 0.04s"
+      }
+    },
+    "Q3": {
+      "exit": 1,
+      "statuses": {
+        "locked sync": "pass",
+        "lint": "pass",
+        "format": "pass",
+        "types": "fail",
+        "secrets": "pass",
+        "dependency audit": "fail",
+        "static analysis": "fail",
+        "import contracts": "fail",
+        "tests": "fail"
+      }
+    }
+  }
+}
