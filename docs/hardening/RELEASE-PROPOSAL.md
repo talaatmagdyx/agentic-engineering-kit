@@ -1,8 +1,9 @@
 # Release proposal — 0.2.0 (hardening)
 
-- **Date:** 2026-11-18. **Branch:** `hardening/v0.2.0`, local only. **Reviewed candidate:** `44a25c8a349e67fe08e75ecfc2e9b8691c7c7c0e`. The commits after it are this file and the one-line fix of round 3's L3 with its test. **Base:** `2250e4217bbcfa4d948f878b4760b04a534ab125`.
+- **Date:** 2026-11-18. **Branch:** `hardening/v0.2.0`, local only. **Reviewed candidate:** `f9563ca033ddeb9b2bd4519a94ec6a0c76cdd53c`. The commits after it are this file and the one-line fix of round 3's L3 with its test. **Base:** `2250e4217bbcfa4d948f878b4760b04a534ab125`.
 - **Recommendation: not ready to tag.** The code is complete, review round 3 approved it, and it passes with the real scanners locally. Still open: the kit's CI result on the draft pull request, a run of each consumer CI stub, and the deny-fixture probe. What is needed is listed under "Before a tag".
-- Nothing was pushed, merged, tagged or released. The consumer `historical-engine` was copied and never modified; it stays pinned to the base revision.
+- Commit messages were rewritten once before review by a human (trailers removed), so the commit IDs here are the rewritten ones; the files are unchanged.
+- The branch is pushed and a draft pull request is open. Nothing was merged, tagged or released. The consumer `historical-engine` was copied and never modified; it stays pinned to the base revision.
 
 ## What was built
 
@@ -18,7 +19,7 @@
 
 ## Evidence
 
-Workstation: macOS arm64, Python 3.12.2, uv 0.13.8, Gitleaks 8.30.1. Rows 1 to 10 were recorded **without OSV-Scanner**; rows 11 to 14 were recorded afterwards at `1131df4` with OSV-Scanner 2.7.0, taken from the project's release page and matching its published SHA-256 (`d4926ef8…bdf70b` for `darwin_arm64`; the same file lists the `linux_amd64` checksum the kit pins).
+Workstation: macOS arm64, Python 3.12.2, uv 0.13.8, Gitleaks 8.30.1. Rows 1 to 10 were recorded **without OSV-Scanner**; rows 11 to 14 were recorded afterwards at `48bc7bb` with OSV-Scanner 2.7.0, taken from the project's release page and matching its published SHA-256 (`d4926ef8…bdf70b` for `darwin_arm64`; the same file lists the `linux_amd64` checksum the kit pins).
 
 | # | Command | Result |
 |---|---|---|
@@ -45,14 +46,14 @@ Reviewers were fresh-context subagents with read-only instructions. None is a hu
 
 | Round | Commit | Reviewers | Verdicts | Main findings |
 |---|---|---|---|---|
-| 1 | `658e08f` | code; architecture; security; reliability and performance | 4 × request changes | Added domains dropped on the second install; settings comparison accepted retyped values and duplicate keys; a pull request could choose which CI stub is checked; an emptied lock passed the audit; `sitecustomize.py` ran inside the import gate; `src` detection; token in the tests' environment; ambiguous base ref; kit adoptable as a uv workspace member; partial installs; silent test skip |
-| 2 | `8d92098` | security and code | request changes | All eleven round-1 points re-attacked: 7 closed, 4 partly. New: a refused rollback still wrote three files; hex-form IP addresses accepted as host names; `nothing_to_audit` read the wrong `pyproject.toml` for a lock above the target; four fixes without a failing test |
-| 3 | `44a25c8` (the diff `8d92098..44a25c8` only) | security and code | **approve** | No Critical, High or Medium. All five round-2 findings and the `44a25c8` change closed. Three Low: L1, L2, L3 below |
+| 1 | `7918779` | code; architecture; security; reliability and performance | 4 × request changes | Added domains dropped on the second install; settings comparison accepted retyped values and duplicate keys; a pull request could choose which CI stub is checked; an emptied lock passed the audit; `sitecustomize.py` ran inside the import gate; `src` detection; token in the tests' environment; ambiguous base ref; kit adoptable as a uv workspace member; partial installs; silent test skip |
+| 2 | `78a5f34` | security and code | request changes | All eleven round-1 points re-attacked: 7 closed, 4 partly. New: a refused rollback still wrote three files; hex-form IP addresses accepted as host names; `nothing_to_audit` read the wrong `pyproject.toml` for a lock above the target; four fixes without a failing test |
+| 3 | `f9563ca` (the diff `78a5f34..f9563ca` only) | security and code | **approve** | No Critical, High or Medium. All five round-2 findings and the `f9563ca` change closed. Three Low: L1, L2, L3 below |
 
 Three rounds is the kit's limit. After round 3, at the owner's request, its three Low findings were fixed:
 
 - **L3:** `dynamic` dependencies no longer count as "declares none". One line with test cases; not reviewed.
-- **L1 and L2** (`82fdc20`): reviewed alone, diff only, by a code reviewer: **approve**, with two follow-ups. Both were taken in `a2266d0`: a rollback to a kit that accepts no added domain is now refused from the settings file as it is, so neither a removed stamp nor an edited `aek.yaml` gets past it; and an install that resets a copy's owner says so with a `RESET` line. **`a2266d0` is not reviewed.**
+- **L1 and L2** (`f7e47ff`): reviewed alone, diff only, by a code reviewer: **approve**, with two follow-ups. Both were taken in `50242f9`: a rollback to a kit that accepts no added domain is now refused from the settings file as it is, so neither a removed stamp nor an edited `aek.yaml` gets past it; and an install that resets a copy's owner says so with a `RESET` line. **`50242f9` is not reviewed.**
 
 ### Deferred low-severity notes
 
@@ -89,7 +90,7 @@ Three rounds is the kit's limit. After round 3, at the owner's request, its thre
 ## Before a tag
 
 1. Done: the full test suite with the real scanners (row 12).
-2. Review `a2266d0` (the follow-up to L1 and L2), diff only.
+2. Review `50242f9` (the follow-up to L1 and L2), diff only.
 3. Run the 16 deny fixtures on the template and on the consumer's settings (owner's login).
 4. The branch is pushed and a draft pull request is open; record the kit CI result (row 15). Run each consumer stub once green and once red on a real repository.
 5. Owner decisions: the kit-side download script; whether the Bitbucket stub should own the whole pipeline file; the version split; approval of ADR-013, ADR-014 and ADR-015.
