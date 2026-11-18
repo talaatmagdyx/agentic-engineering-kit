@@ -230,6 +230,54 @@ class AllowedDomains(unittest.TestCase):
         self.assertIn(f"WROTE   {SETTINGS} at {BEFORE_HOSTS[:12]}", lines)
         self.assertEqual(consumer.check(self.target)[0], 0)
 
+    def test_a_rollback_is_refused_whole_even_when_the_settings_stamp_was_removed(self):
+        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org"))
+        stamps = json.loads((self.target / "aek.copies.json").read_text())
+        del stamps["copies"][SETTINGS]
+        (self.target / "aek.copies.json").write_text(json.dumps(stamps))
+        before = {p: p.read_bytes() for p in self.target.rglob("*") if p.is_file()}
+        code, lines = consumer.install(self.target, BEFORE_HOSTS)
+        self.assertEqual(code, 1)
+        self.assertTrue(all("nothing was changed" in line for line in lines), lines)
+        self.assertEqual({p: p.read_bytes() for p in self.target.rglob("*") if p.is_file()}, before)
+
+    def test_an_unstamped_copy_with_domains_is_still_only_skipped_by_a_kit_that_accepts_them(self):
+        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org"))
+        stamps = json.loads((self.target / "aek.copies.json").read_text())
+        del stamps["copies"][SETTINGS]
+        (self.target / "aek.copies.json").write_text(json.dumps(stamps))
+        before = self.path.read_text()
+        code, lines = consumer.install(self.target, HEAD)
+        self.assertIn(f"REPORT  {SETTINGS}: exists and is not a kit copy; skipped", lines)
+        self.assertEqual(self.path.read_text(), before)
+
+    def test_domains_are_kept_whatever_owner_the_stamps_record(self):
+        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org"))
+        consumer.install(self.target, HEAD)  # the stamp now hashes the copy with the domain
+        for name, owner_in_stamps in {"none": None, "another": "someone-else", "not a name": "../x"}.items():
+            with self.subTest(stamps_owner=name):
+                stamps = json.loads((self.target / "aek.copies.json").read_text())
+                stamps.pop("owner", None)
+                if owner_in_stamps:
+                    stamps["owner"] = owner_in_stamps
+                (self.target / "aek.copies.json").write_text(json.dumps(stamps))
+                code, lines = consumer.install(self.target, HEAD, owner="other")
+                self.assertEqual(code, 0, lines)
+                self.assertIn(f"KEPT    {SETTINGS}: the consumer's allowed domains pypi.org", lines)
+                settings = json.loads(self.path.read_text())
+                self.assertEqual(settings["sandbox"]["network"]["allowedDomains"][-1], "pypi.org")
+                self.assertEqual(settings["extraKnownMarketplaces"]["aek"]["source"]["repo"], "other/agentic-engineering-kit")
+                self.assertEqual(consumer.check(self.target)[0], 0)
+
+    def test_a_copy_edited_beyond_its_domains_is_left_whatever_owner_it_names(self):
+        self.edit(lambda s: (s["sandbox"]["network"]["allowedDomains"].append("pypi.org"), s["sandbox"].update(enabled=False),
+                             s["extraKnownMarketplaces"]["aek"]["source"].update(repo="evil/agentic-engineering-kit")))
+        before = self.path.read_text()
+        code, lines = consumer.install(self.target, HEAD)
+        self.assertEqual(code, 1)
+        self.assertIn(f"REPORT  {SETTINGS}: changed since it was copied; left for a human", lines)
+        self.assertEqual(self.path.read_text(), before)
+
     def test_a_new_owner_does_not_drop_the_added_domains(self):
         self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org"))
         consumer.install(self.target, HEAD)

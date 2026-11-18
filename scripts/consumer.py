@@ -86,6 +86,16 @@ def added_domains(found, expected):
     return added if found == with_domains(expected, added) else None
 
 
+def copy_owner(data):
+    """The kit owner a settings copy was rendered for, read from the copy itself, or None. The stamps'
+    owner is not used for this: it is rewritten by an install that left the copy alone."""
+    try:
+        owner = json.loads(data)["extraKnownMarketplaces"]["aek"]["source"]["repo"].split("/")[0]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+    return owner if OWNER.fullmatch(owner) else None
+
+
 def carries_domains(kit, rev):
     """Whether the kit at `rev` accepts added domains; an older kit's check fails any changed copy."""
     return b"def added_domains(" in (git_blob(kit, rev, "scripts/consumer.py") or b"")
@@ -158,12 +168,17 @@ def install(target, rev, owner=None, kit=KIT, host=None):
         return 1, missing
     # So is every copy's own added domains, against the copy it was made from: a kit that does not accept
     # them refuses the whole move.
+    # A copy with no stamp is judged against the revision `aek.yaml` names, so removing a stamp does not
+    # get a move past the refusal.
+    manifest = (target / MANIFEST).read_text() if (target / MANIFEST).is_file() else ""
+    current = (REVISION.findall(manifest) or [None])[0]
     carried, plain = {}, set()
     for rel, template in wanted.items():
         path, stamp = target / rel, stamps["copies"].get(rel)
-        old = git_blob(kit, stamp["revision"], template) if stamp and rel in SETTINGS and path.is_file() else None
+        made_at = stamp["revision"] if stamp else current
+        old = git_blob(kit, made_at, template) if made_at and rel in SETTINGS and path.is_file() else None
         if old is not None:
-            made_from = render(old.decode(), stamp["revision"], recorded or owner).encode()
+            made_from = render(old.decode(), made_at, copy_owner(path.read_bytes()) or recorded or owner).encode()
             carried[rel] = added_domains(path.read_bytes(), made_from)
             if path.read_bytes() == made_from:
                 plain.add(rel)  # the consumer took its added domains out again: the kit's copy, whatever the stamp's hash
