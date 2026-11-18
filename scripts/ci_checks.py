@@ -118,7 +118,8 @@ def check_grade(repo, base_ref, fetch_rules=github_rules):
         return 0, f"PASS    grade advisory on {base_ref}, kit revision {revision}; the host enforces nothing (docs/09)"
     repository, branch = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("AEK_BRANCH")
     if not repository or not branch:
-        return 1, "FAIL    grade enforced, but the host's rules cannot be read here (GITHUB_REPOSITORY or AEK_BRANCH is unset)"
+        return 1, ("FAIL    grade enforced, but the host's rules cannot be read here (GITHUB_REPOSITORY or AEK_BRANCH is unset). "
+                   "Only GitHub's rules can be read; on any other host declare advisory (docs/09)")
     rules = fetch_rules(repository, branch)
     if rules is None:
         return 1, f"FAIL    grade enforced, but the rules of {repository}@{branch} could not be read"
@@ -126,3 +127,31 @@ def check_grade(repo, base_ref, fetch_rules=github_rules):
     if problems:
         return 1, f"FAIL    grade enforced, but {repository}@{branch}: {'; '.join(problems)}"
     return 0, f"PASS    grade enforced on {base_ref}, kit revision {revision}; the host's rules match"
+
+
+def run_ci(repo, base_ref, evidence, tools_project):
+    """The one sequence every CI host runs on a pull request (docs/08, docs/09), stopping at the first failure:
+    the grade and the risk floor against the base branch, every review ledger, the consumer's channels and
+    copies, then the Python profile. The profile runs the pull request's tests, which can alter anything
+    after them, so it is last."""
+    import consumer  # pyright: ignore[reportMissingImports]
+    import python_profile  # pyright: ignore[reportMissingImports]
+    import review  # pyright: ignore[reportMissingImports]
+
+    code, line = check_grade(repo, base_ref)
+    print(line)
+    if code:
+        return code
+    task = "".join((git(repo, "cat-file", "blob", "HEAD:docs/tasks/CURRENT") or "").split()) or None
+    code, line = check_risk(repo, base_ref, "HEAD", task)
+    print(line)
+    if code:
+        return code
+    for ledger in sorted((repo / "docs" / "tasks").glob("*/FINDINGS*.json")):
+        if review.check_ledger(repo, ledger):
+            return 1
+    code, lines = consumer.check(repo)
+    print("\n".join(lines))
+    if code:
+        return code
+    return python_profile.run(repo, evidence, tools_project, task)

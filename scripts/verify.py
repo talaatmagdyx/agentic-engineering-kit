@@ -4,6 +4,8 @@ Usage: uv run python -P scripts/verify.py [--root PATH]
        uv run python -P scripts/verify.py --profile python --target DIR --evidence FILE
        uv run python -P scripts/verify.py --simplifier-parity TASK_BASE --target DIR --evidence FILE
        uv run python -P scripts/verify.py --risk-floor BASE HEAD [--task ID] | --grade-check --base-ref REF
+       uv run python -P scripts/verify.py --ci --base-ref REF --target DIR --evidence FILE
+       uv run python -P scripts/verify.py --preflight
 
 Exit code 0 when every check passes, 1 when any check fails. A check that cannot run
 (for example a missing tool) fails; it is never reported as passing.
@@ -523,6 +525,10 @@ if __name__ == "__main__":
     parser.add_argument("--base-ref", help="with --grade-check: the base branch's ref, for example origin/main")
     parser.add_argument("--install", metavar="REV", help="install, upgrade or roll back --target to kit revision REV")
     parser.add_argument("--owner", help="with --install: the kit's GitHub owner, needed on the first install")
+    parser.add_argument("--host", choices=["github", "bitbucket"],
+                        help="with --install: the consumer's code host, which decides the CI stub; github when never given")
+    parser.add_argument("--ci", action="store_true",
+                        help="run every pull-request check in order: needs --base-ref, --target and --evidence")
     parser.add_argument("--consumer-check", action="store_true", help="check --target's channels and copied files")
     parser.add_argument("--uninstall", action="store_true", help="remove the kit's files from --target")
     parser.add_argument("--preflight", action="store_true",
@@ -541,11 +547,17 @@ if __name__ == "__main__":
         import consumer  # pyright: ignore[reportMissingImports]
         target = args.target.resolve()
         if args.install:
-            code, lines = consumer.install(target, args.install, args.owner)
+            code, lines = consumer.install(target, args.install, args.owner, host=args.host)
         else:
             code, lines = consumer.check(target) if args.consumer_check else consumer.uninstall(target)
         print("\n".join(lines))
         sys.exit(code)
+    if args.ci:
+        if not (args.base_ref and args.target and args.evidence):
+            parser.error("--ci needs --base-ref, --target and --evidence")
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+        import ci_checks  # pyright: ignore[reportMissingImports]
+        sys.exit(ci_checks.run_ci(args.target.resolve(), args.base_ref, args.evidence, (args.tools_project or ci_checks.KIT).resolve()))
     if args.risk_floor or args.grade_check:
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
         import ci_checks  # pyright: ignore[reportMissingImports]

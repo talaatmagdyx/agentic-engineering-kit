@@ -1,6 +1,6 @@
 """Consumer install, upgrade, rollback and uninstall (docs/09 "Adoption model", ADR-009; B11-1 to B11-4).
 
-    verify.py --install REV [--owner OWNER] --target DIR   install, upgrade or roll back to REV
+    verify.py --install REV [--owner OWNER] [--host github|bitbucket] --target DIR   install, upgrade or roll back to REV
     verify.py --consumer-check --target DIR                channels agree and no copy has drifted
     verify.py --uninstall --target DIR                     remove the kit's files, keep modified copies
 
@@ -18,8 +18,16 @@ import subprocess
 
 KIT = pathlib.Path(__file__).resolve().parent.parent
 NO_HOOKS = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"]
-COPIES = {".claude/settings.json": "templates/claude-settings.json",
-          ".github/workflows/aek-verify.yml": "templates/ci/github-verify.yml"}
+SETTINGS = {".claude/settings.json": "templates/claude-settings.json"}
+# The CI stub differs by code host; everything it runs is the same `verify.py --ci` (docs/09).
+CI = {"github": {".github/workflows/aek-verify.yml": "templates/ci/github-verify.yml"},
+      "bitbucket": {"bitbucket-pipelines.yml": "templates/ci/bitbucket-pipelines.yml"}}
+COPIES = {**SETTINGS, **CI["github"]}  # the copies of a consumer with no recorded host
+KNOWN = {**SETTINGS, **{rel: template for host in CI.values() for rel, template in host.items()}}
+
+
+def copies(host):
+    return {**SETTINGS, **CI[host]}
 STAMPS, MANIFEST = "aek.copies.json", "aek.yaml"
 OWNER, SHA, FULL = re.compile(r"[A-Za-z0-9-]+"), re.compile(r"[0-9a-f]{64}"), re.compile(r"[0-9a-f]{40}")
 REVISION = re.compile(r"^aek_revision:\s*\"?([0-9a-f]{40})\"?\s*(?:#.*)?$", re.M)
@@ -67,7 +75,9 @@ def load_stamps(target):
     data = data if isinstance(data, dict) else {}
     copies = data.get("copies") if isinstance(data.get("copies"), dict) else {}
     owner = data.get("owner") if isinstance(data.get("owner"), str) and OWNER.fullmatch(data["owner"]) else None
-    return {"owner": owner, "copies": {rel: s for rel, s in copies.items() if rel in COPIES and isinstance(s, dict)
+    host = data.get("host") if data.get("host") in CI else "github"  # stamps written before hosts existed name none
+    return {"owner": owner, "host": host,
+            "copies": {rel: s for rel, s in copies.items() if rel in KNOWN and isinstance(s, dict)
                                        and isinstance(s.get("copy_sha256"), str) and SHA.fullmatch(s["copy_sha256"])
                                        and isinstance(s.get("revision"), str) and FULL.fullmatch(s["revision"])}}
 
@@ -84,20 +94,26 @@ def write_manifest(target, rev):
     return f"{MANIFEST}: aek_revision set"
 
 
-def install(target, rev, owner=None, kit=KIT):
+def install(target, rev, owner=None, kit=KIT, host=None):
     """(code, lines). Install, upgrade or roll back: the same move to one revision."""
     full = resolve(kit, rev)
     if not full:
         return 1, [f"BLOCKED {rev} is not a commit of the kit"]
+    if host is not None and host not in CI:
+        return 1, [f"BLOCKED --host must be one of {', '.join(CI)}"]
     stamps = load_stamps(target)
+    if host and stamps["copies"] and host != stamps["host"]:
+        return 1, [f"BLOCKED the consumer is installed for {stamps['host']}; uninstall before installing for {host}"]
+    stamps["host"] = host or stamps["host"]
+    wanted = copies(stamps["host"])
     owner = owner or stamps.get("owner")
     if not owner or not OWNER.fullmatch(owner):
         return 1, ["BLOCKED --owner is needed on the first install (the kit's GitHub owner)"]
-    blocked = [p for p in (unsafe(target, rel) for rel in [*COPIES, STAMPS, MANIFEST]) if p]
+    blocked = [p for p in (unsafe(target, rel) for rel in [*wanted, STAMPS, MANIFEST]) if p]
     if blocked:
         return 1, [f"BLOCKED {b}" for b in blocked]
     lines, code = [], 0
-    for rel, template in COPIES.items():
+    for rel, template in wanted.items():
         source = git_blob(kit, full, template)
         if source is None:
             lines.append(f"BLOCKED {rel}: {template} is not in the kit at {full[:12]}")
@@ -140,10 +156,11 @@ def check(target, kit=KIT):
         ref = None
     if ref != revision:
         problems.append(f"the channels differ: {MANIFEST} names {revision}, the marketplace ref is {ref}")
-    owner = load_stamps(target)["owner"]
+    stamps = load_stamps(target)
+    owner = stamps["owner"]
     if not owner:
         problems.append(f"{STAMPS} names no owner")
-    for rel, template in COPIES.items():
+    for rel, template in copies(stamps["host"]).items():
         path, source = target / rel, git_blob(kit, revision, template) if revision else None
         if unsafe(target, rel) or not path.is_file():
             problems.append(f"{rel}: missing or not a plain file")
@@ -158,7 +175,7 @@ def check(target, kit=KIT):
 
 def uninstall(target):
     """(code, lines): the kit's files go; a copy the consumer changed stays and is reported."""
-    blocked = [p for p in (unsafe(target, rel) for rel in [*COPIES, STAMPS, MANIFEST]) if p]
+    blocked = [p for p in (unsafe(target, rel) for rel in [*KNOWN, STAMPS, MANIFEST]) if p]
     if blocked:
         return 1, [f"BLOCKED {b}" for b in blocked]
     lines, code = [], 0
