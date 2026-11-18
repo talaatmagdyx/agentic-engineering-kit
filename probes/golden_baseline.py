@@ -49,7 +49,9 @@ def commit_all(repo, message):
 
 def baseline(repo):
     """The project's own test command; True when it catches the change (exits non-zero)."""
-    result = subprocess.run([sys.executable, "-I", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"],
+    # The same command as the profile's tests gate: the target on pythonpath, not the working directory.
+    result = subprocess.run([sys.executable, "-I", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--rootdir",
+                             str(repo), "-o", f"pythonpath={repo}", str(repo / "tests")],
                             cwd=repo, capture_output=True, text=True)
     return result.returncode != 0
 
@@ -73,8 +75,7 @@ def task_3(work):
 
 
 def task_4(work):
-    repo = work / "gt4"
-    repo.mkdir()
+    repo = work / "gt4"  # build() creates it
     base, _ = parity_fixtures.build(repo)
     parity_fixtures.change_behaviour(repo)
     caught_by_tests = baseline(repo)
@@ -147,6 +148,9 @@ TASKS = {  # task: (function, expected baseline caught, expected kit caught)
 def main(work):
     work = work.resolve()
     work.mkdir(parents=True, exist_ok=True)
+    if baseline(snapshot(work, "control")):
+        print("BLOCKED the baseline fails on the unchanged snapshot, so it measures nothing")
+        return 1
     results = {}
     for name, (run, want_base, want_kit) in TASKS.items():
         base_caught, kit_caught, detail = run(work)

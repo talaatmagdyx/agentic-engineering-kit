@@ -35,6 +35,12 @@ Same snapshot per task; "caught" means the arm exits non-zero on the task's chan
 
 Any other outcome is a difference and is reported as measured.
 
+### Runs 1 and 2, and what run 3 changes, written before run 3
+
+- **Run 1** crashed while building task 4's snapshot (the fixture creates its own folder), before any task was judged.
+- **Run 2** reported the baseline as catching every task, task 12 included. Its `pytest`, run with `-I` from the snapshot, could not import the service and failed at collection every time, so the baseline arm measured nothing; run 2 is not judged.
+- **Run 3** runs the baseline with the profile's own test command (the snapshot on `pythonpath`), and first runs it on an unchanged snapshot as a control: if the control fails, the run is blocked and not judged. The expectations above are unchanged.
+
 | Task | Not run in B12-1; state from earlier evidence |
 |---|---|
 | 1 SDK version mismatch | Not measured: B05-2's real Context7 query waits for the owner's sign-in |
