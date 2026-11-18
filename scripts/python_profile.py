@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 import jsonschema
 
@@ -38,6 +39,55 @@ STREAM_HEAD = b"aek secrets stream\n"
 # through the simplifier parity gate or in CI, whose copies have no repository config.
 NO_HOOKS = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"]
 SCANNED = re.compile(rb"scanned ~(\d+) bytes")
+PINS = {t["name"]: t for t in tomllib.loads((KIT / "profiles" / "python" / "tools.toml").read_text())["tool"]}
+# A run passes when every gate has one of these. `nothing_to_audit` is the dependency audit of a lock that
+# names no third-party package: OSV-Scanner exits with an error on such a lock, and there is nothing to find.
+OK = ("pass", "nothing_to_audit")
+
+
+def found_version(program, pin):
+    """The first x.y.z a PATH tool prints for its version command, or None."""
+    try:
+        result = subprocess.run([program, *pin["version_args"]], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    match = re.search(r"\d+\.\d+\.\d+", result.stdout + result.stderr)
+    return match[0] if match else None
+
+
+def pin_problem(tool, program):
+    """Why a PATH tool is not the pinned one, or None. A tool with no pin is not checked."""
+    pin = PINS.get(tool)
+    if not pin:
+        return None
+    found = found_version(program, pin)
+    if found != pin["version"]:
+        return f"{tool} is {found or 'an unknown version'}, not the pinned {pin['version']}; run verify.py --preflight"
+    return None
+
+
+def preflight():
+    """(code, lines): each pinned PATH tool, the version found and where to get the pinned one. Installs nothing."""
+    lines, code = [], 0
+    for name, pin in PINS.items():
+        program = shutil.which(name)
+        problem = f"{name} is not installed" if not program else pin_problem(name, program)
+        if problem:
+            code = 1
+            lines.append(f"BLOCKED {problem.split(';')[0]}")
+            lines.append(f"        install {name} {pin['version']} from {pin['releases']} and put it on PATH")
+        else:
+            lines.append(f"PASS    {name} {pin['version']}")
+    return code, lines
+
+
+def third_party_packages(lock):
+    """How many packages a uv.lock names besides the project's own (virtual or editable) ones, or None if unreadable."""
+    try:
+        packages = tomllib.loads(lock.read_text()).get("package", [])
+    except (OSError, ValueError):
+        return None
+    return sum(1 for p in packages if not {"virtual", "editable"} & set(p.get("source", {})))
 
 
 def gates(target, tools_project, lock_root, files, sources, no_baseline):
@@ -211,10 +261,14 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
             status, note = "blocked", f"the target shadows installed modules: {', '.join(shadows)}"
         elif tool == "osv-scanner" and not pathlib.Path(argv[-1]).is_file():
             status, note = "blocked", "no uv.lock at or above the target in its repository, so there is nothing to audit"
+        elif tool == "osv-scanner" and third_party_packages(pathlib.Path(argv[-1])) == 0:
+            status, note = "nothing_to_audit", "the lock names no third-party package"
         elif tool == "gitleaks" and not streamed:
             status, note = "blocked", "the target has no files, so there is nothing to scan"
         elif not pathlib.Path(program).is_file():
-            status, note = "blocked", f"{argv[0]} is not installed"
+            status, note = "blocked", f"{argv[0]} is not installed" + ("; run verify.py --preflight" if tool in PINS else "")
+        elif not locked and pin_problem(tool, program):
+            status, note = "blocked", pin_problem(tool, program)
         else:
             # Gitleaks reads the stream from a folder outside the target, so no target config applies.
             result = subprocess.run([program, *argv[1:]], cwd=scratch.name if tool == "gitleaks" else target, env=env,
@@ -254,4 +308,4 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
     evidence = {"schema_version": 1, "records": records}
     jsonschema.validate(evidence, json.loads(SCHEMA.read_text()))
     evidence_file.write_text(json.dumps(evidence, indent=2) + "\n")
-    return 0 if all(r["status"] == "pass" for r in records) else 1
+    return 0 if all(r["status"] in OK for r in records) else 1

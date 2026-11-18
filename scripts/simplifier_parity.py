@@ -291,15 +291,15 @@ def run(target, task_base, evidence_file, tools_project=profile.KIT):
         before = profile_records(trees["head"] / inner, tools_project, "before simplification")
         after = profile_records(trees["simplified"] / inner, tools_project, "after simplification")
 
-    head_passed = all(r["status"] == "pass" for r in before)
-    passed = not problems and head_passed and all(r["status"] == "pass" for r in after)
+    head_passed = all(r["status"] in profile.OK for r in before)
+    passed = not problems and head_passed and all(r["status"] in profile.OK for r in after)
     parity_started = profile.now()
     if not head_passed:
         status, note = "blocked", "HEAD does not pass the profile, so the simplification is not judged and not reverted"
     elif passed:
         status, note = "pass", "the scope is clean and HEAD and the simplification both pass every gate"
     else:
-        failed = sorted({r["tool"] for r in after if r["status"] != "pass"})
+        failed = sorted({r["tool"] for r in after if r["status"] not in profile.OK})
         saved = revert(repo, head, contents, tracked, staged_new)
         status = "fail"
         note = "reverted: " + ("; ".join(problems) if problems else f"gates no longer pass: {', '.join(failed)}")
