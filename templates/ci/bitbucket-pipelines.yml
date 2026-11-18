@@ -14,7 +14,7 @@
 #
 # Not yet run on any Bitbucket repository.
 #
-# Replace KIT_OWNER. A private kit needs AEK_KIT_TOKEN: a secured repository variable holding a read-only
+# The installer fills in the kit's owner. A private kit needs AEK_KIT_TOKEN: a secured repository variable holding a read-only
 # token for the kit repository alone. No other secret is used. The image is pinned by digest; uv is pinned
 # by version and comes from PyPI without a hash check.
 image: python:3.12-bookworm@sha256:4209fae09a3e20afd863e528bfddc235da5fd5977983e1996cd54cc9a72e6267
