@@ -86,6 +86,15 @@ def added_domains(found, expected):
     return added if found == with_domains(expected, added) else None
 
 
+def allowed_domains(data):
+    """Every string in a settings file's sandbox `allowedDomains`, read leniently: [] when there is none."""
+    try:
+        found = json.loads(data)["sandbox"]["network"]["allowedDomains"]
+    except (ValueError, KeyError, TypeError):
+        return []
+    return [d for d in found if isinstance(d, str)] if isinstance(found, list) else []
+
+
 def copy_owner(data):
     """The kit owner a settings copy was rendered for, read from the copy itself, or None. The stamps'
     owner is not used for this: it is rewritten by an install that left the copy alone."""
@@ -168,22 +177,26 @@ def install(target, rev, owner=None, kit=KIT, host=None):
         return 1, missing
     # So is every copy's own added domains, against the copy it was made from: a kit that does not accept
     # them refuses the whole move.
-    # A copy with no stamp is judged against the revision `aek.yaml` names, so removing a stamp does not
-    # get a move past the refusal.
-    manifest = (target / MANIFEST).read_text() if (target / MANIFEST).is_file() else ""
-    current = (REVISION.findall(manifest) or [None])[0]
-    carried, plain = {}, set()
+    carried, plain, was_for = {}, set(), {}
     for rel, template in wanted.items():
         path, stamp = target / rel, stamps["copies"].get(rel)
-        made_at = stamp["revision"] if stamp else current
-        old = git_blob(kit, made_at, template) if made_at and rel in SETTINGS and path.is_file() else None
+        old = git_blob(kit, stamp["revision"], template) if stamp and rel in SETTINGS and path.is_file() else None
         if old is not None:
-            made_from = render(old.decode(), made_at, copy_owner(path.read_bytes()) or recorded or owner).encode()
+            was_for[rel] = copy_owner(path.read_bytes()) or recorded or owner
+            made_from = render(old.decode(), stamp["revision"], was_for[rel]).encode()
             carried[rel] = added_domains(path.read_bytes(), made_from)
             if path.read_bytes() == made_from:
                 plain.add(rel)  # the consumer took its added domains out again: the kit's copy, whatever the stamp's hash
-    refused = [f"REPORT  {rel}: allows {', '.join(added)}, which the kit at {full[:12]} does not accept; remove them first; "
-               "nothing was changed" for rel, added in carried.items() if added and not carries_domains(kit, full)]
+    # A kit that accepts no added domain refuses the whole move while the settings file allows any host its
+    # own copy does not. That is read from the file as it is, so neither the stamps nor `aek.yaml` can hide it.
+    refused = []
+    if not carries_domains(kit, full):
+        for rel in SETTINGS:
+            extra = sorted(set(allowed_domains((target / rel).read_bytes() if (target / rel).is_file() else b""))
+                           - set(allowed_domains(render(sources[rel].decode(), full, owner).encode())))
+            if extra:
+                refused.append(f"REPORT  {rel}: allows {', '.join(extra)}, which the kit at {full[:12]} does not accept; "
+                               "remove them first; nothing was changed")
     if refused:
         return 1, refused
     lines, code = [], 0
@@ -207,6 +220,8 @@ def install(target, rev, owner=None, kit=KIT, host=None):
         if not stamp and path.exists() and path.read_bytes() != new:
             lines.append(f"REPORT  {rel}: exists and is not a kit copy; skipped")
             continue
+        if was_for.get(rel, owner) != owner:
+            lines.append(f"RESET   {rel}: was rendered for {was_for[rel]}, now for {owner}")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(new)
         stamps["copies"][rel] = {"revision": full, "template": template, "template_sha256": sha256(source),
@@ -269,13 +284,7 @@ def base_problems(target, base_ref, kit=KIT):
         result = subprocess.run(["git", *NO_HOOKS, "-C", str(target), "cat-file", "blob", f"{base_ref}:{rel}"], capture_output=True)
         return result.stdout if result.returncode == 0 else None
 
-    def domains(data):
-        try:
-            found = json.loads(data)["sandbox"]["network"]["allowedDomains"]
-        except (ValueError, KeyError, TypeError):
-            return []
-        return [d for d in found if isinstance(d, str)] if isinstance(found, list) else []
-
+    domains = allowed_domains
     if at_base(MANIFEST) is None:
         return []  # a first adoption: there is no base to compare with, and the grade check has already failed it
     problems = []
