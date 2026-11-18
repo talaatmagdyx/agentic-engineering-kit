@@ -90,6 +90,18 @@ def third_party_packages(lock):
     return sum(1 for p in packages if not {"virtual", "editable"} & set(p.get("source", {})))
 
 
+def import_root(target):
+    """The folder the target's own packages are imported from: its `src/` when that is a real folder holding
+    Python files and the target has no package or module of its own at the top; otherwise the target, as
+    before `src/` was supported. A symlinked `src` is never followed."""
+    src = target / "src"
+    flat = any((entry / "__init__.py").is_file() if entry.is_dir() else entry.suffix == ".py" and entry.name != "conftest.py"
+               for entry in target.iterdir() if entry.name not in ("src", "tests") and not entry.name.startswith("."))
+    if flat or src.is_symlink() or not src.is_dir() or not any(src.rglob("*.py")):
+        return target
+    return src
+
+
 def gates(target, tools_project, lock_root, files, sources, no_baseline):
     """(gate name, tool, argv, locked, loads_target) in run order. A locked gate's program must come
     from the tools project's locked environment, never from elsewhere on PATH. A gate that loads
@@ -119,7 +131,7 @@ def gates(target, tools_project, lock_root, files, sources, no_baseline):
         ("import contracts", "import-linter", ["lint-imports", "--no-cache"], True, True),
         # The locked entry point, not `python -m pytest`, which would put the target first on the path.
         ("tests", "pytest",
-         ["pytest", "-q", "-p", "no:cacheprovider", "--rootdir", str(target), "-o", f"pythonpath={target}"], True, True),
+         ["pytest", "-q", "-p", "no:cacheprovider", "--rootdir", str(target), "-o", f"pythonpath={import_root(target)}"], True, True),
     ]
 
 
@@ -131,7 +143,9 @@ def shadowed(target, tools_project):
         installed |= {entry.name.split(".")[0] for entry in site.iterdir() if not entry.name.endswith("-info")}
     # Every form Python imports a module from: source, bytecode with no source, extension modules, packages.
     suffixes = tuple(importlib.machinery.all_suffixes())
-    mine = {entry.name.split(".")[0] for entry in target.iterdir() if entry.name.endswith(suffixes) or entry.is_dir()}
+    # Every folder a gate puts on the import path: the target, and its `src/` in a src layout.
+    mine = {entry.name.split(".")[0] for folder in {target, import_root(target)} for entry in folder.iterdir()
+            if entry.name.endswith(suffixes) or entry.is_dir()}
     return sorted((mine & installed) - {"__pycache__", ""})
 
 
@@ -271,7 +285,9 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
             status, note = "blocked", pin_problem(tool, program)
         else:
             # Gitleaks reads the stream from a folder outside the target, so no target config applies.
-            result = subprocess.run([program, *argv[1:]], cwd=scratch.name if tool == "gitleaks" else target, env=env,
+            # import-linter imports the target's packages from the working folder; in a src layout they are in src/.
+            gate_env = {**env, "PYTHONPATH": str(import_root(target))} if tool == "import-linter" else env
+            result = subprocess.run([program, *argv[1:]], cwd=scratch.name if tool == "gitleaks" else target, env=gate_env,
                                     capture_output=True, input=stream if tool == "gitleaks" else None)
             output = result.stdout + result.stderr
             status = "pass" if result.returncode == 0 else "fail"
