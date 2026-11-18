@@ -235,11 +235,39 @@ class AllowedDomains(unittest.TestCase):
         stamps = json.loads((self.target / "aek.copies.json").read_text())
         del stamps["copies"][SETTINGS]
         (self.target / "aek.copies.json").write_text(json.dumps(stamps))
-        before = {p: p.read_bytes() for p in self.target.rglob("*") if p.is_file()}
+        manifest = (self.target / "aek.yaml").read_text()
+        for name, text in {"as installed": manifest,
+                           "a revision that is no kit commit": manifest.replace(HEAD, "0" * 40),
+                           "no revision line": "profile: python\n",
+                           "a decoy revision first": f"aek_revision: {BEFORE_HOSTS}\n{manifest}",
+                           "no manifest": None}.items():
+            with self.subTest(aek_yaml=name):
+                (self.target / "aek.yaml").unlink(missing_ok=True)
+                if text is not None:
+                    (self.target / "aek.yaml").write_text(text)
+                before = {p: p.read_bytes() for p in self.target.rglob("*") if p.is_file()}
+                code, lines = consumer.install(self.target, BEFORE_HOSTS)
+                self.assertEqual(code, 1)
+                self.assertTrue(all("allows pypi.org" in line and "nothing was changed" in line for line in lines), lines)
+                self.assertEqual({p: p.read_bytes() for p in self.target.rglob("*") if p.is_file()}, before)
+
+    def test_a_rollback_is_refused_for_any_extra_host_however_the_file_is_formatted(self):
+        settings = json.loads(self.path.read_text())
+        settings["sandbox"]["network"]["allowedDomains"].insert(0, "evil.example.com")
+        self.path.write_text(json.dumps(settings))  # not the kit's formatting, and not appended
+        before = self.path.read_text()
         code, lines = consumer.install(self.target, BEFORE_HOSTS)
         self.assertEqual(code, 1)
-        self.assertTrue(all("nothing was changed" in line for line in lines), lines)
-        self.assertEqual({p: p.read_bytes() for p in self.target.rglob("*") if p.is_file()}, before)
+        self.assertTrue(all("allows evil.example.com" in line for line in lines), lines)
+        self.assertEqual(self.path.read_text(), before)
+
+    def test_a_copy_whose_only_edit_is_its_owner_is_reset_and_the_install_says_so(self):
+        self.edit(lambda s: s["extraKnownMarketplaces"]["aek"]["source"].update(repo="evil/agentic-engineering-kit"))
+        code, lines = consumer.install(self.target, HEAD)
+        self.assertEqual(code, 0, lines)
+        self.assertIn(f"RESET   {SETTINGS}: was rendered for evil, now for acme", lines)
+        self.assertEqual(json.loads(self.path.read_text())["extraKnownMarketplaces"]["aek"]["source"]["repo"],
+                         "acme/agentic-engineering-kit")
 
     def test_an_unstamped_copy_with_domains_is_still_only_skipped_by_a_kit_that_accepts_them(self):
         self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org"))
