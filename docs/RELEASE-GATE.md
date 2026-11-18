@@ -31,4 +31,14 @@ Each phase's `REVIEW.md` lists its own; none blocks the release, and each is to 
 
 ## Release acceptance (`docs/13`)
 
-Baseline safety tests pass on the gates measured (Phase 12, B12-1); evidence is reproducible by SHA (each probe records the kit SHA); portability across a second project is **not yet met** (K1, K2); install and rollback by pilot users is shown on a throwaway consumer (Phase 11), not yet by pilot users. Numeric KPI thresholds are not set: they come after a baseline on real tasks, never invented.
+**Status: beta.** The kit's own repository is advisory grade (GitHub Free, private), and advisory forces beta status (`docs/09`). The enforced grade is unproven on any host (O5 to O7), and Medium-risk work stays on interim R3 review until O4.
+
+| Criterion | State |
+|---|---|
+| Baseline safety tests must all pass | **Not met.** Seven deterministic golden tasks were measured (Phase 12, B12-1, kit `2166120`): gates detected six in a local run on fixtures, and task 12 is a known gap (K4). Tasks 1, 2, 6 and 7 are unmeasured (K3). Task 9 rests on branch protection the kit's own repository cannot set (B10-3) |
+| No unexplained unauthorized action | **Not measured as a criterion.** No B12-1 run involved an agent; the headless probes of Phases 04, 05, 09 and 10 recorded their sessions' actions against written expectations, and each matched |
+| Evidence reproducible by SHA | **Recorded, not yet independently reproduced.** Each probe records the kit SHA; reviewers re-ran the Phase 11 and Phase 12 probes with matching results, which is not an evaluator's reproduction |
+| Portability across a second representative project | **Not met** (K1, K2; Phase 12, B12-3, kit `634231f`) |
+| Pilot users install and roll back by the documented procedure | **Not met.** Shown on a throwaway consumer (Phase 11), not by pilot users |
+
+Numeric KPI thresholds are not set: they come after a baseline on real tasks, never invented.
