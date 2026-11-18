@@ -74,7 +74,7 @@ From a checkout of the kit, `verify.py --install REV --owner OWNER [--host githu
 
 A consumer adds its package registries to `sandbox.network.allowedDomains` in `.claude/settings.json` (ADR-015). The rule is narrow on purpose:
 
-- Only exact host names may be appended, after the kit's own entries: no wildcard, no IP address, no port, no URL.
+- Only exact host names may be appended, after the kit's own entries: no wildcard, no numeric address in any form (the last label must start with a letter), no port, no URL.
 - The file must then be byte for byte the kit's copy with those names appended, in the kit's formatting (two-space JSON). A retyped value, a duplicate key, a reordered list or any other difference fails `--consumer-check`, as before.
 - `--consumer-check` names the added hosts in a `NOTE` line.
 - In CI, a host that is not already allowed on the base branch **fails the pull request that adds it**. A human reviews that pull request and merges it, like a first adoption; later pull requests pass. A green build therefore never widens the sandbox.
@@ -82,7 +82,7 @@ A consumer adds its package registries to `sandbox.network.allowedDomains` in `.
 
 ### Both CI stubs run one command
 
-Each stub checks out the kit at the revision the base branch's `aek.yaml` names, installs uv, Gitleaks and OSV-Scanner, and runs `verify.py --ci --profile python --base-ref REF --target . --tools-project KIT --evidence FILE`. That command runs, in order and stopping at the first failure: the grade check, the risk floor, every review ledger, the consumer check (with the base-branch comparison of the host and the allowed domains), and the Python profile. It removes `GH_TOKEN`, `GITHUB_TOKEN` and `AEK_KIT_TOKEN` from the environment before the profile runs the pull request's tests. The base branch is always named `refs/remotes/origin/<branch>`, which a tag called `origin/<branch>` cannot stand in for. A test fails the kit if a stub runs anything else from `verify.py` or names a different tool version.
+Each stub checks out the kit at the revision the base branch's `aek.yaml` names, installs uv, Gitleaks and OSV-Scanner, and runs `verify.py --ci --profile python --base-ref REF --target . --tools-project KIT --evidence FILE`. That command runs, in order and stopping at the first failure: the grade check, the risk floor, every review ledger, the consumer check (with the base-branch comparison of the host and the allowed domains), and the Python profile. It removes `GH_TOKEN`, `GITHUB_TOKEN` and `AEK_KIT_TOKEN` from the environment the pull request's tests are given. On Linux a process can still read the starting environment of its ancestors, so treat both tokens as readable by the pull request's code: keep them read-only and narrow. The base branch is always named `refs/remotes/origin/<branch>`, which a tag called `origin/<branch>` cannot stand in for. A test fails the kit if a stub runs anything else from `verify.py` or names a different tool version.
 
 Three limits of this design, none hidden by a passing check:
 

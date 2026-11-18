@@ -131,6 +131,10 @@ class Pins(unittest.TestCase):
             "a declared dependency": (EMPTY_LOCK, NO_DEPENDENCIES.replace("dependencies = []", 'dependencies = ["requests"]'), False),
             "an optional dependency": (EMPTY_LOCK, NO_DEPENDENCIES + '\n[project.optional-dependencies]\nx = ["requests"]\n', False),
             "a dependency group": (EMPTY_LOCK, NO_DEPENDENCIES + '\n[dependency-groups]\ndev = ["pytest"]\n', False),
+            "uv dev-dependencies": (EMPTY_LOCK, NO_DEPENDENCIES + '\n[tool.uv]\ndev-dependencies = ["pytest"]\n', False),
+            "no project table": (EMPTY_LOCK, '[tool.x]\ny = 1\n', False),
+            "project is a number": (EMPTY_LOCK, "project = 3\n", False),
+            "tool.uv is a number": (EMPTY_LOCK, NO_DEPENDENCIES + "\n[tool]\nuv = 3\n", False),
             "no pyproject": (EMPTY_LOCK, None, False),
             "not toml": ("not toml [", NO_DEPENDENCIES, False),
             "package is a table": ("[package]\nname = 'x'\n", NO_DEPENDENCIES, False),
@@ -144,8 +148,22 @@ class Pins(unittest.TestCase):
                 project.unlink(missing_ok=True)
                 if project_text is not None:
                     project.write_text(project_text)
-                self.assertIs(python_profile.nothing_to_audit(lock), expected)
-        self.assertIs(python_profile.nothing_to_audit(folder / "absent.lock"), False)
+                self.assertIs(python_profile.nothing_to_audit(lock, folder), expected)
+        self.assertIs(python_profile.nothing_to_audit(folder / "absent.lock", folder), False)
+        # A clean lock above the target says nothing about the target's own pyproject.toml.
+        lock.write_text(EMPTY_LOCK)
+        project.write_text(NO_DEPENDENCIES)
+        inner = folder / "services" / "api"
+        inner.mkdir(parents=True)
+        (inner / "pyproject.toml").write_text(NO_DEPENDENCIES.replace("dependencies = []", 'dependencies = ["requests==2.0.0"]'))
+        self.assertIs(python_profile.nothing_to_audit(lock, inner), False)
+
+    def test_the_kit_is_its_own_uv_workspace_root_and_the_settings_template_protects_the_stamps(self):
+        import tomllib
+        self.assertEqual(tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["uv"]["workspace"], {"members": []})
+        settings = json.loads((ROOT / "templates" / "claude-settings.json").read_text())
+        self.assertIn("Edit(/aek.copies.json)", settings["permissions"]["deny"])
+        self.assertIn("./aek.copies.json", settings["sandbox"]["filesystem"]["denyWrite"])
 
     def test_the_version_is_a_whole_release_number(self):
         for text, expected in {"osv-scanner version: 2.7.0\ncommit: abc": "2.7.0", "8.30.1": "8.30.1", "v8.30.1": "8.30.1",

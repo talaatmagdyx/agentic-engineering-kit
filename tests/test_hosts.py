@@ -179,6 +179,10 @@ class AllowedDomains(unittest.TestCase):
             "wildcard tld": lambda s: s["sandbox"]["network"]["allowedDomains"].append("*.com"),
             "wildcard host": lambda s: s["sandbox"]["network"]["allowedDomains"].append("*.amazonaws.com"),
             "ip address": lambda s: s["sandbox"]["network"]["allowedDomains"].append("169.254.169.254"),
+            "hex ip address": lambda s: s["sandbox"]["network"]["allowedDomains"].append("0xa9.0xfe.0xa9.0xfe"),
+            "short hex ip address": lambda s: s["sandbox"]["network"]["allowedDomains"].append("0x7f.0x1"),
+            "mixed ip address": lambda s: s["sandbox"]["network"]["allowedDomains"].append("1.1.1.0x1"),
+            "numeric last label": lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.0rg"),
             "single label": lambda s: s["sandbox"]["network"]["allowedDomains"].append("localhost"),
             "upper case": lambda s: s["sandbox"]["network"]["allowedDomains"].append("PyPI.org"),
             "with a port": lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org:443"),
@@ -210,11 +214,22 @@ class AllowedDomains(unittest.TestCase):
 
     def test_a_rollback_to_a_kit_that_rejects_added_domains_leaves_the_file_for_a_human(self):
         self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org"))
-        before = self.path.read_text()
+        before = {p: p.read_bytes() for p in self.target.rglob("*") if p.is_file()}
         code, lines = consumer.install(self.target, BEFORE_HOSTS)
         self.assertEqual(code, 1)
-        self.assertTrue(any(line.startswith(f"REPORT  {SETTINGS}: allows pypi.org") for line in lines), lines)
-        self.assertEqual(self.path.read_text(), before)
+        self.assertTrue(all(line.startswith(f"REPORT  {SETTINGS}: allows pypi.org") and "nothing was changed" in line
+                            for line in lines), lines)
+        self.assertEqual({p: p.read_bytes() for p in self.target.rglob("*") if p.is_file()}, before)
+
+    def test_a_new_owner_does_not_drop_the_added_domains(self):
+        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org"))
+        consumer.install(self.target, HEAD)
+        code, lines = consumer.install(self.target, HEAD, owner="other")
+        self.assertEqual(code, 0, lines)
+        self.assertIn(f"KEPT    {SETTINGS}: the consumer's allowed domains pypi.org", lines)
+        settings = json.loads(self.path.read_text())
+        self.assertEqual(settings["sandbox"]["network"]["allowedDomains"][-1], "pypi.org")
+        self.assertEqual(settings["extraKnownMarketplaces"]["aek"]["source"]["repo"], "other/agentic-engineering-kit")
 
     def test_a_reinstall_leaves_any_other_edit_for_a_human(self):
         self.edit(lambda s: s["sandbox"].update(enabled=False))
@@ -270,6 +285,17 @@ class AgainstTheBase(unittest.TestCase):
 
     def test_a_first_adoption_has_no_base_to_compare_with(self):
         self.assertEqual(consumer.base_problems(self.target, "refs/heads/absent"), [])
+
+    def test_an_adopted_base_without_its_settings_or_stamps_allows_nothing_and_names_no_host(self):
+        self.git("rm", "-q", "--cached", SETTINGS, "aek.copies.json")
+        self.git("commit", "-qm", "a base that lost two files")
+        self.add_domain("evil.example.com")
+        stamps = json.loads((self.target / "aek.copies.json").read_text())
+        stamps["host"] = "bitbucket"
+        (self.target / "aek.copies.json").write_text(json.dumps(stamps))
+        problems = consumer.base_problems(self.target, "main")
+        self.assertTrue(any("evil.example.com" in p for p in problems), problems)
+        self.assertTrue(any("the host changed from github" in p for p in problems), problems)
 
 
 class SharedSequence(unittest.TestCase):

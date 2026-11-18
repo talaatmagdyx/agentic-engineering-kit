@@ -82,17 +82,21 @@ def preflight():
     return code, lines
 
 
-def nothing_to_audit(lock):
-    """Whether a uv.lock leaves the dependency audit nothing to do: the `pyproject.toml` beside it declares no
-    dependency of any kind, and the lock names only the project itself. Anything unreadable, an empty lock,
+def nothing_to_audit(lock, target):
+    """Whether a uv.lock leaves the dependency audit nothing to do: it is the target's own lock, the
+    `pyproject.toml` beside it has a `[project]` table and declares no dependency of any kind, and the lock
+    names only the project itself. Anything unreadable or mistyped, a lock above the target, an empty lock,
     or a package that is not exactly the project (`virtual` or `editable` at ".") is not that."""
+    if lock.parent != target:
+        return False
     try:
         packages = tomllib.loads(lock.read_text()).get("package")
         project = tomllib.loads((lock.parent / "pyproject.toml").read_text())
-    except (OSError, ValueError):
+        table = project["project"]
+        declared = [table.get("dependencies"), table.get("optional-dependencies"), project.get("dependency-groups"),
+                    project.get("tool", {}).get("uv", {}).get("dev-dependencies")]
+    except (OSError, ValueError, KeyError, AttributeError, TypeError):
         return False
-    declared = [project.get("project", {}).get("dependencies"), project.get("project", {}).get("optional-dependencies"),
-                project.get("dependency-groups"), project.get("tool", {}).get("uv", {}).get("dev-dependencies")]
     if any(declared) or not isinstance(packages, list) or not packages:
         return False
     return all(isinstance(p, dict) and p.get("source") in ({"virtual": "."}, {"editable": "."}) for p in packages)
@@ -310,7 +314,7 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
             status, note = "blocked", f"the target shadows installed modules: {', '.join(shadows)}"
         elif tool == "osv-scanner" and not pathlib.Path(argv[-1]).is_file():
             status, note = "blocked", "no uv.lock at or above the target in its repository, so there is nothing to audit"
-        elif tool == "osv-scanner" and nothing_to_audit(pathlib.Path(argv[-1])):
+        elif tool == "osv-scanner" and nothing_to_audit(pathlib.Path(argv[-1]), target):
             status, note = "nothing_to_audit", "the project declares no dependency and the lock names only the project"
         elif tool == "gitleaks" and not streamed:
             status, note = "blocked", "the target has no files, so there is nothing to scan"

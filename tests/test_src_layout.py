@@ -138,6 +138,16 @@ class SrcLayout(unittest.TestCase):
         shutil.rmtree(pathlib.Path(self.tmp.name) / "svc")
         return self.profile(source)
 
+    def test_import_linter_ended_by_target_code_without_a_contract_count_is_blocked_not_pass(self):
+        def end_quietly(target):
+            # import-linter imports a custom contract type's module; this one ends the process with exit 0.
+            (target / "quiet.py").write_text("import os\n\nos._exit(0)\n")
+            config = target / ".importlinter"
+            config.write_text(config.read_text().replace("root_package = orders", "root_package = orders\ncontract_types =\n    quiet: quiet.Quiet"))
+        result, statuses, records = self.profile(SERVICE, end_quietly)
+        self.assertEqual(statuses["import contracts"], "blocked", result.stdout + result.stderr)
+        self.assertIn("did not report its contracts", records[-2]["notes"])
+
     def test_packages_at_the_top_and_in_src_keep_the_flat_root_and_say_so(self):
         def add_src_package(target):
             (target / "src" / "extra").mkdir(parents=True)

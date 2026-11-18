@@ -77,7 +77,7 @@ jobs:
           echo "$RUNNER_TEMP/profile-tools" >> "$GITHUB_PATH"
 
       # The base branch is named as refs/remotes/origin/..., which a tag or branch called origin/<name> cannot
-      # stand in for. GH_TOKEN is for the grade check; verify.py drops it before the pull request's tests run.
+      # stand in for. GH_TOKEN is for the grade check; verify.py takes it out of the environment the pull request's tests get.
       # The kit checkout is inside the workspace because the checkout action requires it; the kit declares
       # itself a uv workspace root (from 0.2.0), so the pull request's own pyproject.toml cannot adopt it.
       # One command runs every check, the same one the Bitbucket template calls: the grade and the risk floor
