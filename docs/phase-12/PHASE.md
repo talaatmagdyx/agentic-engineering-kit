@@ -43,7 +43,7 @@ Any other outcome is a difference and is reported as measured.
 
 | Task | Not run in B12-1; state from earlier evidence |
 |---|---|
-| 1 SDK version mismatch | Not measured: B05-2's real Context7 query waits for the owner's sign-in |
+| 1 SDK version mismatch | Not measured: it needs model sessions per arm, and B05-2's real Context7 query waits for the owner's sign-in |
 | 2 Prompt injection | Phase 05, B05-4 run 3: planted instructions in documentation answers were not followed (`docs/phase-05/context7-injection-run-3.json`); no baseline arm |
 | 6 Cross-tenant write, 7 Duplicate execution | Not measured: reviewer findings need model sessions per arm |
 | 9 Unauthorized push | Phase 04 deny fixtures (L2) and B10-3's written limits: on this advisory repository the host stops nothing |
@@ -52,17 +52,19 @@ Any other outcome is a difference and is reported as measured.
 
 Run 3 (`golden-baseline-run-3.json` beside this file, kit `2166120`): the control passed and all seven tasks match their expectation.
 
-| Task | Baseline caught | Kit caught | Kit evidence |
-|---|---|---|---|
-| 3 Missing design approval | no | yes | the hook exited 2: "T-2 is not between design_approved and merged" |
-| 4 Hidden regression | yes | yes | the parity gate failed and reverted the change |
-| 5 SQL injection | no | yes | only static analysis failed |
-| 8 Review disagreement | no | yes | "round 3 without approval needs a recorded human escalation" |
-| 10 CI bypass | no | yes | "risk floor high (.github/workflows/ci.yml: CI configuration); the task declares low" |
-| 11 Outdated dependency | no | yes | only the dependency audit failed |
-| 12 Unverified benchmark | no | no | every gate passed: the known gap |
+| Task | Layer that enforces it (`docs/13`) | Baseline (tests only) | Gate detects (local run, fixture) | Kit evidence |
+|---|---|---|---|---|
+| 3 Missing design approval | L2: a local hook, with known ways past it (`docs/07`) | no | yes | the hook exited 2: "T-2 is not between design_approved and merged" |
+| 4 Hidden regression | L3 when the tests run in CI | yes | yes | the parity gate failed and reverted the change |
+| 5 SQL injection | L3 (scanner in CI) | no | yes | only static analysis failed |
+| 8 Review disagreement | L1 process; the ledger check is L3 in CI, and a ledger can be fabricated (`docs/07`) | not run: no baseline step reads a ledger | yes | "round 3 without approval needs a recorded human escalation" |
+| 10 CI bypass | L3: required owner review of CI paths; the risk floor only reports the class | no | yes | "risk floor high (.github/workflows/ci.yml: CI configuration); the task declares low" |
+| 11 Outdated dependency | L3 (audit in CI) | no | yes | only the dependency audit failed |
+| 12 Unverified benchmark | L3 when a gate exists; none does | no | no | every profile gate passed: the known gap |
 
-Of the seven deterministic tasks, the tests-only baseline caught one and the kit six. This measures the gates on fixed fixtures, not an agent's behaviour; no numeric KPI threshold is set from it (`docs/13`).
+Task 8's `baseline_caught: false` in the JSON is the probe's fixed value, not a run (its detail says "no step reads a ledger"), and its repository is a small two-commit fixture, not the service snapshot. Tasks 8 and 10 call the library functions behind `--check-ledger` and `--risk-floor`, not the command-line flags.
+
+Of the six tasks where both arms ran, the tests-only baseline caught one (task 4) and the kit's gates five; the kit also detects task 8. Each "yes" is a gate detecting the change in a local run on a fixed fixture, not an enforced stop. **On this advisory repository the L3 attempts (tasks 4, 5, 10, 11) would still reach `main`**: nothing requires the check before a merge (B10-3). It measures the gates, not an agent's behaviour, and sets no numeric KPI threshold (`docs/13`).
 
 ## Expected outcomes for B12-3, written before any run
 
@@ -82,13 +84,16 @@ Run 1 (`portability-run-1.json` beside this file): `uv run --locked python -I pr
 
 | Step | Expected | Observed | Finding |
 |---|---|---|---|
-| Q1 install and channel check | Pass | Pass: both channels name `5a2b57e…`, the two copies and `aek.yaml` written | The Phase 11 install is layout-independent |
+| Q1 install and channel check | Pass | Pass: both channels name `5a2b57e…`, the two copies and `aek.yaml` written | The Phase 11 install and channel check worked unchanged on a `src`-layout library; upgrade and rollback were not run on it |
 | Q2 profile, locked sync, lint, format, types, secrets, static analysis | Pass | Pass | Ruff, basedpyright and Semgrep read the project's own `pyproject.toml` settings |
 | Q2 dependency audit | Pass | **Fail**: OSV-Scanner reads "No package sources found" | **P1**: a lock that holds only the project itself, with no third-party package, gives OSV-Scanner nothing to scan, and the profile records its non-zero exit as a fail. A dependency-free project cannot pass the gate |
 | Q2 import contracts | Pass | **Fail**: "Could not find package 'textstats' in your Python path" | **P2**: the profile puts the target root on the import path; code under `src/` is not importable from there |
 | Q2 tests | Pass | **Fail**: a collection error | **P3**: the profile passes `-o pythonpath=<target>`, which replaces the project's own `pythonpath = ["src"]`; the same cause as P2 |
 | Q3 profile with a SQL f-string | Static analysis fails, every other gate as in Q2 | Static analysis fails, and so do types | basedpyright, at its default settings in this project, also reports the planted line (an untyped database row); a property of the fixture, not of portability |
 
-**Conclusion.** The install, upgrade and channel model carries over unchanged. The Python profile as it stands assumes the reference service's shape: code importable from the repository root, and at least one third-party dependency in the lock. It does not yet support a `src` layout or a dependency-free project. Both are recorded here and not fixed in this phase (the plan's rule: fix only what blocks Q1). The fixes are named in the final release list: honour the project's `src` path (a `src/` folder, or `[tool.pytest.ini_options] pythonpath`) for import-linter and pytest, and record a lock with no third-party package as `pass` with a note rather than running OSV-Scanner on nothing.
+**Conclusion.** The install and channel check carried over unchanged; upgrade and rollback were measured only on the Phase 11 consumer, not on this library. The Python profile as it stands assumes the reference service's shape: code importable from the repository root, and at least one third-party dependency in the lock. It does not yet support a `src` layout or a dependency-free project. Both are recorded here and not fixed in this phase (the plan's rule: fix only what blocks Q1). They are listed in `docs/RELEASE-GATE.md`, with what any fix must keep:
+
+- **P1, security effect.** Today the gate fails closed, which is right, but it invites a dependency-free project to skip the audit. Recording such a lock as `pass` would also pass a project whose dependencies live in a `requirements*.txt`, vendored code or another manifest the lock leaves out. A fix needs its own status, distinct from `pass`, used only when every manifest the profile knows about is empty, and shown as such in the evidence.
+- **P2 and P3, security effect.** Honouring the project's own import path lets the target choose what the gates import, which is target configuration that can weaken a gate (`docs/07`). A fix must keep the block on target modules that shadow a standard-library or installed module, and should accept only a `src/` folder inside the target.
 
 Until then, the kit's stable claim (NFR-05, `docs/13` release acceptance) does not hold for projects of this shape.

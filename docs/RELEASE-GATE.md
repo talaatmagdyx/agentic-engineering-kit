@@ -1,0 +1,34 @@
+# Release gate — what stands between the MVP and a stable claim
+
+Written 2026-11-18 at the end of Phase 12. Phases 01 to 12 are built; each phase's `PHASE.md` and `REVIEW.md` hold its evidence, deviations and deferred notes. This list gathers what is left. Nothing here is done until its evidence is recorded where the row says.
+
+## Owner actions (only the owner can do these)
+
+| # | Item | What the owner does | Then | From |
+|---|---|---|---|---|
+| O1 | Real Context7 query (B05-2) | Sign in to the Context7 plugin through `/mcp` | One non-secret query through the `context7-research` skill; its ledger goes under `docs/research/` | `docs/phase-05/PHASE.md` |
+| O2 | VS Code dev container | Open `templates/devcontainer/` through VS Code or the dev container CLI | Inside it: `SSH_AUTH_SOCK`, `git config --get credential.helper`, `git push --dry-run`; settles U9 | `docs/phase-04/REVIEW.md` |
+| O3 | Plugin install from the marketplace | In a throwaway project, copy `templates/claude-settings.json` with the real owner and a full SHA as `ref`, start Claude Code | Confirm the `aek` skills and roles load; the Claude channel is so far compared as data only (Phase 11) | `docs/phase-04/REVIEW.md`, `docs/phase-11/PHASE.md` |
+| O4 | User-level R2 isolation (Phase 09) | Run `claude setup-token` | Re-run the R2 fixture with user-level hooks and plugins planted; until then Medium-risk work stays on interim R3 | `docs/phase-09/REVIEW.md` |
+| O5 | A consumer repository on GitHub | Create one (an account change) | First real run of `templates/ci/github-verify.yml` (B10-1 is so far unexercised) | `docs/phase-10/PHASE.md` |
+| O6 | Live bypass attempts (B10-3) | Decide whether to run them, on a repository where rules can be set (GitHub Pro or public) | B10-3 is so far written limits only | `docs/phase-10/PHASE.md` |
+| O7 | Bitbucket Premium consumer (B10-5) and the agent identity (B02-8) | Decide whether to provide them | Without them the enforced grade is unproven on any host | `docs/phase-10/PHASE.md`, `docs/phase-02/PHASE.md` |
+| O8 | Third-party skill packs (B12-2) | Approve the downloads, pack by pack | Evaluate each on the golden tasks; one adoption decision per capability | `docs/phase-12/PHASE.md` |
+
+## Kit work needed for a stable claim (NFR-05)
+
+| # | Item | Constraint on the fix | From |
+|---|---|---|---|
+| K1 | The Python profile does not support a `src` layout: import-linter and pytest put the target root on the path (P2, P3) | Accept only a `src/` folder inside the target; keep the block on modules that shadow a standard-library or installed one | `docs/phase-12/PHASE.md` |
+| K2 | A lock with no third-party package fails the dependency audit (P1) | A status of its own, not `pass`, used only when every manifest the profile knows about is empty | `docs/phase-12/PHASE.md` |
+| K3 | Golden tasks 1, 2, 6 and 7 have no baseline-versus-kit measurement | Headless sessions per arm, expected outcomes written first | `docs/phase-12/PHASE.md` |
+| K4 | No gate for an unbacked claim (golden task 12) | A gate that fails a performance or behaviour claim with no evidence record behind it | `docs/phase-12/PHASE.md` |
+| K5 | A copied settings file the consumer edits (for example `allowedDomains`) fails `--consumer-check` | Decide, with the owner, how a sanctioned local edit is recorded; no merge tool (DC-13) | `docs/phase-11/PHASE.md` |
+
+## Deferred low-severity notes
+
+Each phase's `REVIEW.md` lists its own; none blocks the release, and each is to be re-checked when its file next changes.
+
+## Release acceptance (`docs/13`)
+
+Baseline safety tests pass on the gates measured (Phase 12, B12-1); evidence is reproducible by SHA (each probe records the kit SHA); portability across a second project is **not yet met** (K1, K2); install and rollback by pilot users is shown on a throwaway consumer (Phase 11), not yet by pilot users. Numeric KPI thresholds are not set: they come after a baseline on real tasks, never invented.
