@@ -158,12 +158,15 @@ def install(target, rev, owner=None, kit=KIT, host=None):
         return 1, missing
     # So is every copy's own added domains, against the copy it was made from: a kit that does not accept
     # them refuses the whole move.
-    carried = {}
+    carried, plain = {}, set()
     for rel, template in wanted.items():
         path, stamp = target / rel, stamps["copies"].get(rel)
         old = git_blob(kit, stamp["revision"], template) if stamp and rel in SETTINGS and path.is_file() else None
         if old is not None:
-            carried[rel] = added_domains(path.read_bytes(), render(old.decode(), stamp["revision"], recorded or owner).encode())
+            made_from = render(old.decode(), stamp["revision"], recorded or owner).encode()
+            carried[rel] = added_domains(path.read_bytes(), made_from)
+            if path.read_bytes() == made_from:
+                plain.add(rel)  # the consumer took its added domains out again: the kit's copy, whatever the stamp's hash
     refused = [f"REPORT  {rel}: allows {', '.join(added)}, which the kit at {full[:12]} does not accept; remove them first; "
                "nothing was changed" for rel, added in carried.items() if added and not carries_domains(kit, full)]
     if refused:
@@ -180,7 +183,7 @@ def install(target, rev, owner=None, kit=KIT, host=None):
             if added:
                 new = with_domains(new, added)
                 lines.append(f"KEPT    {rel}: the consumer's allowed domains {', '.join(added)}")
-            elif sha256(path.read_bytes()) != stamp["copy_sha256"]:
+            elif rel not in plain and sha256(path.read_bytes()) != stamp["copy_sha256"]:
                 lines.append(f"REPORT  {rel}: changed since it was copied; left for a human")
                 code = 1
                 continue
