@@ -37,6 +37,7 @@
       "Edit(/CLAUDE.md)",
       "Edit(/CODEOWNERS)",
       "Edit(/aek.yaml)",
+      "Edit(/aek.copies.json)",
       "Edit(~/.claude/**)",
       "Read(~/.ssh/**)",
       "Read(~/.aws/**)",
@@ -77,6 +78,7 @@
         "./CLAUDE.md",
         "./CODEOWNERS",
         "./aek.yaml",
+        "./aek.copies.json",
         "~/.claude"
       ]
     }

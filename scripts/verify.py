@@ -4,7 +4,7 @@ Usage: uv run python -P scripts/verify.py [--root PATH]
        uv run python -P scripts/verify.py --profile python --target DIR --evidence FILE
        uv run python -P scripts/verify.py --simplifier-parity TASK_BASE --target DIR --evidence FILE
        uv run python -P scripts/verify.py --risk-floor BASE HEAD [--task ID] | --grade-check --base-ref REF
-       uv run python -P scripts/verify.py --ci --base-ref REF --target DIR --evidence FILE
+       uv run python -P scripts/verify.py --ci --profile python --base-ref REF --target DIR --evidence FILE
        uv run python -P scripts/verify.py --preflight
 
 Exit code 0 when every check passes, 1 when any check fails. A check that cannot run
@@ -528,7 +528,7 @@ if __name__ == "__main__":
     parser.add_argument("--host", choices=["github", "bitbucket"],
                         help="with --install: the consumer's code host, which decides the CI stub; github when never given")
     parser.add_argument("--ci", action="store_true",
-                        help="run every pull-request check in order: needs --base-ref, --target and --evidence")
+                        help="run every pull-request check in order: needs --profile, --base-ref, --target and --evidence")
     parser.add_argument("--consumer-check", action="store_true", help="check --target's channels and copied files")
     parser.add_argument("--uninstall", action="store_true", help="remove the kit's files from --target")
     parser.add_argument("--preflight", action="store_true",
@@ -553,8 +553,8 @@ if __name__ == "__main__":
         print("\n".join(lines))
         sys.exit(code)
     if args.ci:
-        if not (args.base_ref and args.target and args.evidence):
-            parser.error("--ci needs --base-ref, --target and --evidence")
+        if not (args.profile and args.base_ref and args.target and args.evidence):
+            parser.error("--ci needs --profile, --base-ref, --target and --evidence")
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
         import ci_checks  # pyright: ignore[reportMissingImports]
         sys.exit(ci_checks.run_ci(args.target.resolve(), args.base_ref, args.evidence, (args.tools_project or ci_checks.KIT).resolve()))

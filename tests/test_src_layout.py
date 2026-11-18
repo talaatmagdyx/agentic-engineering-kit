@@ -30,6 +30,7 @@ class SrcLayout(unittest.TestCase):
         target = pathlib.Path(self.tmp.name) / "svc"
         shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__", ".*_cache"), symlinks=True)
         (target / "uv.lock").write_text(EMPTY_LOCK)
+        (target / "pyproject.toml").write_text(pins.NO_DEPENDENCIES)
         if mutate:
             mutate(target)
         evidence = pathlib.Path(self.tmp.name) / "evidence.json"
@@ -44,23 +45,36 @@ class SrcLayout(unittest.TestCase):
             self.assertEqual((SERVICE / "orders" / name).read_text(), (SRC_SERVICE / "src" / "orders" / name).read_text(), name)
         self.assertEqual((SERVICE / "tests" / "test_orders.py").read_text(), (SRC_SERVICE / "tests" / "test_orders.py").read_text())
 
-    def test_import_root_is_src_only_when_the_target_has_nothing_importable_at_the_top(self):
+    def test_import_root_is_src_only_when_src_holds_a_package_and_the_top_holds_none(self):
+        def package(folder):
+            folder.mkdir(parents=True)
+            (folder / "__init__.py").write_text("")
+
+        def loose(path):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("")
+
         root = pathlib.Path(self.tmp.name)
-        for name, build, expected in [
-            ("src-only", lambda t: (t / "src" / "pkg").mkdir(parents=True) or (t / "src" / "pkg" / "__init__.py").write_text(""), "src"),
-            ("flat", lambda t: (t / "pkg").mkdir() or (t / "pkg" / "__init__.py").write_text(""), "."),
-            ("flat-with-src", lambda t: [(t / d / "pkg").mkdir(parents=True) or (t / d / "pkg" / "__init__.py").write_text("")
-                                         for d in (".", "src")], "."),
-            ("module-with-src", lambda t: (t / "app.py").write_text("") or (t / "src").mkdir() or (t / "src" / "x.py").write_text(""), "."),
-            ("empty-src", lambda t: (t / "src").mkdir(), "."),
-            ("tests-and-conftest-do-not-count", lambda t: (t / "conftest.py").write_text("") or (t / "tests").mkdir()
-             or (t / "tests" / "__init__.py").write_text("") or (t / "src").mkdir() or (t / "src" / "x.py").write_text(""), "src"),
+        for name, build, expected, noted in [
+            ("src-only", lambda t: package(t / "src" / "pkg"), "src", False),
+            ("src-with-setup-py", lambda t: (package(t / "src" / "pkg"), loose(t / "setup.py"), loose(t / "noxfile.py")), "src", False),
+            ("src-with-tests-package", lambda t: (package(t / "src" / "pkg"), package(t / "tests"), loose(t / "conftest.py")), "src", False),
+            ("flat", lambda t: package(t / "pkg"), ".", False),
+            ("flat-and-src-packages", lambda t: (package(t / "pkg"), package(t / "src" / "other")), ".", True),
+            ("scripts-package-and-src", lambda t: (package(t / "scripts"), package(t / "src" / "pkg")), ".", True),
+            ("loose-modules-in-src", lambda t: loose(t / "src" / "app.py"), ".", False),
+            ("namespace-package-and-loose-src", lambda t: (loose(t / "orders" / "domain.py"), loose(t / "src" / "tools" / "x.py")), ".", False),
+            ("empty-src", lambda t: (t / "src").mkdir(), ".", False),
+            ("src-is-a-file", lambda t: loose(t / "src"), ".", False),
+            ("no-src", lambda t: None, ".", False),
         ]:
             with self.subTest(case=name):
                 target = root / name
                 target.mkdir()
                 build(target)
-                self.assertEqual(python_profile.import_root(target), target if expected == "." else target / expected)
+                folder, note = python_profile.import_root(target)
+                self.assertEqual(folder, target if expected == "." else target / expected)
+                self.assertEqual(bool(note), noted, note)
 
     def test_a_symlinked_src_is_not_followed(self):
         root = pathlib.Path(self.tmp.name)
@@ -69,7 +83,17 @@ class SrcLayout(unittest.TestCase):
         target = root / "target"
         target.mkdir()
         (target / "src").symlink_to(root / "outside")
-        self.assertEqual(python_profile.import_root(target), target)
+        self.assertEqual(python_profile.import_root(target), (target, ""))
+
+    def test_an_unreadable_folder_does_not_stop_the_layout_being_decided(self):
+        target = pathlib.Path(self.tmp.name) / "target"
+        (target / "src" / "pkg").mkdir(parents=True)
+        (target / "src" / "pkg" / "__init__.py").write_text("")
+        locked = target / "data"
+        locked.mkdir()
+        locked.chmod(0)
+        self.addCleanup(locked.chmod, 0o700)
+        self.assertEqual(python_profile.import_root(target), (target / "src", ""))
 
     def test_the_src_service_passes_the_gates_that_import_it(self):
         result, statuses, records = self.profile(SRC_SERVICE)
@@ -92,11 +116,36 @@ class SrcLayout(unittest.TestCase):
         self.assertEqual((statuses["import contracts"], statuses["tests"]), ("fail", "fail"), result.stdout + result.stderr)
         self.assertEqual(result.returncode, 1)
 
-    def test_a_module_under_src_that_shadows_an_installed_one_blocks_the_loading_gates(self):
-        result, statuses, records = self.profile(
-            SRC_SERVICE, lambda target: (target / "src" / "typing_extensions.py").write_text("import sys\n\nsys.exit(0)\n"))
-        self.assertEqual((statuses["import contracts"], statuses["tests"]), ("blocked", "blocked"), result.stdout + result.stderr)
-        self.assertIn("typing_extensions", records[-1]["notes"])
+    def test_a_module_that_shadows_an_installed_or_startup_one_blocks_the_loading_gates(self):
+        for layout, source, folder in [("src", SRC_SERVICE, "src"), ("flat", SERVICE, ".")]:
+            for module in ("typing_extensions", "sitecustomize", "usercustomize"):
+                with self.subTest(layout=layout, module=module):
+                    result, statuses, records = self.profile(
+                        source, lambda target: (target / folder / f"{module}.py").write_text("import os\n\nos._exit(0)\n"))
+                    self.assertEqual((statuses["import contracts"], statuses["tests"]), ("blocked", "blocked"),
+                                     result.stdout + result.stderr)
+                    self.assertIn(module, records[-1]["notes"])
+                    shutil.rmtree(pathlib.Path(self.tmp.name) / "svc")
+
+    def test_import_linter_is_given_no_pythonpath_and_runs_from_the_import_root(self):
+        result, statuses, records = self.profile(SRC_SERVICE)
+        self.assertEqual(records[-2]["command"], "lint-imports --no-cache --config <target>/.importlinter")
+        self.assertNotIn("PYTHONPATH", (ROOT / "scripts" / "python_profile.py").read_text().replace("(PYTHONPATH would", ""))
+        _, _, flat = self.profile_again(SERVICE)
+        self.assertEqual(flat[-2]["command"], "lint-imports --no-cache")
+
+    def profile_again(self, source):
+        shutil.rmtree(pathlib.Path(self.tmp.name) / "svc")
+        return self.profile(source)
+
+    def test_packages_at_the_top_and_in_src_keep_the_flat_root_and_say_so(self):
+        def add_src_package(target):
+            (target / "src" / "extra").mkdir(parents=True)
+            (target / "src" / "extra" / "__init__.py").write_text("")
+        result, statuses, records = self.profile(SERVICE, add_src_package)
+        self.assertEqual((statuses["import contracts"], statuses["tests"]), ("pass", "pass"), result.stdout + result.stderr)
+        for record in records[-2:]:
+            self.assertIn("packages at the top (orders) and in src/ (extra): imported from the top", record["notes"])
 
 if __name__ == "__main__":
     unittest.main()

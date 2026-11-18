@@ -2,7 +2,7 @@
 
 Run: uv run python -P -m unittest discover -s tests
 The PythonProfile class needs the pinned gitleaks and osv-scanner on PATH (`verify.py --preflight`); without
-them it is skipped locally and fails in CI.
+them it fails, unless AEK_ALLOW_SKIP=1 is set outside CI.
 """
 import concurrent.futures
 import getpass
@@ -34,13 +34,14 @@ TOOLS = ["uv", "ruff", "ruff", "basedpyright", "gitleaks", "osv-scanner", "semgr
 
 
 def require_pinned_tools():
-    """These tests run the real scanners. Without the pinned ones they are skipped locally and fail in CI."""
+    """These tests run the real scanners. Without the pinned ones they fail, with what to install. Only a
+    run that sets AEK_ALLOW_SKIP=1 skips them instead, and never in CI: a green run means they ran."""
     code, lines = python_profile.preflight()
     if code:
         message = "; ".join(line.strip() for line in lines if not line.startswith("PASS"))
-        if os.environ.get("CI"):
-            raise RuntimeError(message)
-        raise unittest.SkipTest(message)
+        if os.environ.get("AEK_ALLOW_SKIP") == "1" and not os.environ.get("CI"):
+            raise unittest.SkipTest(message)
+        raise RuntimeError(f"{message}. To skip these tests on a workstation, set AEK_ALLOW_SKIP=1")
 
 
 def append(path, text):
