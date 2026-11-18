@@ -1,7 +1,8 @@
 """The Python profile passes on the reference service, and each broken copy fails its own gate only.
 
 Run: uv run python -P -m unittest discover -s tests
-Needs gitleaks and osv-scanner on PATH; without them their gates are `blocked` and these tests fail.
+The PythonProfile class needs the pinned gitleaks and osv-scanner on PATH (`verify.py --preflight`); without
+them it is skipped locally and fails in CI.
 """
 import concurrent.futures
 import getpass
@@ -30,6 +31,16 @@ SCHEMA = json.loads((ROOT / "schemas" / "evidence.schema.json").read_text())
 GATES = ["locked sync", "lint", "format", "types", "secrets", "dependency audit", "static analysis",
          "import contracts", "tests"]
 TOOLS = ["uv", "ruff", "ruff", "basedpyright", "gitleaks", "osv-scanner", "semgrep", "import-linter", "pytest"]
+
+
+def require_pinned_tools():
+    """These tests run the real scanners. Without the pinned ones they are skipped locally and fail in CI."""
+    code, lines = python_profile.preflight()
+    if code:
+        message = "; ".join(line.strip() for line in lines if not line.startswith("PASS"))
+        if os.environ.get("CI"):
+            raise RuntimeError(message)
+        raise unittest.SkipTest(message)
 
 
 def append(path, text):
@@ -218,6 +229,7 @@ def run_profile(target, evidence, *extra, env=None):
 class PythonProfile(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        require_pinned_tools()
         cls.tmp = tempfile.TemporaryDirectory()
         work = pathlib.Path(cls.tmp.name)
 

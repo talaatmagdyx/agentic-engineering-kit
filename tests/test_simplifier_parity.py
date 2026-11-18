@@ -14,6 +14,8 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SERVICE = ROOT / "examples" / "python-service"
+sys.path.insert(0, str(ROOT / "tests"))
+from test_python_profile import require_pinned_tools  # noqa: E402  # pyright: ignore[reportMissingImports]
 
 # The task: a nested function and its tests. The good simplification flattens it.
 TASK = '''
@@ -185,6 +187,7 @@ def run_gate(repo, base, evidence, target=None):
 class SimplifierParity(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        require_pinned_tools()
         cls.tmp = tempfile.TemporaryDirectory()
         work = pathlib.Path(cls.tmp.name)
 

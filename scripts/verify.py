@@ -525,7 +525,15 @@ if __name__ == "__main__":
     parser.add_argument("--owner", help="with --install: the kit's GitHub owner, needed on the first install")
     parser.add_argument("--consumer-check", action="store_true", help="check --target's channels and copied files")
     parser.add_argument("--uninstall", action="store_true", help="remove the kit's files from --target")
+    parser.add_argument("--preflight", action="store_true",
+                        help="report whether the profile's PATH tools are the pinned versions; installs nothing")
     args = parser.parse_args()
+    if args.preflight:
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+        import python_profile  # pyright: ignore[reportMissingImports]
+        code, lines = python_profile.preflight()
+        print("\n".join(lines))
+        sys.exit(code)
     if args.install or args.consumer_check or args.uninstall:
         if not args.target:
             parser.error("--install, --consumer-check and --uninstall need --target")

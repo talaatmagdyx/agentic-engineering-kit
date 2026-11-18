@@ -46,7 +46,7 @@
           "pattern": "^[0-9a-f]{64}$",
           "description": "SHA-256 of the command's combined output, or null when it did not run."
         },
-        "status": {"enum": ["pass", "fail", "skipped_approved", "not_run", "blocked"]},
+        "status": {"enum": ["pass", "fail", "skipped_approved", "not_run", "blocked", "nothing_to_audit"]},
         "notes": {"type": "string"}
       },
       "allOf": [
@@ -59,7 +59,7 @@
           "then": {"properties": {"exit_code": {"type": "integer", "not": {"const": 0}}}}
         },
         {
-          "if": {"properties": {"status": {"enum": ["blocked", "not_run"]}}},
+          "if": {"properties": {"status": {"enum": ["blocked", "not_run", "nothing_to_audit"]}}},
           "then": {"properties": {"exit_code": {"type": "null"}}}
         }
       ]
