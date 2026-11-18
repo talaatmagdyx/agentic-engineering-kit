@@ -1,7 +1,7 @@
 # Release proposal — 0.2.0 (hardening)
 
-- **Date:** 2026-11-18. **Branch:** `hardening/v0.2.0`, local only. **Code candidate:** `44a25c8a349e67fe08e75ecfc2e9b8691c7c7c0e` (this file is the one commit after it). **Base:** `2250e4217bbcfa4d948f878b4760b04a534ab125`.
-- **Recommendation: not ready to tag.** The code is complete and its tests pass, but four acceptance criteria are unmet and the last round of fixes has not been independently reviewed. What is needed is listed under "Before a tag".
+- **Date:** 2026-11-18. **Branch:** `hardening/v0.2.0`, local only. **Reviewed candidate:** `44a25c8a349e67fe08e75ecfc2e9b8691c7c7c0e`. The commits after it are this file and the one-line fix of round 3's L3 with its test. **Base:** `2250e4217bbcfa4d948f878b4760b04a534ab125`.
+- **Recommendation: not ready to tag.** The code is complete, its tests pass and review round 3 approved it, but four acceptance criteria are unmet: nothing has run in CI or with the real OSV-Scanner. What is needed is listed under "Before a tag".
 - Nothing was pushed, merged, tagged or released. The consumer `historical-engine` was copied and never modified; it stays pinned to the base revision.
 
 ## What was built
@@ -41,9 +41,18 @@ Reviewers were fresh-context subagents with read-only instructions. None is a hu
 |---|---|---|---|---|
 | 1 | `658e08f` | code; architecture; security; reliability and performance | 4 × request changes | Added domains dropped on the second install; settings comparison accepted retyped values and duplicate keys; a pull request could choose which CI stub is checked; an emptied lock passed the audit; `sitecustomize.py` ran inside the import gate; `src` detection; token in the tests' environment; ambiguous base ref; kit adoptable as a uv workspace member; partial installs; silent test skip |
 | 2 | `8d92098` | security and code | request changes | All eleven round-1 points re-attacked: 7 closed, 4 partly. New: a refused rollback still wrote three files; hex-form IP addresses accepted as host names; `nothing_to_audit` read the wrong `pyproject.toml` for a lock above the target; four fixes without a failing test |
-| — | `a1db4e8`, `44a25c8` | none | — | Fixes for round 2, and one more defect found by evidence step 9. **Not independently reviewed** |
+| 3 | `44a25c8` (the diff `8d92098..44a25c8` only) | security and code | **approve** | No Critical, High or Medium. All five round-2 findings and the `44a25c8` change closed. Three Low: L1, L2, L3 below |
 
-The kit allows three review rounds. Round 3 has not been run.
+Three rounds is the kit's limit. After round 3, L3 was fixed (`dynamic` dependencies no longer count as "declares none") with test cases; that one-line change is not reviewed.
+
+### Deferred low-severity notes
+
+| From | File | Note |
+|---|---|---|
+| Round 3, L1 | `scripts/consumer.py` `install` | The "nothing was changed" refusal of a rollback looks only at stamped copies. With the settings stamp removed from `aek.copies.json`, a rollback skips the settings file and still moves the workflow and `aek.yaml`; the consumer check then fails. Same skip behaviour as the base |
+| Round 3, L2 | `scripts/consumer.py` `install` | With stamps that record no owner, an install that names a new owner drops added domains without a `KEPT` or `REPORT` line. It tightens the sandbox |
+| Round 2, N4 | `scripts/ci_checks.py`, Bitbucket stub | Tokens are out of the tests' environment but readable from an ancestor process on Linux (stated in `docs/09`) |
+| Round 2, N7 | tests | No test fails if `[tool.uv] dev-dependencies` stops counting as a declared dependency |
 
 ## Acceptance criteria (`K01-AUDIT.md`, section 7)
 
@@ -56,7 +65,7 @@ The kit allows three review rounds. Round 3 has not been run.
 | 5 | Flat-layout evidence unchanged | **Partly.** The flat tests pass; the real-scanner comparison is in the skipped class |
 | 6 | 16 deny fixtures match on the template and on the consumer's settings | **Not run.** The probe starts Claude sessions on the owner's login |
 | 7 | Install, upgrade, rollback and uninstall leave project files identical | **Met** for install, upgrade and rollback (steps 6 to 10). Uninstall is covered by unit tests only |
-| 8 | No check relaxed | **Two deliberate, recorded exceptions:** the added-domain rule (ADR-015, decision 3) and `nothing_to_audit` (release gate K2). Round 1 found both had been built too loosely; both were tightened. Not re-reviewed after round 2 |
+| 8 | No check relaxed | **Two deliberate, recorded exceptions:** the added-domain rule (ADR-015, decision 3) and `nothing_to_audit` (release gate K2). Round 1 found both had been built too loosely; both were tightened, and round 3 found no weakening in them |
 | 9 | Five independent reviews, every finding dispositioned | **Partly.** Reviews ran; the dispositions are in the commit messages and ADR-015, not in a findings ledger |
 | 10 | One version everywhere | **Not met by decision.** The package is 0.2.0; the plugin manifest is 0.5.0 because it was already 0.4.0 and only goes up (CHANGELOG) |
 | 11 | Labelled beta | Met |
@@ -73,7 +82,7 @@ The kit allows three review rounds. Round 3 has not been run.
 ## Before a tag
 
 1. Install OSV-Scanner 2.7.0 and run the full test suite without `AEK_ALLOW_SKIP`.
-2. Run review round 3 on `8d92098..44a25c8`.
+2. Decide whether L1 and L2 are fixed before the tag or carried.
 3. Run the 16 deny fixtures on the template and on the consumer's settings (owner's login).
 4. Push the branch and let the kit's own CI run; run each stub once green and once red on a real repository.
 5. Owner decisions: the kit-side download script; whether the Bitbucket stub should own the whole pipeline file; the version split; approval of ADR-013, ADR-014 and ADR-015.
