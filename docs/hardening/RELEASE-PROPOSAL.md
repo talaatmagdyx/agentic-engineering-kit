@@ -23,7 +23,7 @@ Workstation: macOS arm64, Python 3.12.2, uv 0.13.8, Gitleaks 8.30.1, **no OSV-Sc
 | # | Command | Result |
 |---|---|---|
 | 1 | `uv run --locked python -I scripts/verify.py` at the candidate | 13 of 13 PASS |
-| 2 | `AEK_ALLOW_SKIP=1 uv run --locked python -P -m unittest discover -s tests` | 143 tests, OK, 2 classes skipped (`PythonProfile`, `SimplifierParity`: they need the real OSV-Scanner) |
+| 2 | `AEK_ALLOW_SKIP=1 uv run --locked python -P -m unittest discover -s tests` | 149 tests at the branch head, OK, 2 classes skipped (`PythonProfile`, `SimplifierParity`: they need the real OSV-Scanner) |
 | 3 | The same without `AEK_ALLOW_SKIP` | The same two classes error with "osv-scanner is not installed; install osv-scanner 2.7.0 from …" |
 | 4 | `verify.py --preflight` | `PASS gitleaks 8.30.1`, `BLOCKED osv-scanner is not installed`, exit 1 |
 | 5 | Candidate kit run on an unmodified copy of `historical-engine` (still pinned to the base) | consumer check PASS; profile: 8 PASS, dependency audit BLOCKED (no OSV-Scanner), same as before the hardening |
@@ -43,14 +43,15 @@ Reviewers were fresh-context subagents with read-only instructions. None is a hu
 | 2 | `8d92098` | security and code | request changes | All eleven round-1 points re-attacked: 7 closed, 4 partly. New: a refused rollback still wrote three files; hex-form IP addresses accepted as host names; `nothing_to_audit` read the wrong `pyproject.toml` for a lock above the target; four fixes without a failing test |
 | 3 | `44a25c8` (the diff `8d92098..44a25c8` only) | security and code | **approve** | No Critical, High or Medium. All five round-2 findings and the `44a25c8` change closed. Three Low: L1, L2, L3 below |
 
-Three rounds is the kit's limit. After round 3, L3 was fixed (`dynamic` dependencies no longer count as "declares none") with test cases; that one-line change is not reviewed.
+Three rounds is the kit's limit. After round 3, at the owner's request, its three Low findings were fixed:
+
+- **L3:** `dynamic` dependencies no longer count as "declares none". One line with test cases; not reviewed.
+- **L1 and L2** (`82fdc20`): reviewed alone, diff only, by a code reviewer: **approve**, with two follow-ups. Both were taken in `a2266d0`: a rollback to a kit that accepts no added domain is now refused from the settings file as it is, so neither a removed stamp nor an edited `aek.yaml` gets past it; and an install that resets a copy's owner says so with a `RESET` line. **`a2266d0` is not reviewed.**
 
 ### Deferred low-severity notes
 
 | From | File | Note |
 |---|---|---|
-| Round 3, L1 | `scripts/consumer.py` `install` | The "nothing was changed" refusal of a rollback looks only at stamped copies. With the settings stamp removed from `aek.copies.json`, a rollback skips the settings file and still moves the workflow and `aek.yaml`; the consumer check then fails. Same skip behaviour as the base |
-| Round 3, L2 | `scripts/consumer.py` `install` | With stamps that record no owner, an install that names a new owner drops added domains without a `KEPT` or `REPORT` line. It tightens the sandbox |
 | Round 2, N4 | `scripts/ci_checks.py`, Bitbucket stub | Tokens are out of the tests' environment but readable from an ancestor process on Linux (stated in `docs/09`) |
 | Round 2, N7 | tests | No test fails if `[tool.uv] dev-dependencies` stops counting as a declared dependency |
 
@@ -82,7 +83,7 @@ Three rounds is the kit's limit. After round 3, L3 was fixed (`dynamic` dependen
 ## Before a tag
 
 1. Install OSV-Scanner 2.7.0 and run the full test suite without `AEK_ALLOW_SKIP`.
-2. Decide whether L1 and L2 are fixed before the tag or carried.
+2. Review `a2266d0` (the follow-up to L1 and L2), diff only.
 3. Run the 16 deny fixtures on the template and on the consumer's settings (owner's login).
 4. Push the branch and let the kit's own CI run; run each stub once green and once red on a real repository.
 5. Owner decisions: the kit-side download script; whether the Bitbucket stub should own the whole pipeline file; the version split; approval of ADR-013, ADR-014 and ADR-015.
