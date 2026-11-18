@@ -8,6 +8,8 @@
   "agents": [
     "./.claude/agents/architect.md",
     "./.claude/agents/code-reviewer.md",
-    "./.claude/agents/security-reviewer.md"
+    "./.claude/agents/security-reviewer.md",
+    "./.claude/agents/reliability-reviewer.md",
+    "./.claude/agents/performance-reviewer.md"
   ]
 }

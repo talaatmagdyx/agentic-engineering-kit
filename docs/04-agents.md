@@ -4,7 +4,7 @@
 
 Every agent definition includes: name, goal, trigger, allowed paths, allowed tools, explicit prohibited actions, input contract, output artifacts, maximum iteration/time budget, escalation policy, and evaluation tests. Agents are short-lived roles, not separate authorities.
 
-The Architect and the Code, Architecture, Security, Reliability and SRE Reviewers are read-only: each declares `tools: Read, Grep, Glob` and nothing else. Prose such as "never edit source" is not a control. These roles return their deliverable as output and write nothing; the caller writes it to disk: the main session, or a script when the role runs as a separate process. The Researcher also needs the documentation tools and is not given edit tools. The Performance Reviewer runs benchmarks, so it needs a shell, which can write files; it runs in a controlled environment and its changes are discarded.
+The Architect and the Code, Architecture, Security, Reliability, Performance and SRE Reviewers are read-only: each declares `tools: Read, Grep, Glob` and nothing else. Prose such as "never edit source" is not a control. These roles return their deliverable as output and write nothing; the caller writes it to disk: the main session, or a script when the role runs as a separate process. The Researcher also needs the documentation tools and is not given edit tools. The Performance Reviewer runs nothing: a deterministic gate step runs the benchmarks and the reviewer reads their recorded output, as the Security Reviewer reads scanner output (ADR-013).
 
 | Role | Primary job | Read/write policy | Deliverable |
 |---|---|---|---|
@@ -18,7 +18,7 @@ The Architect and the Code, Architecture, Security, Reliability and SRE Reviewer
 | Architecture Reviewer | Boundary and design checks | read-only | violations, justified exceptions |
 | Security Reviewer | Threats, secrets, injection, SCM permissions | read-only; reads scanner output produced by the gate step | severity, reproduction, remediation |
 | Reliability Reviewer | Idempotency, retries, crash behavior, data loss | read-only | failure matrix and findings |
-| Performance Reviewer | Bench and tradeoff measurements | controlled test environment | baseline and regression evidence |
+| Performance Reviewer | Regressions and unbacked performance claims, judged against recorded benchmarks | read-only; reads benchmark output produced by the gate step | findings and the measurements that are missing |
 | SRE Reviewer | Observability, deployment and rollback | read-only in MVP | runbook and readiness |
 
 ## Handoff protocol
@@ -36,3 +36,7 @@ Status choices: `open`, `fixed`, `accepted_risk`, `disputed`, `not_applicable`, 
 ## Scope of autonomy
 
 May autonomously read, plan, create local test files, run approved tests, and commit locally according to task policy. Must request human approval for push, PR creation where sensitive, external services, package installation with scripts, secrets, migrations, production data, deployment, merging and destructive commands. No permission escalation by creating helper scripts. An approved push uses the agent's own identity, never the developer's account (`docs/05`).
+
+## Roles the kit ships
+
+`architect`, `code-reviewer`, `security-reviewer`, `reliability-reviewer` and `performance-reviewer` are role files in `.claude/agents/`, delivered by the plugin. The other rows of the table are responsibilities of the main session or of a human, with no role file. The Architecture Reviewer's checklist is the `architecture-review` skill, run by the `architect` role.
