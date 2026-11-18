@@ -93,8 +93,10 @@ def nothing_to_audit(lock, target):
         packages = tomllib.loads(lock.read_text()).get("package")
         project = tomllib.loads((lock.parent / "pyproject.toml").read_text())
         table = project["project"]
+        # `dynamic` dependencies come from the build backend, so the file cannot say there are none.
         declared = [table.get("dependencies"), table.get("optional-dependencies"), project.get("dependency-groups"),
-                    project.get("tool", {}).get("uv", {}).get("dev-dependencies")]
+                    project.get("tool", {}).get("uv", {}).get("dev-dependencies"),
+                    {"dependencies", "optional-dependencies"} & set(table.get("dynamic") or [])]
     except (OSError, ValueError, KeyError, AttributeError, TypeError):
         return False
     if any(declared) or not isinstance(packages, list) or not packages:
