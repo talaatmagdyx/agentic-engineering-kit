@@ -19,11 +19,11 @@ Written 2026-11-18 at the end of Phase 12. Phases 01 to 12 are built; each phase
 
 | # | Item | Constraint on the fix | From |
 |---|---|---|---|
-| K1 | The Python profile does not support a `src` layout: import-linter and pytest put the target root on the path (P2, P3) | Accept only a `src/` folder inside the target; keep the block on modules that shadow a standard-library or installed one | `docs/phase-12/PHASE.md` |
-| K2 | A lock with no third-party package fails the dependency audit (P1) | A status of its own, not `pass`, used only when every manifest the profile knows about is empty | `docs/phase-12/PHASE.md` |
+| K1 | **Addressed in hardening H05, pending owner approval.** The Python profile does not support a `src` layout: import-linter and pytest put the target root on the path (P2, P3) | Accept only a `src/` folder inside the target; keep the block on modules that shadow a standard-library or installed one | `docs/phase-12/PHASE.md` |
+| K2 | **Addressed in hardening H06, pending owner approval** (status `nothing_to_audit`). A lock with no third-party package fails the dependency audit (P1) | A status of its own, not `pass`, used only when every manifest the profile knows about is empty | `docs/phase-12/PHASE.md` |
 | K3 | Golden tasks 1, 2, 6 and 7 have no baseline-versus-kit measurement | Headless sessions per arm, expected outcomes written first | `docs/phase-12/PHASE.md` |
 | K4 | No gate for an unbacked claim (golden task 12) | A gate that fails a performance or behaviour claim with no evidence record behind it | `docs/phase-12/PHASE.md` |
-| K5 | A copied settings file the consumer edits (for example `allowedDomains`) fails `--consumer-check` | Decide, with the owner, how a sanctioned local edit is recorded; no merge tool (DC-13) | `docs/phase-11/PHASE.md` |
+| K5 | **Addressed in hardening H07, pending owner approval** (added `allowedDomains` entries only). A copied settings file the consumer edits (for example `allowedDomains`) fails `--consumer-check` | Decide, with the owner, how a sanctioned local edit is recorded; no merge tool (DC-13) | `docs/phase-11/PHASE.md` |
 
 ## Deferred low-severity notes
 

@@ -55,6 +55,33 @@ def render(text, rev, owner):
                 .replace("OWNER/agentic-engineering-kit", f"{owner}/agentic-engineering-kit"))
 
 
+DOMAIN = re.compile(r"(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+")
+
+
+def added_domains(found, expected):
+    """The one edit a consumer may make to its copied settings (docs/09): more entries in the sandbox's
+    `allowedDomains`, for its package registries. Returns the added host names when that is the only
+    difference from the kit's copy, else None. A bare wildcard or anything that is not a host name is refused."""
+    try:
+        mine, kit = json.loads(found), json.loads(expected)
+        domains, base = mine["sandbox"]["network"]["allowedDomains"], kit["sandbox"]["network"]["allowedDomains"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not isinstance(domains, list) or domains[:len(base)] != base:
+        return None
+    added = domains[len(base):]
+    if not all(isinstance(d, str) and DOMAIN.fullmatch(d) for d in added) or len(set(added)) != len(added):
+        return None
+    mine["sandbox"]["network"]["allowedDomains"] = base
+    return added if mine == kit else None
+
+
+def with_domains(rendered, added):
+    settings = json.loads(rendered)
+    settings["sandbox"]["network"]["allowedDomains"] += added
+    return (json.dumps(settings, indent=2) + "\n").encode()
+
+
 def unsafe(target, rel):
     """A symlink anywhere on the way would let a copy or a removal land outside the target."""
     path = target
@@ -122,9 +149,15 @@ def install(target, rev, owner=None, kit=KIT, host=None):
         new = render(source.decode(), full, owner).encode()
         path, stamp = target / rel, stamps["copies"].get(rel)
         if stamp and path.exists() and sha256(path.read_bytes()) != stamp["copy_sha256"]:
-            lines.append(f"REPORT  {rel}: changed since it was copied; left for a human")
-            code = 1
-            continue
+            # The consumer's own allowed domains are carried to the new copy; any other change is a human's.
+            old = git_blob(kit, stamp["revision"], template) if rel in SETTINGS else None
+            added = added_domains(path.read_bytes(), render(old.decode(), stamp["revision"], owner)) if old else None
+            if not added:
+                lines.append(f"REPORT  {rel}: changed since it was copied; left for a human")
+                code = 1
+                continue
+            new = with_domains(new, added)
+            lines.append(f"KEPT    {rel}: the consumer's allowed domains {', '.join(added)}")
         if not stamp and path.exists():
             lines.append(f"REPORT  {rel}: exists and is not a kit copy; skipped")
             continue
@@ -143,7 +176,7 @@ def check(target, kit=KIT):
     """(code, lines): both channels name one revision, and each copy is byte for byte what the kit's
     template renders at that revision. The stamps are not trusted here: only their owner is used, and a
     changed owner changes the expected copies too, so it shows in review of `aek.copies.json`."""
-    problems = []
+    problems, notes = [], []
     manifest = (target / MANIFEST).read_text() if (target / MANIFEST).exists() else ""
     found = REVISION.findall(manifest)
     revision = found[0] if len(found) == 1 else None
@@ -166,11 +199,15 @@ def check(target, kit=KIT):
             problems.append(f"{rel}: missing or not a plain file")
         elif revision and source is None:
             problems.append(f"{rel}: {template} at {revision[:12]} is not in this kit checkout")
-        elif owner and source is not None and path.read_bytes() != render(source.decode(), revision, owner).encode():
-            problems.append(f"{rel}: not the kit's copy at {revision[:12]} (changed, or the consumer's own)")
+        elif owner and source is not None and path.read_bytes() != (kit_copy := render(source.decode(), revision, owner).encode()):
+            added = added_domains(path.read_bytes(), kit_copy) if rel in SETTINGS else None
+            if added:
+                notes.append(f"{rel} allows the consumer's own domains: {', '.join(added)}")
+            else:
+                problems.append(f"{rel}: not the kit's copy at {revision[:12]} (changed, or the consumer's own)")
     if problems:
         return 1, [f"FAIL    consumer: {p}" for p in problems]
-    return 0, [f"PASS    consumer: both channels name {revision}; no copy has drifted"]
+    return 0, [f"PASS    consumer: both channels name {revision}; no copy has drifted"] + [f"NOTE    consumer: {n}" for n in notes]
 
 
 def uninstall(target):

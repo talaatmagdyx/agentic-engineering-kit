@@ -1,6 +1,6 @@
 # Agentic Engineering Kit (AEK)
 
-> **Status:** Proposed specification, not a shipped product. **Version:** 0.1.0-design. **Updated:** 2026-11-17.
+> **Status:** beta. Phases 00 to 12 and the 0.2.0 hardening phases are built; the enforced adoption grade is unproven on any host (`docs/RELEASE-GATE.md`). **Version:** 0.2.0 (proposed, untagged). **Updated:** 2026-11-18.
 
 A portable, versioned **engineering harness** for research → approved design → tests → implementation → simplification → independent review → deterministic CI → human-governed delivery. AEK is a **development-time toolkit**, never an application runtime dependency.
 
@@ -52,12 +52,12 @@ Ticket → discovery (read-only) → verified design + ADR → HUMAN DESIGN APPR
   → branch protection → release approval
 ```
 
-## Quick start (once implemented)
+## Quick start
 
-1. Audit toolchain and third-party skills; pin their revisions.
-2. Select a language profile and pin one kit revision by commit SHA (`docs/09`).
-3. Add `AGENTS.md`, `CLAUDE.md`, `aek.yaml`, and CI policies to your consumer repository.
-4. Run `verify` for your profile when it is delivered.
+From a checkout of the kit (`docs/09` has the details and the limits):
+
+1. `uv run --locked python -I scripts/verify.py --preflight` — are the pinned scanners on `PATH`?
+2. `... verify.py --install <full kit SHA> --owner <kit owner> [--host github|bitbucket] --target <your repo>` — writes `aek.yaml`, the Claude settings and the CI stub.
+3. Add your own `AGENTS.md` and `CLAUDE.md`, and declare `adoption_grade` in `aek.yaml` yourself (`docs/09`, "Deciding the grade").
+4. `... verify.py --consumer-check --target <your repo>` and `... verify.py --profile python --target <your repo> --evidence evidence.json`.
 5. Validate with a disposable pilot repository before relying on any automation.
-
-**Important:** `verify` is a **proposed interface**, not an implemented command in this documentation package.
