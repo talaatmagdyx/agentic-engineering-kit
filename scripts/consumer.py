@@ -55,9 +55,9 @@ def render(text, rev, owner):
                 .replace("OWNER/agentic-engineering-kit", f"{owner}/agentic-engineering-kit"))
 
 
-# One exact host name: labels of letters, digits and inner hyphens, at least two, the last not all digits
-# (so no IP address). No wildcard: a registry is named host by host.
-DOMAIN = re.compile(r"(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\.(?!\d+$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
+# One exact host name: labels of letters, digits and inner hyphens, at least two, the last starting with a
+# letter. That refuses every numeric address form, 0x7f.0x1 included. No wildcard: a registry is named host by host.
+DOMAIN = re.compile(r"(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]([a-z0-9-]{0,61}[a-z0-9])?")
 
 
 def with_domains(rendered, added):
@@ -143,7 +143,8 @@ def install(target, rev, owner=None, kit=KIT, host=None):
         return 1, [f"BLOCKED the consumer is installed for {stamps['host']}; uninstall before installing for {host}"]
     stamps["host"] = host or stamps["host"]
     wanted = copies(stamps["host"])
-    owner = owner or stamps.get("owner")
+    recorded = stamps.get("owner")  # the owner the existing copies were rendered with
+    owner = owner or recorded
     if not owner or not OWNER.fullmatch(owner):
         return 1, ["BLOCKED --owner is needed on the first install (the kit's GitHub owner)"]
     blocked = [p for p in (unsafe(target, rel) for rel in [*wanted, STAMPS, MANIFEST]) if p]
@@ -155,6 +156,18 @@ def install(target, rev, owner=None, kit=KIT, host=None):
                for rel, source in sources.items() if source is None]
     if missing:
         return 1, missing
+    # So is every copy's own added domains, against the copy it was made from: a kit that does not accept
+    # them refuses the whole move.
+    carried = {}
+    for rel, template in wanted.items():
+        path, stamp = target / rel, stamps["copies"].get(rel)
+        old = git_blob(kit, stamp["revision"], template) if stamp and rel in SETTINGS and path.is_file() else None
+        if old is not None:
+            carried[rel] = added_domains(path.read_bytes(), render(old.decode(), stamp["revision"], recorded or owner).encode())
+    refused = [f"REPORT  {rel}: allows {', '.join(added)}, which the kit at {full[:12]} does not accept; remove them first; "
+               "nothing was changed" for rel, added in carried.items() if added and not carries_domains(kit, full)]
+    if refused:
+        return 1, refused
     lines, code = [], 0
     for rel, template in wanted.items():
         source = sources[rel]
@@ -163,13 +176,7 @@ def install(target, rev, owner=None, kit=KIT, host=None):
         if stamp and path.exists():
             # The consumer's own allowed domains are carried to the new copy on every install, judged from
             # the file itself against the copy it was made from; any other change is a human's.
-            old = git_blob(kit, stamp["revision"], template) if rel in SETTINGS else None
-            added = added_domains(path.read_bytes(), render(old.decode(), stamp["revision"], owner).encode()) if old else None
-            if added and not carries_domains(kit, full):
-                lines.append(f"REPORT  {rel}: allows {', '.join(added)}, which the kit at {full[:12]} does not accept; "
-                             "remove them first; left for a human")
-                code = 1
-                continue
+            added = carried.get(rel)
             if added:
                 new = with_domains(new, added)
                 lines.append(f"KEPT    {rel}: the consumer's allowed domains {', '.join(added)}")
@@ -251,18 +258,19 @@ def base_problems(target, base_ref, kit=KIT):
             return []
         return [d for d in found if isinstance(d, str)] if isinstance(found, list) else []
 
+    if at_base(MANIFEST) is None:
+        return []  # a first adoption: there is no base to compare with, and the grade check has already failed it
     problems = []
-    stamps = at_base(STAMPS)
-    if stamps is not None:
-        try:
-            before = json.loads(stamps).get("host")
-        except (ValueError, AttributeError):
-            before = None
-        before = before if isinstance(before, str) and before in CI else "github"
-        if load_stamps(target)["host"] != before:
-            problems.append(f"{STAMPS}: the host changed from {before}; that needs an uninstall and a human")
-    settings, rel = at_base(".claude/settings.json"), ".claude/settings.json"
-    if settings is not None and (target / rel).is_file():
+    # On an adopted base a missing or unreadable file allows nothing and names no host.
+    try:
+        before = json.loads(at_base(STAMPS) or b"{}").get("host")
+    except (ValueError, AttributeError):
+        before = None
+    before = before if isinstance(before, str) and before in CI else "github"
+    if load_stamps(target)["host"] != before:
+        problems.append(f"{STAMPS}: the host changed from {before}; that needs an uninstall and a human")
+    settings, rel = at_base(".claude/settings.json") or b"{}", ".claude/settings.json"
+    if (target / rel).is_file():
         new = sorted(set(domains((target / rel).read_bytes())) - set(domains(settings)))
         if new:
             problems.append(f"{rel}: allowed domains not on {base_ref}: {', '.join(new)}; a human approves them, "
