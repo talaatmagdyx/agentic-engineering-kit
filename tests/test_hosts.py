@@ -221,6 +221,15 @@ class AllowedDomains(unittest.TestCase):
                             for line in lines), lines)
         self.assertEqual({p: p.read_bytes() for p in self.target.rglob("*") if p.is_file()}, before)
 
+    def test_domains_taken_out_again_leave_a_copy_that_installs_and_rolls_back_cleanly(self):
+        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org"))
+        consumer.install(self.target, HEAD)  # the stamp now hashes the copy with the domain
+        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].remove("pypi.org"))
+        code, lines = consumer.install(self.target, BEFORE_HOSTS)
+        self.assertEqual(code, 0, lines)
+        self.assertIn(f"WROTE   {SETTINGS} at {BEFORE_HOSTS[:12]}", lines)
+        self.assertEqual(consumer.check(self.target)[0], 0)
+
     def test_a_new_owner_does_not_drop_the_added_domains(self):
         self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org"))
         consumer.install(self.target, HEAD)
