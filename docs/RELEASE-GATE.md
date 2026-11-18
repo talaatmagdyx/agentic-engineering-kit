@@ -6,7 +6,7 @@ Written 2026-11-18 at the end of Phase 12. Phases 01 to 12 are built; each phase
 
 | # | Item | What the owner does | Then | From |
 |---|---|---|---|---|
-| O1 | Real Context7 query (B05-2) | Sign in to the Context7 plugin through `/mcp` | One non-secret query through the `context7-research` skill; its ledger goes under `docs/research/` | `docs/phase-05/PHASE.md` |
+| O1 | Real Context7 query (B05-2) | **Done 2026-11-18**: connected through the claude.ai Context7 connector (the same hosted server as the plugin, not the pinned plugin) | Ledger: `docs/research/ruff-per-file-ignores-context7.md`, three claims verified at Ruff 0.17.3, no discrepancy | `docs/phase-05/PHASE.md` |
 | O2 | VS Code dev container | Open `templates/devcontainer/` through VS Code or the dev container CLI | Inside it: `SSH_AUTH_SOCK`, `git config --get credential.helper`, `git push --dry-run`; settles U9 | `docs/phase-04/REVIEW.md` |
 | O3 | Plugin install from the marketplace | In a throwaway project, copy `templates/claude-settings.json` with the real owner and a full SHA as `ref`, start Claude Code | Confirm the `aek` skills and roles load; the Claude channel is so far compared as data only (Phase 11) | `docs/phase-04/REVIEW.md`, `docs/phase-11/PHASE.md` |
 | O4 | User-level R2 isolation (Phase 09) | Run `claude setup-token` | Re-run the R2 fixture with user-level hooks and plugins planted; until then Medium-risk work stays on interim R3 | `docs/phase-09/REVIEW.md` |
