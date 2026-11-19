@@ -1,0 +1,25 @@
+# Copy to the repository root as CODEOWNERS and replace the team names. Owners must be people, never the
+# agent's identity. The last matching line wins, so the protected groups come after the default.
+*                         @your-org/engineers
+
+# CI configuration
+/.github/                 @your-org/maintainers
+/bitbucket-pipelines.yml  @your-org/maintainers
+
+# Policy
+/.claude/                 @your-org/maintainers
+/.mcp.json                @your-org/maintainers
+/AGENTS.md                @your-org/maintainers
+/CLAUDE.md                @your-org/maintainers
+/CODEOWNERS               @your-org/maintainers
+/aek.yaml                 @your-org/maintainers
+/aek.copies.json          @your-org/maintainers
+
+# Gate definitions
+pyproject.toml            @your-org/maintainers
+uv.lock                   @your-org/maintainers
+ruff.toml                 @your-org/maintainers
+pyrightconfig.json        @your-org/maintainers
+.importlinter             @your-org/maintainers
+conftest.py               @your-org/maintainers
+.gitignore                @your-org/maintainers

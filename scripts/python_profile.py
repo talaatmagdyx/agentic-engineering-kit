@@ -205,8 +205,10 @@ def shadowed(target, tools_project, imports):
     # Every form Python imports a module from: source, bytecode with no source, extension modules, packages.
     suffixes = tuple(importlib.machinery.all_suffixes())
     # Every folder a gate puts on the import path: the target, and its `src/` in a src layout.
+    # A folder without `__init__.py` is a namespace portion, which never wins over an installed regular
+    # module, so a stray `venv/`, `site/` or `types/` folder shadows nothing.
     mine = {entry.name.split(".")[0] for folder in {target, imports} for entry in folder.iterdir()
-            if entry.name.endswith(suffixes) or entry.is_dir()}
+            if entry.name.endswith(suffixes) or is_package(entry)}
     return sorted((mine & installed) - {"__pycache__", ""})
 
 

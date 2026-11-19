@@ -1,6 +1,6 @@
 # Phase 05 — Context7 research skill
 
-- **Status:** in progress. Started 2026-11-17 on the owner's instruction "Yes"; risk acceptances and decisions confirmed the same day (see "Owner decisions").
+- **Status:** closed (`docs/phase-05/REVIEW.md`); this line read "in progress" until 2026-11-20. Started 2026-11-17 on the owner's instruction "Yes"; risk acceptances and decisions confirmed the same day (see "Owner decisions").
 - **Branch:** `phase-05-context7`, from `main` at `0dcc2ae`.
 - **Repository grade:** advisory (`aek.yaml`). The owner's own account is used; the agent identity is still deferred.
 

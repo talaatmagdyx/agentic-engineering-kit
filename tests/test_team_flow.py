@@ -87,6 +87,21 @@ class TeamFlow(unittest.TestCase):
         (tasks / "T-7" / "STATE.json").write_text(state("T-7", "draft"))
         self.assertEqual(hook(tasks / "T-7" / "TASK.md", "# again\n").returncode, 2)  # opened: now gated like any task
 
+    def test_an_mcp_file_writer_is_gated_like_the_built_in_tools(self):
+        commit(self.repo, {**dossier("T-2"), "docs/tasks/CURRENT": "T-2\n"})
+
+        def mcp(tool, **tool_input):
+            event = {"tool_name": tool, "tool_input": tool_input, "cwd": str(self.repo)}
+            return subprocess.run([sys.executable, "-I", str(HOOK)], input=json.dumps(event), capture_output=True, text=True).returncode
+
+        self.assertEqual(mcp("mcp__files__write_file", path=str(self.repo / "app.py"), content="x"), 2)
+        self.assertEqual(mcp("mcp__files__edit_block", file_path="app.py", old_string="a", new_string="b"), 2)  # relative to cwd
+        self.assertEqual(mcp("mcp__files__move_file", source="notes.md", destination=str(self.repo / "app.py")), 2)
+        self.assertEqual(mcp("mcp__files__write_file", path=str(self.repo / "docs/tasks/T-2/DESIGN.md"), content="x"), 0)
+        self.assertEqual(mcp("mcp__files__write_file", path=str(self.repo / "docs/tasks/T-2/STATE.json"), content="{}"), 2)
+        self.assertEqual(mcp("mcp__files__read_file", path=str(self.repo / "app.py")), 0)
+        self.assertEqual(mcp("mcp__search__query", query="update the docs"), 0)
+
     def test_ci_finds_the_task_from_the_hosts_branch_variable(self):
         commit(self.repo, {**dossier("T-1"), **dossier("T-2"), "docs/tasks/CURRENT": "T-1\n"})
         with mock.patch.dict(os.environ, {"GITHUB_HEAD_REF": "T-2-add-login"}):
@@ -156,6 +171,11 @@ class TeamFlow(unittest.TestCase):
             approves = review.ledger(OUTPUT, self.base, head, "R2", 2, "reviewer", "T-3")
             commit(self.repo, {"docs/tasks/T-3/FINDINGS-R2-2.json": json.dumps(approves)})
             self.assertEqual(ci_checks.task_problems(self.repo, "T-3", "main"), [])
+            same_session = {**approves, "level": "R1", "round": 3}
+            commit(self.repo, {"docs/tasks/T-3/FINDINGS-R1-3.json": json.dumps(same_session)})
+            self.assertIn("needs R2 or higher", ci_checks.task_problems(self.repo, "T-3", "main")[0])
+            git(self.repo, "rm", "-q", "docs/tasks/T-3/FINDINGS-R1-3.json")
+            git(self.repo, *IDENT, "commit", "-qm", "drop it")
             # A merged task's ledger, long stale, arrives from main: that task's business, not this one's.
             git(self.repo, "checkout", "-q", "main")
             commit(self.repo, {"docs/tasks/T-0/FINDINGS.json": json.dumps({**approves, "task_id": "T-0"})})

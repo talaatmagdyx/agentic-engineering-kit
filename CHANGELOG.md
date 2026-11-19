@@ -12,6 +12,8 @@ Fixes for the six blockers of the 2026-11-19 team-readiness review. Not yet run 
 - **Project dependencies.** A `project sync` step installs the project's locked dependencies for the type check, import contracts and tests. A failed gate prints the tool's output.
 - **Install.** Writes starter `AGENTS.md`, `CLAUDE.md` and a `README.md` in `docs/tasks`; exits 1 when an existing `.claude/settings.json` blocks it. New `task-flow` skill; the plugin manifest is 0.6.0.
 
+- **Follow-ups (branch `team-readiness-followups`).** The GitHub stub passes `AEK_KIT_TOKEN` for a private kit. A `CODEOWNERS` under `docs` is High. The design gate also judges MCP tools that look like file writers. A folder without `__init__.py` no longer counts as shadowing. CI refuses an R1 review for a Medium or higher task. `--uninstall` keeps the human's lines in `aek.yaml`. New `docs/16-team-runbook.md` and `templates/consumer/CODEOWNERS`; stale statements corrected.
+
 ## 0.2.0 — proposed, not tagged (2026-11-18)
 
 Hardening after the first consumer adoption. Audit and plan: `docs/hardening/K01-AUDIT.md`; evidence and what is not yet proven: `docs/hardening/RELEASE-PROPOSAL.md`. The kit stays beta. The plugin manifest is 0.5.0: its version only ever goes up, and it was 0.4.0.

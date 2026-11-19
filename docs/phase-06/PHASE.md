@@ -1,6 +1,6 @@
 # Phase 06 — Plan, design and ADR workflow
 
-- **Status:** in progress. Started 2026-11-17 on the owner's instruction "Approve"; decisions and risk acceptances confirmed the same day (see "Owner decisions").
+- **Status:** closed (`docs/phase-06/REVIEW.md`); this line read "in progress" until 2026-11-20. Started 2026-11-17 on the owner's instruction "Approve"; decisions and risk acceptances confirmed the same day (see "Owner decisions").
 - **Branch:** `phase-06-design-workflow`, from `main` at `2eac874`.
 - **Repository grade:** advisory (`aek.yaml`). The owner's own account is used; the agent identity (B02-8) is still deferred, so the owner pushes.
 

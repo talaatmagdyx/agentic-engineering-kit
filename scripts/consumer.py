@@ -338,8 +338,18 @@ def uninstall(target):
         for parent in path.relative_to(target).parents:
             if parent != pathlib.Path(".") and (target / parent).is_dir() and not any((target / parent).iterdir()):
                 (target / parent).rmdir()
-    for rel in (STAMPS, MANIFEST):
-        if (target / rel).exists():
-            (target / rel).unlink()
-            lines.append(f"REMOVED {rel}")
+    if (target / STAMPS).exists():
+        (target / STAMPS).unlink()
+        lines.append(f"REMOVED {STAMPS}")
+    manifest = target / MANIFEST
+    if manifest.exists():
+        # Only the lines the install wrote go; the grade a human declared, and anything else, stays.
+        kept = [line for line in manifest.read_text().splitlines()
+                if not re.match(r"aek_revision:|profile:|# adoption_grade: enforced \| advisory, declared by a human", line)]
+        if any(line.strip() for line in kept):
+            manifest.write_text("\n".join(kept) + "\n")
+            lines.append(f"KEPT    {MANIFEST}: the lines the install did not write")
+        else:
+            manifest.unlink()
+            lines.append(f"REMOVED {MANIFEST}")
     return code, lines

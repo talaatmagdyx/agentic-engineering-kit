@@ -36,6 +36,7 @@
       "Edit(/AGENTS.md)",
       "Edit(/CLAUDE.md)",
       "Edit(/CODEOWNERS)",
+      "Edit(/docs/CODEOWNERS)",
       "Edit(/aek.yaml)",
       "Edit(/aek.copies.json)",
       "Edit(~/.claude/**)",
@@ -77,6 +78,7 @@
         "./AGENTS.md",
         "./CLAUDE.md",
         "./CODEOWNERS",
+        "./docs/CODEOWNERS",
         "./aek.yaml",
         "./aek.copies.json",
         "~/.claude"

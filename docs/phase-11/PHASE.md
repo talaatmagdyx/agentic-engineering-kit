@@ -1,6 +1,6 @@
 # Phase 11 — Consumer bootstrap, pin and rollback
 
-- **Status:** in progress. Started 2026-11-18 under the owner's standing decision for Phases 08 to 12 (`docs/phase-08/PHASE.md`, "Owner decisions"), and the owner's "Apply all phases" (2026-11-18).
+- **Status:** closed (`docs/phase-11/REVIEW.md`); this line read "in progress" until 2026-11-20. Started 2026-11-18 under the owner's standing decision for Phases 08 to 12 (`docs/phase-08/PHASE.md`, "Owner decisions"), and the owner's "Apply all phases" (2026-11-18).
 - **Branch:** `phase-11-consumer`, from `main` at `3153ca9`.
 - **Design:** ADR-009 (one pinned revision, two channels) and `docs/09`, "Adoption model".
 

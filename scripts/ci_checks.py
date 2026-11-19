@@ -205,6 +205,11 @@ def task_problems(repo, task, base_ref):
         latest = max(rounds, key=lambda written: written["round"])
         if latest["verdict"] != "approve" and "escalation" not in latest:
             problems.append(f"review round {latest['round']} requests changes: fix the findings and review again")
+        # R1 is a subagent of the author's own session; from medium up the review is a separate process
+        # (R2). R3's human half is the approval on the pull request, which no ledger can show (docs/08).
+        declared = declared_class(repo, "HEAD", task) or "medium"
+        if latest["level"] == "R1" and declared != "low":
+            problems.append(f"the latest review is R1, and a {declared} task needs R2 or higher (docs/08, Review levels)")
     return problems
 
 

@@ -1,0 +1,83 @@
+# 16 — Team runbook
+
+For a team that has installed the kit (`docs/09`). What each person does, day to day, and what to do when something stops you. The kit is beta and advisory grade on most plans: where this page says CI "fails", that blocks a merge only where the host makes the check required.
+
+## Words used here
+
+| Word | Meaning |
+|---|---|
+| Task | One change, with a folder `docs/tasks/<ID>/` holding its `TASK.md` and `STATE.json` |
+| Design gate | The hook that stops the agent editing outside the task folder until the design is approved |
+| Gates | The checks `verify.py --profile python` runs: lint, format, types, secrets, dependency audit, static analysis, import contracts, tests |
+| Ledger | A review's result, `FINDINGS-<level>-<round>.json` in the task folder |
+| Risk class | `low`, `medium`, `high` or `critical`, declared in `TASK.md`; CI computes a floor from the paths changed |
+| L1, L2, L3 | How strongly a rule holds: an instruction to the agent, a local check that can be bypassed, a rule the code host enforces |
+| R1, R2, R3 | Review levels: a subagent in the same session, a separate headless reviewer, R2 plus a human on the pull request |
+| Adoption grade | `enforced` or `advisory` in `aek.yaml`: whether the host enforces the rules or only reports |
+
+## Who does what
+
+Fill this in once, in the repository's `AGENTS.md`. One person may hold several roles; the author of a change never approves its merge.
+
+| Role | Does | Typically |
+|---|---|---|
+| Engineer | Directs the agent, opens the task, answers its questions, approves the push | Everyone |
+| Design approver | Reads `DESIGN.md` and records `design_approved` in `STATE.json` | Tech lead or a second engineer |
+| Merge approver | Reviews and approves the pull request | Anyone but the author |
+| Maintainer | Owns CI, policy and gate-definition files (`templates/consumer/CODEOWNERS`), upgrades the kit, declares the grade | One or two people |
+| Security owner | Records a `risk_accepted` approval for a High or Critical task on an advisory repository | Named person |
+
+Task IDs are ticket keys from your tracker, so two engineers cannot pick the same one.
+
+## A normal day
+
+1. Create a branch named after the ticket: `PROJ-12-add-login`.
+2. Ask the agent to start the task. It creates the task folder under `docs/tasks`, researches, and writes `DESIGN.md`. It cannot edit code yet.
+3. The design approver reads the design and adds the approval to `STATE.json` in an editor (the format is in the `README.md` the install wrote in `docs/tasks`). Commit it.
+4. The agent implements test-first, runs the gates, simplifies, and runs the independent review. For a Medium or higher task the review is R2: `verify.py --review-r2 BASE HEAD --task <ID> --round <n> --target . --ledger docs/tasks/<ID>/FINDINGS-R2-<n>.json`.
+5. The agent asks before pushing. Say yes, and it opens a draft pull request.
+6. CI runs. A merge approver reviews and merges.
+
+## What class is my change
+
+| I am changing | Floor |
+|---|---|
+| Only files under `docs/` and other documentation | Low: no task needed |
+| Application code and tests | Medium |
+| `pyproject.toml`, `uv.lock`, `conftest.py`, `ruff.toml`, `.importlinter`, `.gitignore`, stubs | High |
+| `.github/`, `.claude/`, `AGENTS.md`, `CLAUDE.md`, `CODEOWNERS`, `aek.yaml` | High |
+
+Adding a dependency is therefore a High task. On an advisory repository a High task needs a `risk_accepted` approval from the security owner and a human reviewer on the pull request. Keep such changes in their own small task.
+
+## When something stops you
+
+| What you see | What it means | What to do |
+|---|---|---|
+| `no active task: name the branch after its task folder` | The branch does not contain a task ID, or the task folder does not exist | Rename the branch, or open the task |
+| `<ID> is not between design_approved and merged` | The design is not approved yet, or the task is finished | Get the approval recorded, or open a new task |
+| `approval entries in STATE.json are written by a human` | The agent tried to approve its own design | A person edits the file |
+| A gate prints `FAIL` | The tool found a problem; its output is printed under the line | Fix and run again |
+| A gate prints `BLOCKED` | The gate could not run: a tool is missing or the wrong version, there is no `uv.lock`, or `.importlinter` has no contract | Run `verify.py --preflight`; add the missing file. Blocked is never a pass |
+| `project sync` fails | The project's dependencies could not be installed | Check the network (the agent's sandbox allows only the hosts in `.claude/settings.json`; a maintainer may add `pypi.org` and `files.pythonhosted.org`) and that the project supports the kit's Python version |
+| CI: `risk floor high ... the task declares medium` | The change touches a High path | Raise the class in `TASK.md`, or move that part to its own task |
+| CI: `has no recorded design approval` | Code changed before the approval was committed | The design approver records it |
+| CI: `has no review ledger` or `requests changes` | No review, or the latest round did not approve | Run the review; fix every blocker and high finding; review again as the next round |
+| CI: `stale: files other than this task's ledgers changed` | Code changed after the review | Run another review round |
+| CI: `reviewed_sha ... is not HEAD or an ancestor of it` | The branch was rebased after the review | Review again. Merge the base in instead of rebasing |
+| Round 3 still does not approve | Reviewer and author disagree | A person decides and writes the decision as `"escalation": "<who decided what, and why>"` in that round's ledger |
+| The hook itself fails on every edit | `python3` is missing, or the plugin is broken | Install Python 3; a maintainer checks the plugin. Do not disable hooks |
+
+## Maintainer tasks
+
+- **Upgrade or roll back the kit:** fetch the new commit in your kit checkout, then `verify.py --install <new SHA> --target <repo>` and commit the result in a pull request of its own. Never edit the SHA by hand. That pull request is checked by the old revision and may fail its own check once; a second maintainer reviews it. Afterwards each engineer updates their kit checkout and restarts Claude Code.
+- **Existing `.claude/settings.json`:** the kit owns that file. Move your own rules to `.claude/settings.local.json` before installing.
+- **Private kit:** add a repository secret `AEK_KIT_TOKEN` holding a read-only token for the kit repository.
+- **Uninstall:** `verify.py --uninstall --target <repo>`. It removes the kit's copies and its lines in `aek.yaml`; `AGENTS.md`, `CLAUDE.md`, `docs/tasks/` and a settings file you changed stay.
+- **Code owners:** copy `templates/consumer/CODEOWNERS` to the repository root and name real teams.
+
+## Limits to know
+
+- The design gate is local and best effort (L2): a shell write, a local settings file, or an MCP tool the hook does not recognise gets past it. The human approval on the pull request is the control.
+- CI checks that a design approval and an approving review are recorded, not that they are genuine: anyone who can commit can write them.
+- Only a Python profile exists. A repository with no Python files has its code gates blocked.
+- Open items are in `docs/RELEASE-GATE.md`.

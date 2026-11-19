@@ -13,7 +13,7 @@
 | Secrets/security scanning | Yes | Yes | Security |
 | Dependency audit / license check | Yes | Yes | Security |
 | Code Simplifier & re-tests | Yes | Not checked: the parity gate runs locally only (L1 in CI) | Code |
-| Design approval and independent review | Yes | For a change above the documentation floor: the task's `STATE.json` is valid and records `design_approved`, and its latest ledger approves or carries a human escalation, is schema-valid and bound to the reviewed SHA. The ledger's level is not compared with the risk class | Fresh reviewer |
+| Design approval and independent review | Yes | For a change above the documentation floor: the task's `STATE.json` is valid and records `design_approved`, and its latest ledger approves or carries a human escalation, is schema-valid and bound to the reviewed SHA. An R1 ledger is refused for a Medium or higher task; R3's human half is the pull-request approval | Fresh reviewer |
 | Performance regression | Hot paths | Risk based | Performance |
 | Human approval | No substitute | Protected rule | Human |
 

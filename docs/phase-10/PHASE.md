@@ -1,6 +1,6 @@
 # Phase 10 — Security policy and CI host enforcement
 
-- **Status:** in progress. Started 2026-11-18 under the owner's standing decision for Phases 08 to 12 (`docs/phase-08/PHASE.md`, "Owner decisions").
+- **Status:** closed (`docs/phase-10/REVIEW.md`); this line read "in progress" until 2026-11-20. Started 2026-11-18 under the owner's standing decision for Phases 08 to 12 (`docs/phase-08/PHASE.md`, "Owner decisions").
 - **Branch:** `phase-10-ci`, from `main` at `32bcd35`.
 - **Repository grade:** advisory (`aek.yaml`): GitHub Free, private, so no branch protection or rulesets.
 

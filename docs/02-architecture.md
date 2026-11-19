@@ -73,7 +73,7 @@ agentic-engineering-kit/
   docs/ architecture/ decisions/ evaluations/
   skills/<skill>/SKILL.md
   agents/<role>.md
-  profiles/{python,go,ruby,typescript}/
+  profiles/python/            (go, ruby and typescript are planned, not built)
   templates/{requirements,design,adr,task,review,pr}/
   adapters/{claude,codex,github,bitbucket}/
   policies/{permissions,architecture,security,quality}/
@@ -86,7 +86,7 @@ agentic-engineering-kit/
 
 The docs package contains illustrative artifacts, not the entire implemented structure.
 
-`skills/` and `agents/` at the root follow the Claude Code plugin layout, so the same tree is both the portable core and the Claude delivery channel. A consumer pins one kit revision and receives it through a CI channel and a plugin channel (`docs/09`). The three illustrative role files currently live in `.claude/agents/`; they move to `agents/` when the plugin is built in Phase 04.
+`skills/` and `agents/` at the root follow the Claude Code plugin layout, so the same tree is both the portable core and the Claude delivery channel. A consumer pins one kit revision and receives it through a CI channel and a plugin channel (`docs/09`). The five role files live in `.claude/agents/`, and the plugin manifest lists them from there.
 
 ## Extension interfaces
 
@@ -119,6 +119,10 @@ ADR-001 to ADR-007 were checked against primary sources in Phase 00 (`docs/phase
 | [009](decisions/ADR-009-pinned-revision-two-channels.md) | One pinned kit revision, two delivery channels | accepted | New |
 | [010](decisions/ADR-010-simplifier-engine.md) | The kit skill is the simplifier requirement | accepted | New |
 | [011](decisions/ADR-011-review-independence.md) | Review independence levels; human approval is the proof | accepted | New |
+| [012](decisions/ADR-012-approval-tokens.md) | Where each approval token is recorded, and what enforces it | accepted | Added after Phase 00 |
+| [013](decisions/ADR-013-performance-reviewer-is-read-only.md) | The Performance Reviewer is read-only | proposed, pending owner approval | Added after Phase 00 |
+| [014](decisions/ADR-014-kit-native-tdd-and-requirements-skills.md) | TDD and requirements skills are written in the kit | proposed, pending owner approval | Added after Phase 00 |
+| [015](decisions/ADR-015-hardening-0.2.0-contracts.md) | Four contracts added in 0.2.0 | proposed, pending owner approval | Added after Phase 00 |
 
 ## Key failure model
 
