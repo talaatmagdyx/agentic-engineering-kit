@@ -2,7 +2,7 @@
 
 - State: draft
 - Owner: TBD
-- Risk: low | medium | high | critical
+- Risk: TBD
 - Repository / base SHA: TBD
 - Business value: TBD
 - Problem and non-goals: TBD

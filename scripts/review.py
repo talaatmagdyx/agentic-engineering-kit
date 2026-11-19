@@ -150,8 +150,10 @@ def run_r2(repo, base, head, ledger_file, task_id=None, round_=1, command=None):
     return 0
 
 
-def ledger_problems(repo, written):
-    """Why CI must not accept this ledger, or an empty list."""
+def ledger_problems(repo, written, base=None):
+    """Why CI must not accept this ledger, or an empty list. With `base` (the pull request's base branch),
+    only the pull request's own commits after the review count as later changes: what landed on the base
+    meanwhile is not this task's doing, while a merge's hand edits still show (--remerge-diff)."""
     try:
         jsonschema.validate(written, SCHEMA)
     except jsonschema.ValidationError as error:
@@ -163,12 +165,16 @@ def ledger_problems(repo, written):
     elif subprocess.run(["git", *NO_HOOKS, "-C", str(repo), "merge-base", "--is-ancestor", reviewed, head]).returncode:
         problems.append(f"reviewed_sha {reviewed[:12]} is not HEAD or an ancestor of it")
     else:
-        # Only this task's own ledgers and evidence may change after the review: not its TASK.md, DESIGN.md or
-        # STATE.json, not CURRENT, not another task.
+        # Only this task's own ledgers, evidence and STATE.json may change after the review: the state moves
+        # on after a review by design (docs/05), and its approvals are a human's. Not its TASK.md or DESIGN.md,
+        # not CURRENT, not another task.
         task = written.get("task_id")
-        allowed = re.compile(rf"^{re.escape(DOSSIERS)}{re.escape(task)}/(FINDINGS|EVIDENCE)[^/]*\.json$") if task else None
-        later = [p for p in (git(repo, "diff-tree", "-r", "--name-only", "--no-renames", reviewed, head) or "").splitlines()
-                 if not (allowed and allowed.match(p))]
+        allowed = re.compile(rf"^{re.escape(DOSSIERS)}{re.escape(task)}/((FINDINGS|EVIDENCE)[^/]*|STATE)\.json$") if task else None
+        if base:
+            names = git(repo, "log", "--format=", "--name-only", "-z", "--remerge-diff", "--no-renames", head, f"^{reviewed}", f"^{base}")
+        else:
+            names = git(repo, "diff-tree", "-r", "-z", "--name-only", "--no-renames", reviewed, head)
+        later = sorted({p.strip() for p in (names or "").split("\0") if p.strip() and not (allowed and allowed.match(p.strip()))})
         if later:
             problems.append(f"stale: files other than this task's ledgers changed after the reviewed commit: {', '.join(later[:5])}")
     open_serious = [f["finding_id"] for f in written["findings"]
@@ -180,13 +186,13 @@ def ledger_problems(repo, written):
     return problems
 
 
-def check_ledger(repo, ledger_file):
+def check_ledger(repo, ledger_file, base=None):
     try:
         written = json.loads(ledger_file.read_text())
     except (OSError, ValueError) as error:
         problems = [f"cannot read the ledger ({error.__class__.__name__})"]
     else:
-        problems = ledger_problems(repo, written)
+        problems = ledger_problems(repo, written, base)
     for problem in problems:
         print(f"  {problem}")
     print(f"{'FAIL' if problems else 'PASS'} ledger {ledger_file.name}")

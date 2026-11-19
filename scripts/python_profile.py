@@ -134,14 +134,23 @@ def import_root(target):
     return target, ""
 
 
-def gates(target, tools_project, lock_root, files, sources, no_baseline, imports):
+def gates(target, tools_project, lock_root, files, sources, no_baseline, imports, project_env=None):
     """(gate name, tool, argv, locked, loads_target) in run order. A locked gate's program must come
     from the tools project's locked environment, never from elsewhere on PATH. A gate that loads
     modules from the target runs last and is refused when the target shadows an installed module."""
     # The lock that governs the target: its own, or the nearest one above it inside its repository.
     folders = [d for d in (target, *target.parents) if d == lock_root or lock_root in d.parents]
     lock = next((d / "uv.lock" for d in folders if (d / "uv.lock").is_file()), target / "uv.lock")
-    return [
+    # A project with third-party dependencies gets them installed, exactly as its lock pins them, into an
+    # environment outside the project built on the tools' interpreter; the three gates that import the
+    # project's code then see its own packages at its own versions (`run` puts them on PYTHONPATH). The
+    # project itself is not installed, so its build backend does not run here.
+    # ponytail: the project must support the tools' Python version; per-project interpreters when one does not.
+    needs_env = (project_env and lock.is_file() and (lock.parent / "pyproject.toml").is_file()
+                 and lock.parent.resolve() not in (tools_project, KIT) and not nothing_to_audit(lock, target))
+    project_sync = [("project sync", "uv", ["uv", "sync", "--locked", "--no-install-project", "--project", str(lock.parent),
+                                            "--python", str(tools_project / ".venv" / "bin" / "python")], False, False)]
+    listed = [
         ("locked sync", "uv", ["uv", "sync", "--locked", "--project", str(tools_project)], False, False),
         ("lint", "ruff", ["ruff", "check", "--no-cache", "--no-force-exclude", *files], True, False),
         ("format", "ruff", ["ruff", "format", "--check", "--no-cache", "--no-force-exclude", *files], True, False),
@@ -168,6 +177,18 @@ def gates(target, tools_project, lock_root, files, sources, no_baseline, imports
         ("tests", "pytest",
          ["pytest", "-q", "-p", "no:cacheprovider", "--rootdir", str(target), "-o", f"pythonpath={imports}"], True, True),
     ]
+    return listed[:3] + project_sync + listed[3:] if needs_env else listed
+
+
+# The gates that import the project's code, and so need the project's own packages.
+NEEDS_PROJECT = ("basedpyright", "import-linter", "pytest")
+
+
+def tail(output, folders, limit=60):
+    """The end of a tool's output for the terminal, with local paths replaced as in the evidence."""
+    lines = [line for line in output.decode(errors="replace").splitlines() if line.strip()]
+    hidden = [f"    ... {len(lines) - limit} earlier lines not shown"] if len(lines) > limit else []
+    return "\n".join(hidden + [f"    {redact(line, *folders)}" for line in lines[-limit:]])
 
 
 def contracts_file(target):
@@ -302,12 +323,23 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
     root = pathlib.Path(top) if top else target
     scratch = tempfile.TemporaryDirectory()
     no_baseline = str(pathlib.Path(scratch.name) / "baseline.json")
-    for name, tool, argv, locked, loads_target in gates(target, tools_project, root, files, sources, no_baseline, imports):
+    project_env = pathlib.Path(scratch.name) / "project-env"
+    synced = None  # the project sync's status, once it has run
+    for name, tool, argv, locked, loads_target in gates(target, tools_project, root, files, sources, no_baseline, imports, project_env):
         program = str(bin_dir / argv[0]) if locked else shutil.which(argv[0]) or ""
         started = now()
         exit_code = digest = None
+        shown_output = ""
+        gate_env = env
+        if name == "project sync":
+            gate_env = {**env, "UV_PROJECT_ENVIRONMENT": str(project_env)}
+        elif tool in NEEDS_PROJECT and synced == "pass":
+            sites = [str(site) for site in (project_env / "lib").glob("python*/site-packages")]
+            gate_env = {**env, "PYTHONPATH": os.pathsep.join(sites)}
         if locked and records[0]["status"] != "pass":
             status, note = "blocked", "the locked sync failed, so the environment is not trusted"
+        elif tool in NEEDS_PROJECT and synced not in (None, "pass"):
+            status, note = "blocked", "the project's own dependencies could not be installed (project sync), so its code cannot be imported"
         elif locked and not sources:
             status, note = "blocked", "the target has no Python files, so there is nothing to check"
         elif tool == "basedpyright" and stubs:
@@ -327,10 +359,12 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
         else:
             # Gitleaks reads the stream from a folder outside the target, so no target config applies.
             cwd = scratch.name if tool == "gitleaks" else imports if tool == "import-linter" else target
-            result = subprocess.run([program, *argv[1:]], cwd=cwd, env=env,
+            result = subprocess.run([program, *argv[1:]], cwd=cwd, env=gate_env,
                                     capture_output=True, input=stream if tool == "gitleaks" else None)
             output = result.stdout + result.stderr
             status = "pass" if result.returncode == 0 else "fail"
+            # The evidence keeps a hash and one line; whoever has to fix the failure needs the tool's own words.
+            shown_output = "" if status == "pass" else tail(output, folders)
             exit_code, digest = result.returncode, hashlib.sha256(output).hexdigest()
             lines = [line for line in output.decode(errors="replace").splitlines() if line.strip()]
             note = "" if status == "pass" or not lines else redact(lines[-1], *folders)[:200]
@@ -363,7 +397,12 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
                         "exit_code": exit_code, "started_at": started.isoformat(timespec="milliseconds"),
                         "completed_at": completed.isoformat(timespec="milliseconds"),
                         "artifact_sha256": digest, "status": status, "notes": note})
-        print(f"{status.upper():7} {name} ({(completed - started).total_seconds():.1f}s)")
+        if name == "project sync":
+            synced = status
+        print(f"{status.upper():7} {name} ({(completed - started).total_seconds():.1f}s)"
+              + (f": {note}" if note and status not in OK else ""))
+        if shown_output:
+            print(shown_output)
     scratch.cleanup()
     evidence = {"schema_version": 1, "records": records}
     jsonschema.validate(evidence, json.loads(SCHEMA.read_text()))

@@ -25,6 +25,23 @@ Written 2026-11-18 at the end of Phase 12. Phases 01 to 12 are built; each phase
 | K4 | No gate for an unbacked claim (golden task 12) | A gate that fails a performance or behaviour claim with no evidence record behind it | `docs/phase-12/PHASE.md` |
 | K5 | **Addressed in hardening H07, pending owner approval** (added `allowedDomains` entries only). A copied settings file the consumer edits (for example `allowedDomains`) fails `--consumer-check` | Decide, with the owner, how a sanctioned local edit is recorded; no merge tool (DC-13) | `docs/phase-11/PHASE.md` |
 
+## Team-readiness review (2026-11-19)
+
+A hands-on adoption test and three independent reviews found six blockers for team use, fixed on branch `team-readiness-blockers` (CHANGELOG, "Unreleased"). The fixes are tested on fixtures and a scratch consumer only. Still open from that review:
+
+| # | Item | Note |
+|---|---|---|
+| T1 | A private kit cannot be checked out by the GitHub stub | No `token:` input, and adding one is a refused edit |
+| T2 | A `CODEOWNERS` file under `docs` is classed low by the risk floor, and the settings deny only the root `CODEOWNERS` | Fail-open |
+| T3 | File-writing MCP tools are not matched by the design gate or the `Edit(...)` denies | Inferred from the matcher, not tested live |
+| T4 | Root folders named like installed modules (`venv`, `site`, `types`) block the loading gates | A folder without `__init__.py` shadows nothing |
+| T5 | CI does not compare a ledger's review level with the risk class, nor check simplifier evidence | `docs/08` now says so |
+| T6 | No runbook for daily use, no role-to-person mapping, no `CODEOWNERS` template, no glossary | Docs |
+| T7 | Stale statements in top-level docs (`SECURITY.md`, `docs/02`, seven `PHASE.md` status lines, unbuilt profiles in `docs/06`) | Docs |
+| T8 | `--uninstall` removes the whole `aek.yaml`, including the human-written grade | |
+| T9 | The project sync needs the project to support the tools' Python version, and network or a warm uv cache | Sandbox `allowedDomains` holds only GitHub hosts |
+| T10 | A pilot with two engineers on one real repository | Before any wider rollout |
+
 ## Deferred low-severity notes
 
 Each phase's `REVIEW.md` lists its own; none blocks the release, and each is to be re-checked when its file next changes.

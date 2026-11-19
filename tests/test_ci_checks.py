@@ -66,7 +66,7 @@ class RiskFloor(unittest.TestCase):
         head = commit(self.repo, {"app.py": "x = 2\n"})
         code, line = ci_checks.check_risk(self.repo, self.base, head, None, self.rules)
         self.assertEqual(code, 1)
-        self.assertIn("no task declared", line)
+        self.assertIn("no task", line)
         self.assertEqual(ci_checks.check_risk(self.repo, self.base, head, None, self.rules, report_only=True)[0], 0)
         docs = commit(self.repo, {"README.md": "# r2\n"})
         self.assertEqual(ci_checks.check_risk(self.repo, head, docs, None, self.rules)[0], 0)

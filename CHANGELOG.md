@@ -2,6 +2,16 @@
 
 The kit has no release yet. Each entry is a completed phase; commit SHAs refer to this repository.
 
+## Unreleased — team readiness (2026-11-20, branch `team-readiness-blockers`)
+
+Fixes for the six blockers of the 2026-11-19 team-readiness review. Not yet run on a code host or by a second engineer.
+
+- **Active task from the branch.** The task folder the branch is named after is the active task, in the hook and in CI (`GITHUB_HEAD_REF`, `BITBUCKET_BRANCH`); `CURRENT` is the fallback. The agent can create a new task's `TASK.md` and draft `STATE.json`.
+- **CI per task.** Only the pull request's own task's ledgers are read, against its own commits; `STATE.json` may move after a review. A finished task's risk class no longer applies to the next task. The risk floor is taken from the merge base and reads non-ASCII names. An unfilled `- Risk:` template line declares nothing.
+- **CI checks the flow.** A change above the documentation floor fails unless its task's state is valid, its design is approved and its latest review round approves or is escalated.
+- **Project dependencies.** A `project sync` step installs the project's locked dependencies for the type check, import contracts and tests. A failed gate prints the tool's output.
+- **Install.** Writes starter `AGENTS.md`, `CLAUDE.md` and a `README.md` in `docs/tasks`; exits 1 when an existing `.claude/settings.json` blocks it. New `task-flow` skill; the plugin manifest is 0.6.0.
+
 ## 0.2.0 — proposed, not tagged (2026-11-18)
 
 Hardening after the first consumer adoption. Audit and plan: `docs/hardening/K01-AUDIT.md`; evidence and what is not yet proven: `docs/hardening/RELEASE-PROPOSAL.md`. The kit stays beta. The plugin manifest is 0.5.0: its version only ever goes up, and it was 0.4.0.

@@ -386,13 +386,10 @@ class AgainstTheBase(unittest.TestCase):
 class SharedSequence(unittest.TestCase):
     """`run_ci` runs the checks in the documented order, with the right arguments, and stops at the first failure."""
 
-    def run_ci(self, grade=0, risk=0, ledgers=(), bad_ledger=None, consumer_code=0, base=(), profile=0, task="T1\n"):
+    def run_ci(self, grade=0, risk=0, task_problems=(), changed=("app.py",), consumer_code=0, base=(), profile=0, task="T1"):
         calls = []
         with tempfile.TemporaryDirectory() as tmp:
             repo = pathlib.Path(tmp)
-            for name in ledgers:
-                (repo / "docs" / "tasks" / "T1").mkdir(parents=True, exist_ok=True)
-                (repo / "docs" / "tasks" / "T1" / name).write_text("{}")
 
             def seen(name, result):
                 def call(*args):
@@ -402,8 +399,9 @@ class SharedSequence(unittest.TestCase):
 
             with mock.patch.object(ci_checks, "check_grade", seen("grade", (grade, "g"))), \
                  mock.patch.object(ci_checks, "check_risk", seen("risk", (risk, "r"))), \
-                 mock.patch.object(ci_checks, "git", lambda *a: task), \
-                 mock.patch("review.check_ledger", seen("ledger", lambda repo, path: int(path.name == bad_ledger))), \
+                 mock.patch.object(ci_checks, "head_task", lambda repo: task), \
+                 mock.patch.object(ci_checks, "changed_paths", lambda *a: list(changed)), \
+                 mock.patch.object(ci_checks, "task_problems", seen("task", list(task_problems))), \
                  mock.patch("consumer.check", seen("consumer", (consumer_code, ["c"]))), \
                  mock.patch("consumer.base_problems", seen("base", list(base))), \
                  mock.patch("python_profile.run", seen("profile", lambda *a: (calls.append(("tokens", sorted(
@@ -413,13 +411,12 @@ class SharedSequence(unittest.TestCase):
                 return ci_checks.run_ci(repo, "refs/remotes/origin/main", repo / "evidence.json", repo / "kit"), calls
 
     def test_every_check_runs_in_order_with_its_arguments_and_the_profile_last_without_tokens(self):
-        code, calls = self.run_ci(ledgers=["FINDINGS.json", "FINDINGS-2.json"])
+        code, calls = self.run_ci()
         self.assertEqual(code, 0)
         self.assertEqual(calls, [
             ("grade", "REPO", "refs/remotes/origin/main"),
             ("risk", "REPO", "refs/remotes/origin/main", "HEAD", "T1"),
-            ("ledger", "REPO", "FINDINGS-2.json"),
-            ("ledger", "REPO", "FINDINGS.json"),
+            ("task", "REPO", "T1", "refs/remotes/origin/main"),
             ("consumer", "REPO"),
             ("base", "REPO", "refs/remotes/origin/main"),
             ("profile", "REPO", "evidence.json", "kit", "T1"),
@@ -430,15 +427,19 @@ class SharedSequence(unittest.TestCase):
         _, calls = self.run_ci(task=None)
         self.assertEqual(calls[1], ("risk", "REPO", "refs/remotes/origin/main", "HEAD", None))
 
+    def test_a_documentation_only_change_needs_no_approval_or_review(self):
+        code, calls = self.run_ci(changed=("docs/guide.md",))
+        self.assertEqual((code, "task" in [call[0] for call in calls]), (0, False))
+
     def test_the_first_failure_stops_the_sequence(self):
         def names(result):
             return result[0], [call[0] for call in result[1]]
         self.assertEqual(names(self.run_ci(grade=1)), (1, ["grade"]))
         self.assertEqual(names(self.run_ci(risk=1)), (1, ["grade", "risk"]))
-        self.assertEqual(names(self.run_ci(ledgers=["FINDINGS.json"], bad_ledger="FINDINGS.json")), (1, ["grade", "risk", "ledger"]))
-        self.assertEqual(names(self.run_ci(consumer_code=1)), (1, ["grade", "risk", "consumer", "base"]))
-        self.assertEqual(names(self.run_ci(base=["a new domain"])), (1, ["grade", "risk", "consumer", "base"]))
-        self.assertEqual(names(self.run_ci(profile=1)), (1, ["grade", "risk", "consumer", "base", "profile", "tokens"]))
+        self.assertEqual(names(self.run_ci(task_problems=["no review ledger"])), (1, ["grade", "risk", "task"]))
+        self.assertEqual(names(self.run_ci(consumer_code=1)), (1, ["grade", "risk", "task", "consumer", "base"]))
+        self.assertEqual(names(self.run_ci(base=["a new domain"])), (1, ["grade", "risk", "task", "consumer", "base"]))
+        self.assertEqual(names(self.run_ci(profile=1)), (1, ["grade", "risk", "task", "consumer", "base", "profile", "tokens"]))
 
 
 if __name__ == "__main__":

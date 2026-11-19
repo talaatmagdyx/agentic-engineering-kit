@@ -23,6 +23,10 @@ SETTINGS = {".claude/settings.json": "templates/claude-settings.json"}
 CI = {"github": {".github/workflows/aek-verify.yml": "templates/ci/github-verify.yml"},
       "bitbucket": {"bitbucket-pipelines.yml": "templates/ci/bitbucket-pipelines.yml"}}
 COPIES = {**SETTINGS, **CI["github"]}  # the copies of a consumer with no recorded host
+# Starter files the consumer owns from the first install on: written once where absent, never stamped,
+# upgraded or removed. `docs/tasks/` is what switches the design gate on (hooks/design_gate.py).
+STARTERS = {"AGENTS.md": "templates/consumer/AGENTS.md", "CLAUDE.md": "templates/consumer/CLAUDE.md",
+            "docs/tasks/README.md": "templates/consumer/tasks-README.md"}
 KNOWN = {**SETTINGS, **{rel: template for host in CI.values() for rel, template in host.items()}}
 
 
@@ -219,6 +223,10 @@ def install(target, rev, owner=None, kit=KIT, host=None):
         # interrupted before the stamps were written.
         if not stamp and path.exists() and path.read_bytes() != new:
             lines.append(f"REPORT  {rel}: exists and is not a kit copy; skipped")
+            if rel in SETTINGS:  # without it the Claude channel names no revision, so the consumer check fails
+                lines.append(f"        the kit owns {rel}: move your own rules to .claude/settings.local.json, "
+                             "remove the file and install again")
+                code = 1
             continue
         if was_for.get(rel, owner) != owner:
             lines.append(f"RESET   {rel}: was rendered for {was_for[rel]}, now for {owner}")
@@ -230,6 +238,12 @@ def install(target, rev, owner=None, kit=KIT, host=None):
     stamps["owner"] = owner
     (target / STAMPS).write_text(json.dumps(stamps, indent=2, sort_keys=True) + "\n")
     lines.append(f"WROTE   {write_manifest(target, full)}")
+    for rel, template in STARTERS.items():
+        source = git_blob(kit, full, template)  # absent from an older kit: nothing to write
+        if source is not None and not (target / rel).exists() and not unsafe(target, rel):
+            (target / rel).parent.mkdir(parents=True, exist_ok=True)
+            (target / rel).write_bytes(source)
+            lines.append(f"WROTE   {rel}: a starter that is yours to edit")
     return code, lines
 
 
