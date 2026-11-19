@@ -9,6 +9,7 @@ the base ref, never from the pull request, fails when no grade is declared, and,
 grade on GitHub, fails when the default branch's rules lack what that grade needs.
 """
 import fnmatch
+import importlib.util
 import json
 import os
 import pathlib
@@ -21,12 +22,49 @@ CLASSES = ["low", "medium", "high", "critical"]
 NO_HOOKS = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"]
 GRADE = re.compile(r"^adoption_grade:\s*(\S+)\s*(?:#.*)?$", re.M)
 REVISION = re.compile(r"^aek_revision:\s*\"?([0-9a-f]{40})\"?\s*(?:#.*)?$", re.M)
-DECLARED = re.compile(r"^- Risk:\s*(low|medium|high|critical)\b", re.M | re.I)
+# The class must end the line, so the unfilled template line `low | medium | high | critical` declares nothing.
+DECLARED = re.compile(r"^- Risk:\s*(low|medium|high|critical)\s*$", re.M | re.I)
+DOSSIER = re.compile(r"^docs/tasks/([^/]+)/")
+DONE = ("merged", "released", "cancelled")
 
 
 def git(repo, *args):
     result = subprocess.run(["git", *NO_HOOKS, "-C", str(repo), *args], capture_output=True, text=True)
     return result.stdout if result.returncode == 0 else None
+
+
+def gate_rules():
+    """The task and state rules shared with the design-gate hook (hooks/design_gate.py)."""
+    spec = importlib.util.spec_from_file_location("design_gate", KIT / "hooks" / "design_gate.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def changed_paths(repo, base, head):
+    """Paths the pull request changes: from the merge base, so a branch behind its base is not charged with
+    the base's own newer commits. NUL-separated, so git never quotes a non-ASCII name. None when the two
+    are not commits."""
+    start = (git(repo, "merge-base", base, head) or "").strip() or base
+    names = git(repo, "diff-tree", "-r", "-z", "--name-only", "--no-renames", start, head)
+    return None if names is None else [n for n in names.split("\0") if n]
+
+
+def head_task(repo):
+    """The pull request's task: the task folder its branch is named after, else `docs/tasks/CURRENT` at
+    HEAD, else None. CI checks out a detached commit, so the host's branch variable comes first."""
+    branch = (os.environ.get("AEK_HEAD_BRANCH") or os.environ.get("GITHUB_HEAD_REF") or os.environ.get("BITBUCKET_BRANCH")
+              or (git(repo, "symbolic-ref", "--short", "-q", "HEAD") or "").strip())
+    folders = (git(repo, "ls-tree", "-d", "--name-only", "HEAD", "docs/tasks/") or "").splitlines()
+    named = gate_rules().task_from_branch(branch, [f.rsplit("/", 1)[-1] for f in folders])
+    return named or "".join((git(repo, "cat-file", "blob", "HEAD:docs/tasks/CURRENT") or "").split()) or None
+
+
+def finished(repo, rev, task_id):
+    try:
+        return json.loads(git(repo, "cat-file", "blob", f"{rev}:docs/tasks/{task_id}/STATE.json") or "")["state"] in DONE
+    except (ValueError, KeyError, TypeError):
+        return False
 
 
 def floor_rules(kit=KIT):
@@ -55,21 +93,27 @@ def check_risk(repo, base, head, task_id=None, rules=None, report_only=False):
     """The task's class at HEAD must reach the path floor and the class the base already declared for it:
     a pull request can raise its own task's class, never lower it. With no task, a floor above low fails
     unless `report_only` (the kit's own CI, which has phases, not task dossiers)."""
-    names = git(repo, "diff-tree", "-r", "--name-only", "--no-renames", base, head)
+    names = changed_paths(repo, base, head)
     if names is None:
-        return 1, f"BLOCKED risk floor: {base}..{head} is not a range of commits"
-    floor, reasons = risk_floor([n for n in names.splitlines() if n], rules or floor_rules())
+        return 1, (f"BLOCKED risk floor: {base}..{head} is not a range of commits "
+                   "(in a shallow clone, fetch the base branch's history first)")
+    floor, reasons = risk_floor(names, rules or floor_rules())
     note = f"risk floor {floor}" + (f" ({'; '.join(reasons[:5])})" if reasons else "")
     if not task_id:
         if floor == "low" or report_only:
             return 0, f"PASS    {note}; no task declared" + (" (report only)" if report_only else "")
-        return 1, f"FAIL    {note}; no task declared (docs/tasks/CURRENT), which a floor above low needs"
+        return 1, (f"FAIL    {note}; no task found, which a floor above low needs: name the branch after its "
+                   "task folder (T-12-add-login for docs/tasks/T-12) or write docs/tasks/CURRENT")
     declared = declared_class(repo, head, task_id)
     if not declared:
-        return 1, f"FAIL    {note}; docs/tasks/{task_id}/TASK.md declares no risk class"
-    # The base's own current task counts too, so renaming the task cannot drop the class the base declared.
+        return 1, (f"FAIL    {note}; docs/tasks/{task_id}/TASK.md declares no risk class: "
+                   "write one of `- Risk: low`, `medium`, `high` or `critical` on a line of its own")
+    # A pull request cannot drop a class the base declared by renaming its task: every dossier it touches
+    # counts, and so does the base's CURRENT task while that task is unfinished. A finished task's class
+    # says nothing about the next task.
     base_task = "".join((git(repo, "cat-file", "blob", f"{base}:docs/tasks/CURRENT") or "").split())
-    for name in {task_id, base_task} - {""}:
+    touched = {found[1] for found in map(DOSSIER.match, names) if found}
+    for name in sorted({task_id, *touched} | ({base_task} if base_task and not finished(repo, base, base_task) else set())):
         before = declared_class(repo, base, name)
         if before and CLASSES.index(before) > CLASSES.index(floor):
             floor, note = before, f"{note}; the base declares {before} for {name}"
@@ -130,26 +174,62 @@ def check_grade(repo, base_ref, fetch_rules=github_rules):
     return 0, f"PASS    grade enforced on {base_ref}, kit revision {revision}; the host's rules match"
 
 
+def task_problems(repo, task, base_ref):
+    """Why a pull request that changes more than documentation must not pass for this task (docs/05, docs/08):
+    its STATE.json breaks the state rules, its design was never approved, or its latest review round neither
+    approves nor carries a human escalation. Only this task's ledgers are read: another task's ledger is
+    that task's business. Prints each ledger's result."""
+    import review  # pyright: ignore[reportMissingImports]
+
+    dossier = repo / "docs" / "tasks" / task
+    try:
+        state = json.loads((dossier / "STATE.json").read_text())
+    except (OSError, ValueError) as error:
+        return [f"docs/tasks/{task}/STATE.json cannot be read ({error.__class__.__name__})"]
+    broken = gate_rules().problems(state, task)
+    if broken:
+        return [f"docs/tasks/{task}/STATE.json: {problem}" for problem in broken]
+    problems = []
+    if not any(step["to"] == "design_approved" for step in state["history"]):
+        problems.append(f"{task} has no recorded design approval: a human adds a design_approved entry to "
+                        "STATE.json before code changes (docs/05)")
+    rounds = []
+    for ledger in sorted(dossier.glob("FINDINGS*.json")):
+        if review.check_ledger(repo, ledger, base_ref):
+            problems.append(f"{ledger.name} is not a ledger CI can accept")
+        else:
+            rounds.append(json.loads(ledger.read_text()))
+    if not rounds and not problems[1:]:
+        problems.append(f"{task} has no review ledger (docs/tasks/{task}/FINDINGS*.json): run the independent review (docs/08)")
+    elif rounds:
+        latest = max(rounds, key=lambda written: written["round"])
+        if latest["verdict"] != "approve" and "escalation" not in latest:
+            problems.append(f"review round {latest['round']} requests changes: fix the findings and review again")
+    return problems
+
+
 def run_ci(repo, base_ref, evidence, tools_project):
     """The one sequence every CI host runs on a pull request (docs/08, docs/09), stopping at the first failure:
-    the grade and the risk floor against the base branch, every review ledger, the consumer's channels and
-    copies, then the Python profile. The profile runs the pull request's tests, which can alter anything
-    after them, so it is last."""
+    the grade and the risk floor against the base branch, the task's design approval and review ledgers
+    when the change is more than documentation, the consumer's channels and copies, then the Python profile.
+    The profile runs the pull request's tests, which can alter anything after them, so it is last."""
     import consumer  # pyright: ignore[reportMissingImports]
     import python_profile  # pyright: ignore[reportMissingImports]
-    import review  # pyright: ignore[reportMissingImports]
 
     code, line = check_grade(repo, base_ref)
     print(line)
     if code:
         return code
-    task = "".join((git(repo, "cat-file", "blob", "HEAD:docs/tasks/CURRENT") or "").split()) or None
+    task = head_task(repo)
     code, line = check_risk(repo, base_ref, "HEAD", task)
     print(line)
     if code:
         return code
-    for ledger in sorted((repo / "docs" / "tasks").glob("*/FINDINGS*.json")):
-        if review.check_ledger(repo, ledger):
+    if task and risk_floor(changed_paths(repo, base_ref, "HEAD") or [], floor_rules())[0] != "low":
+        problems = task_problems(repo, task, base_ref)
+        print("\n".join([f"FAIL    task {task}: {problem}" for problem in problems]
+                        or [f"PASS    task {task}: design approved and reviewed"]))
+        if problems:
             return 1
     code, lines = consumer.check(repo)
     lines += [f"FAIL    consumer: {problem}" for problem in consumer.base_problems(repo, base_ref)]

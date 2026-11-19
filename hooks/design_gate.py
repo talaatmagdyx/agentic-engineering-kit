@@ -3,7 +3,10 @@
 Usage: python3 -I hooks/design_gate.py   (reads the hook's JSON on stdin)
 
 Active for any file that has a `docs/tasks` folder in a folder above it, wherever the session was
-started. The active task is named in `docs/tasks/CURRENT`.
+started. The active task is the task folder the current git branch is named after (for example branch
+`T-12-add-login` for `docs/tasks/T-12`), so engineers on separate branches never share a pointer; with no
+such branch it is the task named in `docs/tasks/CURRENT`. A new task's `TASK.md` and draft `STATE.json`
+may always be created.
 Before that task's `STATE.json` records `design_approved`, an edit is allowed only inside the
 task's own dossier; any other edit inside the project is denied with exit code 2, and the gate
 closes again once the task is merged. Through these tools a `STATE.json` keeps its approval
@@ -16,6 +19,7 @@ import json
 import os
 import pathlib
 import re
+import subprocess
 import sys
 
 MAIN = ["draft", "researched", "design_proposed", "design_approved", "tests_defined", "implementing",
@@ -30,6 +34,41 @@ TOKENS = {"design_approved", "risk_accepted", "push_approved", "merge_approved",
 NEEDS = {"design_approved": "design_approved", "draft_pr": "push_approved", "merged": "merge_approved",
          "released": "release_approved"}
 TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
+def task_from_branch(branch, names):
+    """The task a branch is named after: the longest task-folder name that stands in the branch name as a
+    whole word (`T-12` in `feature/T-12-add-login`, not in `T-123`), or None."""
+    hits = [n for n in names if TASK_ID.match(n)
+            and re.search(rf"(?<![A-Za-z0-9]){re.escape(n)}(?![A-Za-z0-9])", branch or "")]
+    return max(hits, key=len) if hits else None
+
+
+def active_task(tasks):
+    """The active task's ID for the checkout that holds `tasks` (docs/tasks), or "" when there is none."""
+    try:
+        result = subprocess.run(["git", "-C", str(tasks), "symbolic-ref", "--short", "-q", "HEAD"],
+                                capture_output=True, text=True, timeout=10)
+        branch = result.stdout.strip() if result.returncode == 0 else ""
+        names = [entry.name for entry in tasks.iterdir() if entry.is_dir()]
+    except (OSError, subprocess.SubprocessError):
+        branch, names = "", []
+    current = tasks / "CURRENT"
+    try:
+        named = current.read_text().strip() if current.is_file() else ""
+    except (OSError, ValueError):
+        named = ""
+    return task_from_branch(branch, names) or named
+
+
+def opens_task(target, tasks):
+    """Whether target is the TASK.md or STATE.json of a task folder that has no STATE.json yet: how a task
+    is opened. A new STATE.json has already been checked to carry no approval entry."""
+    try:
+        return (target.name in ("TASK.md", "STATE.json") and bool(TASK_ID.match(target.parent.name))
+                and os.path.samefile(target.parent.parent, tasks) and not (target.parent / "STATE.json").exists())
+    except OSError:
+        return False
 
 
 def allowed(src, dst, resume_to):
@@ -196,17 +235,21 @@ def gate(tool_name, tool_input, target, root):
         problem = state_edit_problem(tool_name, tool_input, target)
         if problem:
             return problem
-    current = tasks / "CURRENT"
-    task_id = current.read_text().strip() if current.is_file() else ""
+    if opens_task(target, tasks):
+        return None
+    task_id = active_task(tasks)
     if not TASK_ID.match(task_id):
-        return "no active task: docs/tasks/CURRENT must name the task (ADR-012)"
+        return ("no active task: name the branch after its task folder (for example T-12-add-login for "
+                "docs/tasks/T-12) or write the ID in docs/tasks/CURRENT. A new task starts with "
+                "docs/tasks/<ID>/TASK.md and STATE.json (ADR-012)")
     dossier = (tasks / task_id).resolve()
     if inside(target, dossier):
         return None
     try:
         state = json.loads((dossier / "STATE.json").read_text())
-    except (OSError, json.JSONDecodeError) as error:
-        return f"{task_id}: STATE.json cannot be read ({error.__class__.__name__})"
+    except (OSError, ValueError, RecursionError) as error:
+        return (f"{task_id}: docs/tasks/{task_id}/STATE.json cannot be read ({error.__class__.__name__}); "
+                "create it from the kit's templates/task/STATE.json")
     if design_approved(state, task_id):
         return None
     return (f"{task_id} is not between design_approved and merged, so only docs/tasks/{task_id}/ may "
@@ -214,7 +257,10 @@ def gate(tool_name, tool_input, target, root):
 
 
 def main():
-    reason = decide(json.load(sys.stdin))
+    try:
+        reason = decide(json.load(sys.stdin))
+    except Exception as error:  # a crash must deny, whatever the Claude Code version does with exit 1
+        reason = f"the design gate failed ({error.__class__.__name__}), so the edit is refused"
     if reason:
         print(reason, file=sys.stderr)
         sys.exit(2)

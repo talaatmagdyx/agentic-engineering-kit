@@ -584,7 +584,7 @@ if __name__ == "__main__":
             if not args.ledger:
                 parser.error("--review-r2 needs --ledger")
             sys.exit(review.run_r2(repo, *args.review_r2, args.ledger, args.task, args.round))
-        sys.exit(review.check_ledger(repo, args.check_ledger))
+        sys.exit(review.check_ledger(repo, args.check_ledger, args.base_ref))
     if args.simplifier_parity:
         if not args.target or not args.evidence:
             parser.error("--simplifier-parity needs --target and --evidence")

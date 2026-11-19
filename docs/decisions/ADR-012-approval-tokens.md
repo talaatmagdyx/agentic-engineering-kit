@@ -28,6 +28,7 @@
 - **Negative consequences and new risks:**
   - The design gate is L2: `disableAllHooks`, `.claude/settings.local.json`, `--bare` or a shell write gets past it. A shell write can also add an approval entry, rewind a task's history to reopen the gate, or remove `docs/tasks`, which turns the gate off.
   - Once a task is approved, the agent can point `CURRENT` at another approved, unmerged task.
+  - Amended 2026-11-20: the active task is the task folder the git branch is named after, and `CURRENT` only when no folder matches, so a team's branches do not conflict on one file. The agent can equally switch to a branch named after another approved, unmerged task. A new task's `TASK.md` and a `STATE.json` with no approval entry may be created through the tools.
   - History steps are claims the agent can append through its tools; only the approval entries are protected. A step into `design_approved`, `draft_pr`, `merged` or `released` still needs its approval entry, and nothing appended after `merged` reopens the gate.
   - On this advisory repository nothing on the host enforces any token.
   - A fail-closed hook that breaks stops all edits until it is fixed.

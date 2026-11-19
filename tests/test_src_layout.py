@@ -130,7 +130,10 @@ class SrcLayout(unittest.TestCase):
     def test_import_linter_is_given_no_pythonpath_and_runs_from_the_import_root(self):
         result, statuses, records = self.profile(SRC_SERVICE)
         self.assertEqual(records[-2]["command"], "lint-imports --no-cache --config <target>/.importlinter")
-        self.assertNotIn("PYTHONPATH", (ROOT / "scripts" / "python_profile.py").read_text().replace("(PYTHONPATH would", ""))
+        # The import root never comes from PYTHONPATH: no gate's command or working folder is built from it.
+        # (PYTHONPATH carries only the project's installed dependencies, after a project sync.)
+        gates = (ROOT / "scripts" / "python_profile.py").read_text().split("def gates(")[1].split("NEEDS_PROJECT")[0]
+        self.assertNotIn("PYTHONPATH", gates.replace("(PYTHONPATH would", "").replace("on PYTHONPATH)", ""))
         _, _, flat = self.profile_again(SERVICE)
         self.assertEqual(flat[-2]["command"], "lint-imports --no-cache")
 

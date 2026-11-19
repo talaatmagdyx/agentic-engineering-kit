@@ -1,6 +1,6 @@
 # Task dossier template
 
-Copy this folder to `docs/tasks/<ID>/` in the consumer repository and write the ID into a `CURRENT` file in `docs/tasks` to make it the active task. The files are the dossier `docs/05-workflow.md` requires:
+Copy this folder to `docs/tasks/<ID>/` in the consumer repository and work on a branch whose name contains the ID as a whole word (`T-12-add-login` for `T-12`): the branch names the active task. With no such branch, the ID in a `CURRENT` file in `docs/tasks` does; a team does not commit that file, because every branch would conflict on it. The agent may create a new task's `TASK.md` and draft `STATE.json` itself. The files are the dossier `docs/05-workflow.md` requires:
 
 | File | Holds |
 |---|---|
@@ -22,4 +22,4 @@ Create each file when its step starts; only `TASK.md` and `STATE.json` must exis
 - `approvals` holds entries `{"token", "by", "at", "evidence"}`. Entering `design_approved`, `draft_pr`, `merged` or `released` needs the matching `design_approved`, `push_approved`, `merge_approved` or `release_approved` entry.
 - **Only a human writes an approval entry**, in an editor, not through the agent: the design-gate hook refuses an Edit or Write that changes the approvals or rewrites earlier history (L2), though a shell write is not caught (L1). Through the agent's tools the history only grows. For `design_approved` the evidence names the commit of the approved `DESIGN.md`, and the design pull request is merged by a human, which is the host check (ADR-012).
 
-`scripts/verify.py` checks every dossier against these rules, and the kit's design-gate hook (`hooks/design_gate.py`) uses the same rules to deny edits outside the active task's dossier until `design_approved` is recorded, and again once the task is merged.
+In the kit's own repository `scripts/verify.py` checks every dossier against these rules; in a consumer, `verify.py --ci` checks the pull request's own task (valid state, design approved, latest review round approves) when the change is more than documentation. And the kit's design-gate hook (`hooks/design_gate.py`) uses the same rules to deny edits outside the active task's dossier until `design_approved` is recorded, and again once the task is merged.
