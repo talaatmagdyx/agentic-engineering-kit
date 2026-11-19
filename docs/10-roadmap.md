@@ -18,7 +18,7 @@ The git repository and a baseline commit exist before Phase 01, so every later c
 | **09** | Fresh-context independent review + finding ledger | Reviewer disagreement resolved or escalated; no self approval |
 | **10** | Consumer-side CI host enforcement + security/supply-chain policy | Bypass simulations and secret-access tests, each against an expectation written down first |
 | **11** | Consumer bootstrap + version pin + rollback | Disposable repo installs/removes kit safely |
-| **12** | Historical V2 pilot + second reference task | Measured adoption, issues, evaluation, v0.1.0 proposal |
+| **12** | Historical V2 pilot + second reference task | Measured adoption, issues, evaluation, release proposal (now 0.2.0, `docs/hardening/RELEASE-PROPOSAL.md`) |
 
 ## Per-phase delivery template
 

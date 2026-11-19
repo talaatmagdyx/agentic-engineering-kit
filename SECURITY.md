@@ -1,6 +1,6 @@
 # Security policy
 
-The Agentic Engineering Kit is a proposed specification, not a released product. There are no supported versions yet.
+The Agentic Engineering Kit is beta: its scripts, hook, skills and CI templates are built, and no version is released or supported yet (`docs/RELEASE-GATE.md`).
 
 ## Reporting a vulnerability
 

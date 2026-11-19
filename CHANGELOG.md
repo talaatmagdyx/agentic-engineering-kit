@@ -12,6 +12,9 @@ Fixes for the six blockers of the 2026-11-19 team-readiness review. Not yet run 
 - **Project dependencies.** A `project sync` step installs the project's locked dependencies for the type check, import contracts and tests. A failed gate prints the tool's output.
 - **Install.** Writes starter `AGENTS.md`, `CLAUDE.md` and a `README.md` in `docs/tasks`; exits 1 when an existing `.claude/settings.json` blocks it. New `task-flow` skill; the plugin manifest is 0.6.0.
 
+- **Follow-ups (branch `team-readiness-followups`).** The GitHub stub passes `AEK_KIT_TOKEN` for a private kit. A `CODEOWNERS` under `docs` is High. The design gate also judges MCP tools that look like file writers. A folder without `__init__.py` no longer counts as shadowing. CI refuses an R1 review for a Medium or higher task. `--uninstall` keeps the human's lines in `aek.yaml`. New `docs/16-team-runbook.md` and `templates/consumer/CODEOWNERS`; stale statements corrected.
+- **Independent review of the first fixes (request changes; three high, two medium, all fixed here).** The project sync installs wheels only and runs after the secrets, audit and static-analysis gates; the project's packages come after the tools' own on the import path, so none replaces a pinned tool. Only the latest review round must be fresh, so a fix after a round that asked for changes passes. A finished task's design approval does not cover new work on a branch named after it. Recording that another task merged does not charge its class. Code under `docs/` is Medium. `CURRENT` must be a task ID; an existing `TASK.md` is never replaced by opening a task; an octopus merge after a review is refused.
+
 ## 0.2.0 — proposed, not tagged (2026-11-18)
 
 Hardening after the first consumer adoption. Audit and plan: `docs/hardening/K01-AUDIT.md`; evidence and what is not yet proven: `docs/hardening/RELEASE-PROPOSAL.md`. The kit stays beta. The plugin manifest is 0.5.0: its version only ever goes up, and it was 0.4.0.

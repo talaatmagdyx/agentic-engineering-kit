@@ -1,4 +1,5 @@
-"""Design gate: a Claude Code PreToolUse hook for Edit, Write and NotebookEdit (ADR-012, FR-04).
+"""Design gate: a Claude Code PreToolUse hook for Edit, Write, NotebookEdit and MCP tools that look like
+file writers (ADR-012, FR-04).
 
 Usage: python3 -I hooks/design_gate.py   (reads the hook's JSON on stdin)
 
@@ -10,7 +11,9 @@ may always be created.
 Before that task's `STATE.json` records `design_approved`, an edit is allowed only inside the
 task's own dossier; any other edit inside the project is denied with exit code 2, and the gate
 closes again once the task is merged. Through these tools a `STATE.json` keeps its approval
-entries unchanged and its history only grows. This is L2: `disableAllHooks`, a local settings file, `--bare` or a shell write
+entries unchanged and its history only grows. An MCP tool is judged by its name and its path-like
+arguments, which is a guess: one that writes under another name or takes its path another way is not
+seen. This is L2: `disableAllHooks`, a local settings file, `--bare` or a shell write
 gets past it.
 
 The state rules here are also used by `scripts/verify.py` to check every dossier.
@@ -41,7 +44,7 @@ def task_from_branch(branch, names):
     whole word (`T-12` in `feature/T-12-add-login`, not in `T-123`), or None."""
     hits = [n for n in names if TASK_ID.match(n)
             and re.search(rf"(?<![A-Za-z0-9]){re.escape(n)}(?![A-Za-z0-9])", branch or "")]
-    return max(hits, key=len) if hits else None
+    return max(hits, key=lambda name: (len(name), name)) if hits else None  # one answer whatever the listing order
 
 
 def active_task(tasks):
@@ -66,7 +69,8 @@ def opens_task(target, tasks):
     is opened. A new STATE.json has already been checked to carry no approval entry."""
     try:
         return (target.name in ("TASK.md", "STATE.json") and bool(TASK_ID.match(target.parent.name))
-                and os.path.samefile(target.parent.parent, tasks) and not (target.parent / "STATE.json").exists())
+                and os.path.samefile(target.parent.parent, tasks) and not (target.parent / "STATE.json").exists()
+                and not target.exists())  # creating, never replacing: a TASK.md someone wrote stays theirs
     except OSError:
         return False
 
@@ -99,7 +103,7 @@ def problems(state, task_id):
         return out + ["approvals must be a list and history a non-empty list"]
     tokens = set()
     for n, a in enumerate(approvals):
-        if not isinstance(a, dict) or a.get("token") not in TOKENS or not all(
+        if not isinstance(a, dict) or not isinstance(a.get("token"), str) or a["token"] not in TOKENS or not all(
                 isinstance(a.get(k), str) and a[k].strip() for k in ("by", "at", "evidence")):
             out.append(f"approval {n} needs a known token and non-empty by, at and evidence")
         else:
@@ -206,8 +210,34 @@ def state_edit_problem(tool_name, tool_input, target):
     return None
 
 
+# An MCP tool is gated when the part of its name after the server reads like a write, for each argument
+# that reads like a path. ponytail: a name-and-key guess; an allowlist of MCP servers is the real control.
+MCP_WRITES = re.compile(r"write|edit|creat|replac|patch|append|insert|delet|remov|renam|move|updat|save", re.I)
+MCP_PATH_KEYS = {"path", "file_path", "filepath", "file", "filename", "notebook_path", "destination", "target",
+                 "new_path", "to", "source", "from", "old_path"}
+
+
+def decide_mcp(event):
+    tool_input, name = event.get("tool_input") or {}, str(event.get("tool_name"))
+    if not isinstance(tool_input, dict) or not MCP_WRITES.search(name.split("__", 2)[-1]):
+        return None
+    for key in sorted(MCP_PATH_KEYS & set(tool_input)):
+        raw = tool_input[key]
+        if not isinstance(raw, str) or not raw:
+            continue
+        target = pathlib.Path(os.path.join(str(event.get("cwd") or "/"), os.path.expanduser(raw))).resolve()
+        for root in target.parents:
+            if (root / "docs" / "tasks").is_dir():
+                reason = gate(name, tool_input, target, root)
+                if reason:
+                    return reason
+    return None
+
+
 def decide(event):
     """Return None to allow the call, or the reason to deny it."""
+    if str(event.get("tool_name")).startswith("mcp__"):
+        return decide_mcp(event)
     tool_input = event.get("tool_input") or {}
     key = PATH_FIELD.get(event.get("tool_name"))
     raw = tool_input.get(key) if key else None

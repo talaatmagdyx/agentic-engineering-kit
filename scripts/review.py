@@ -150,10 +150,12 @@ def run_r2(repo, base, head, ledger_file, task_id=None, round_=1, command=None):
     return 0
 
 
-def ledger_problems(repo, written, base=None):
+def ledger_problems(repo, written, base=None, fresh=True):
     """Why CI must not accept this ledger, or an empty list. With `base` (the pull request's base branch),
     only the pull request's own commits after the review count as later changes: what landed on the base
-    meanwhile is not this task's doing, while a merge's hand edits still show (--remerge-diff)."""
+    meanwhile is not this task's doing, while a merge's hand edits still show (--remerge-diff). With
+    `fresh` false, an earlier round is judged: it must be a real ledger of a commit on this branch, and the
+    fix that followed it is expected to have changed files since."""
     try:
         jsonschema.validate(written, SCHEMA)
     except jsonschema.ValidationError as error:
@@ -164,18 +166,24 @@ def ledger_problems(repo, written, base=None):
         problems.append(f"reviewed_sha {reviewed[:12]} is not a commit in this repository")
     elif subprocess.run(["git", *NO_HOOKS, "-C", str(repo), "merge-base", "--is-ancestor", reviewed, head]).returncode:
         problems.append(f"reviewed_sha {reviewed[:12]} is not HEAD or an ancestor of it")
-    else:
+    elif fresh:
         # Only this task's own ledgers, evidence and STATE.json may change after the review: the state moves
         # on after a review by design (docs/05), and its approvals are a human's. Not its TASK.md or DESIGN.md,
         # not CURRENT, not another task.
         task = written.get("task_id")
         allowed = re.compile(rf"^{re.escape(DOSSIERS)}{re.escape(task)}/((FINDINGS|EVIDENCE)[^/]*|STATE)\.json$") if task else None
+        octopus = git(repo, "rev-list", "--min-parents=3", head, f"^{reviewed}", f"^{base}", check=False) if base else ""
         if base:
-            names = git(repo, "log", "--format=", "--name-only", "-z", "--remerge-diff", "--no-renames", head, f"^{reviewed}", f"^{base}")
+            names = git(repo, "log", "--format=", "--name-only", "-z", "--remerge-diff", "--no-renames", head, f"^{reviewed}", f"^{base}", check=False)
         else:
-            names = git(repo, "diff-tree", "-r", "-z", "--name-only", "--no-renames", reviewed, head)
+            names = git(repo, "diff-tree", "-r", "-z", "--name-only", "--no-renames", reviewed, head, check=False)
         later = sorted({p.strip() for p in (names or "").split("\0") if p.strip() and not (allowed and allowed.match(p.strip()))})
-        if later:
+        if names is None or octopus is None:
+            problems.append(f"the commits after the review could not be listed against {base or reviewed[:12]} "
+                            "(git 2.36 or later and the base branch's full history are needed)")
+        elif octopus:
+            problems.append("a merge of three or more parents after the review cannot be judged; merge the base alone")
+        elif later:
             problems.append(f"stale: files other than this task's ledgers changed after the reviewed commit: {', '.join(later[:5])}")
     open_serious = [f["finding_id"] for f in written["findings"]
                     if f["disposition"] == "open" and f["severity"] in ("blocker", "high")]
@@ -186,13 +194,13 @@ def ledger_problems(repo, written, base=None):
     return problems
 
 
-def check_ledger(repo, ledger_file, base=None):
+def check_ledger(repo, ledger_file, base=None, fresh=True):
     try:
         written = json.loads(ledger_file.read_text())
     except (OSError, ValueError) as error:
         problems = [f"cannot read the ledger ({error.__class__.__name__})"]
     else:
-        problems = ledger_problems(repo, written, base)
+        problems = ledger_problems(repo, written, base, fresh)
     for problem in problems:
         print(f"  {problem}")
     print(f"{'FAIL' if problems else 'PASS'} ledger {ledger_file.name}")

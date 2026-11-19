@@ -35,6 +35,8 @@ A portable, versioned **engineering harness** for research â†’ approved design â
 | [Governance](docs/12-governance.md) | ADRs, ownership, licenses, compatibility, change management |
 | [Evaluation](docs/13-evaluation.md) | Agent tests, golden tasks, pilot metrics |
 | [Reference sources](docs/14-references.md) | Verified upstream resources and review obligations |
+| [Team runbook](docs/16-team-runbook.md) | Roles, a normal day, what to do when a gate or the hook stops you |
+| [Release gate](docs/RELEASE-GATE.md) | What is still open before a stable claim |
 | [Requirements and acceptance](docs/15-requirements.md) | Functional / non-functional IDs and release criteria |
 
 ## MVP delivery boundary

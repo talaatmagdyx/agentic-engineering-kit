@@ -15,7 +15,8 @@
 # against the old kit, which has no `--ci`, so that one pull request fails here and needs human review, like
 # a first adoption.
 #
-# Replace KIT_OWNER. A private kit needs a read-only token for the kit checkout (docs/09). Secrets are not
+# Replace KIT_OWNER. A private kit needs AEK_KIT_TOKEN: a repository secret holding a read-only token for the
+# kit repository alone; without it the workflow's own token is used, which reads a public kit. Secrets are not
 # used anywhere else. Pinned to the same action SHAs as the kit's own CI.
 name: aek-verify
 
@@ -54,6 +55,7 @@ jobs:
           repository: KIT_OWNER/agentic-engineering-kit
           ref: ${{ steps.base.outputs.revision }}
           path: .aek-kit
+          token: ${{ secrets.AEK_KIT_TOKEN || github.token }}
           fetch-depth: 0  # the consumer check renders the templates at the pull request's revision too
           persist-credentials: false
 

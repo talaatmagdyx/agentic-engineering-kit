@@ -1,6 +1,6 @@
 # Phase 02 — Repository foundation
 
-- **Status:** in progress. Started 2026-11-17 on the owner's instruction "Yes start phase 2".
+- **Status:** closed (`docs/phase-02/REVIEW.md`); this line read "in progress" until 2026-11-20. Started 2026-11-17 on the owner's instruction "Yes start phase 2".
 - **Branch:** `phase-02-foundation`, from `phase-01-requirements` at `419aaf0`.
 - **Repository:** `talaatmagdyx/agentic-engineering-kit`, private, GitHub Free, created on 2026-11-17 at the owner's request. Adoption grade: **advisory** (owner decision, Phase 01 exit item 2).
 

@@ -142,13 +142,15 @@ def gates(target, tools_project, lock_root, files, sources, no_baseline, imports
     folders = [d for d in (target, *target.parents) if d == lock_root or lock_root in d.parents]
     lock = next((d / "uv.lock" for d in folders if (d / "uv.lock").is_file()), target / "uv.lock")
     # A project with third-party dependencies gets them installed, exactly as its lock pins them, into an
-    # environment outside the project built on the tools' interpreter; the three gates that import the
-    # project's code then see its own packages at its own versions (`run` puts them on PYTHONPATH). The
-    # project itself is not installed, so its build backend does not run here.
+    # environment outside the project built on the tools' interpreter, for the three gates that import the
+    # project's code (`run` adds it after the tools' own packages). Wheels only (`--no-build`), and the
+    # project itself is not installed, so no build backend runs: not the project's, not a dependency's.
+    # The sync and the type check come after the secrets, audit and static-analysis gates all the same, so
+    # nothing the pull request names is installed before those have run.
     # ponytail: the project must support the tools' Python version; per-project interpreters when one does not.
     needs_env = (project_env and lock.is_file() and (lock.parent / "pyproject.toml").is_file()
                  and lock.parent.resolve() not in (tools_project, KIT) and not nothing_to_audit(lock, target))
-    project_sync = [("project sync", "uv", ["uv", "sync", "--locked", "--no-install-project", "--project", str(lock.parent),
+    project_sync = [("project sync", "uv", ["uv", "sync", "--locked", "--no-install-project", "--no-build", "--project", str(lock.parent),
                                             "--python", str(tools_project / ".venv" / "bin" / "python")], False, False)]
     listed = [
         ("locked sync", "uv", ["uv", "sync", "--locked", "--project", str(tools_project)], False, False),
@@ -177,7 +179,23 @@ def gates(target, tools_project, lock_root, files, sources, no_baseline, imports
         ("tests", "pytest",
          ["pytest", "-q", "-p", "no:cacheprovider", "--rootdir", str(target), "-o", f"pythonpath={imports}"], True, True),
     ]
-    return listed[:3] + project_sync + listed[3:] if needs_env else listed
+    return listed[:3] + listed[4:7] + project_sync + listed[3:4] + listed[7:] if needs_env else listed
+
+
+# Runs a locked tool's entry point with the project's packages added AFTER the tools' own, so a package
+# the project pins (pytest itself, or anything the tools import) never replaces a pinned tool's module.
+# -P keeps the working folder off the path, as the entry-point script does.
+BOOT = ("import importlib, os, sys\n"
+        "sys.path.extend(sys.argv[1].split(os.pathsep))\n"
+        "module, name = sys.argv[2].split(':')\n"
+        "sys.argv = sys.argv[3:]\n"
+        "sys.exit(getattr(importlib.import_module(module), name)())\n")
+ENTRY = {"pytest": "pytest:console_main", "import-linter": "importlinter.cli:lint_imports_command"}
+
+
+def top_names(sites):
+    return {entry.name.split(".")[0] for site in sites for entry in pathlib.Path(site).iterdir()
+            if not entry.name.endswith("-info") and entry.name != "__pycache__"}
 
 
 # The gates that import the project's code, and so need the project's own packages.
@@ -187,8 +205,10 @@ NEEDS_PROJECT = ("basedpyright", "import-linter", "pytest")
 def tail(output, folders, limit=60):
     """The end of a tool's output for the terminal, with local paths replaced as in the evidence."""
     lines = [line for line in output.decode(errors="replace").splitlines() if line.strip()]
-    hidden = [f"    ... {len(lines) - limit} earlier lines not shown"] if len(lines) > limit else []
-    return "\n".join(hidden + [f"    {redact(line, *folders)}" for line in lines[-limit:]])
+    hidden = [f"    | ... {len(lines) - limit} earlier lines not shown"] if len(lines) > limit else []
+    # Each line is cut and prefixed: one JSON report is one line, and a prefixed line is never read by a CI
+    # host as a log command (`::name::`) the pull request's tests printed.
+    return "\n".join(hidden + [f"    | {redact(line, *folders)[:400]}" for line in lines[-limit:]])
 
 
 def contracts_file(target):
@@ -205,8 +225,10 @@ def shadowed(target, tools_project, imports):
     # Every form Python imports a module from: source, bytecode with no source, extension modules, packages.
     suffixes = tuple(importlib.machinery.all_suffixes())
     # Every folder a gate puts on the import path: the target, and its `src/` in a src layout.
+    # A folder without `__init__.py` is a namespace portion, which never wins over an installed regular
+    # module, so a stray `venv/`, `site/` or `types/` folder shadows nothing.
     mine = {entry.name.split(".")[0] for folder in {target, imports} for entry in folder.iterdir()
-            if entry.name.endswith(suffixes) or entry.is_dir()}
+            if entry.name.endswith(suffixes) or is_package(entry)}
     return sorted((mine & installed) - {"__pycache__", ""})
 
 
@@ -333,13 +355,26 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
         gate_env = env
         if name == "project sync":
             gate_env = {**env, "UV_PROJECT_ENVIRONMENT": str(project_env)}
-        elif tool in NEEDS_PROJECT and synced == "pass":
-            sites = [str(site) for site in (project_env / "lib").glob("python*/site-packages")]
+        sites = [str(site) for site in (project_env / "lib").glob("python*/site-packages")] if synced == "pass" else []
+        startup = sorted(top_names(sites) & {"sitecustomize", "usercustomize"}) if tool in NEEDS_PROJECT else []
+        from_tools, run_argv = "", None
+        if tool in ENTRY and sites and not startup:
+            # The tools' interpreter runs the tool's own entry point; see BOOT.
+            run_argv = [str(bin_dir / "python"), "-P", "-c", BOOT, os.pathsep.join(sites), ENTRY[tool], *argv]
+            shared_names = sorted(top_names(sites) & top_names((tools_project / ".venv" / "lib").glob("python*/site-packages")))
+            if shared_names:
+                from_tools = ("imported from the tools' environment, not the project's lock: "
+                              + ", ".join(shared_names[:8]) + (" and more" if len(shared_names) > 8 else ""))
+        elif tool == "basedpyright" and sites and not startup:
+            # The type checker only reads these packages; the interpreter it asks for its path imports
+            # nothing from them, a startup module being refused below.
             gate_env = {**env, "PYTHONPATH": os.pathsep.join(sites)}
         if locked and records[0]["status"] != "pass":
             status, note = "blocked", "the locked sync failed, so the environment is not trusted"
         elif tool in NEEDS_PROJECT and synced not in (None, "pass"):
             status, note = "blocked", "the project's own dependencies could not be installed (project sync), so its code cannot be imported"
+        elif startup:
+            status, note = "blocked", f"the project's dependencies install a module Python runs at startup: {', '.join(startup)}"
         elif locked and not sources:
             status, note = "blocked", "the target has no Python files, so there is nothing to check"
         elif tool == "basedpyright" and stubs:
@@ -359,7 +394,7 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
         else:
             # Gitleaks reads the stream from a folder outside the target, so no target config applies.
             cwd = scratch.name if tool == "gitleaks" else imports if tool == "import-linter" else target
-            result = subprocess.run([program, *argv[1:]], cwd=cwd, env=gate_env,
+            result = subprocess.run(run_argv or [program, *argv[1:]], cwd=cwd, env=gate_env,
                                     capture_output=True, input=stream if tool == "gitleaks" else None)
             output = result.stdout + result.stderr
             status = "pass" if result.returncode == 0 else "fail"
@@ -386,6 +421,8 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
 
         if loads_target and layout_note:
             note = "; ".join(filter(None, [note, layout_note]))
+        if from_tools and exit_code is not None:
+            note = "; ".join(filter(None, [note, from_tools]))
         if dirty:
             note = "; ".join(filter(None, [note, "uncommitted changes in the target"]))
         completed = now()

@@ -1,6 +1,6 @@
 # Phase 03 — Portable skills contract and validation
 
-- **Status:** in progress. Started 2026-11-17 on the owner's instruction "Yes".
+- **Status:** closed (`docs/phase-03/REVIEW.md`); this line read "in progress" until 2026-11-20. Started 2026-11-17 on the owner's instruction "Yes".
 - **Branch:** `phase-03-skills`, from `main` at `482a0ea`.
 - **Repository grade:** advisory (`aek.yaml`). The owner's own account is used; the agent identity is still deferred.
 

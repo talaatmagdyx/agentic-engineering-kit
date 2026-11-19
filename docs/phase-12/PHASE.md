@@ -1,6 +1,6 @@
 # Phase 12 — Pilot and second reference task
 
-- **Status:** in progress. Started 2026-11-18 under the owner's standing decision for Phases 08 to 12 (`docs/phase-08/PHASE.md`) and "Apply all phases" (2026-11-18).
+- **Status:** closed (`docs/phase-12/REVIEW.md`); this line read "in progress" until 2026-11-20. Started 2026-11-18 under the owner's standing decision for Phases 08 to 12 (`docs/phase-08/PHASE.md`) and "Apply all phases" (2026-11-18).
 - **Branch:** `phase-12-pilot`, from `main` after Phase 11.
 
 ## Owner decisions

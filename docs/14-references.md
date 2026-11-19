@@ -19,4 +19,4 @@ Researched 2026-11-16. Treat versions, installation commands and supported clien
 
 ## Important limits
 
-Documentation availability != product correctness or security certification. Context7 is not a trusted policy source. Plugins may be host-specific; don't claim official Bitbucket PR integration for a GitHub-oriented reviewer. CI and branch rules require real provider configuration; instruction prompts do not enforce permissions. This package is a proposal and does not imply any plugin was installed or test executed.
+Documentation availability != product correctness or security certification. Context7 is not a trusted policy source. Plugins may be host-specific; don't claim official Bitbucket PR integration for a GitHub-oriented reviewer. CI and branch rules require real provider configuration; instruction prompts do not enforce permissions. What was installed and run is recorded phase by phase under `docs/phase-*`; nothing here implies more than those records show.

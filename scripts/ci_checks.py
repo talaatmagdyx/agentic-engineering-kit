@@ -56,14 +56,16 @@ def head_task(repo):
     branch = (os.environ.get("AEK_HEAD_BRANCH") or os.environ.get("GITHUB_HEAD_REF") or os.environ.get("BITBUCKET_BRANCH")
               or (git(repo, "symbolic-ref", "--short", "-q", "HEAD") or "").strip())
     folders = (git(repo, "ls-tree", "-d", "--name-only", "HEAD", "docs/tasks/") or "").splitlines()
-    named = gate_rules().task_from_branch(branch, [f.rsplit("/", 1)[-1] for f in folders])
-    return named or "".join((git(repo, "cat-file", "blob", "HEAD:docs/tasks/CURRENT") or "").split()) or None
+    gate = gate_rules()
+    named = gate.task_from_branch(branch, [f.rsplit("/", 1)[-1] for f in folders])
+    current = "".join((git(repo, "cat-file", "blob", "HEAD:docs/tasks/CURRENT") or "").split())
+    return named or (current if gate.TASK_ID.match(current) else None)
 
 
 def finished(repo, rev, task_id):
     try:
         return json.loads(git(repo, "cat-file", "blob", f"{rev}:docs/tasks/{task_id}/STATE.json") or "")["state"] in DONE
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, RecursionError):
         return False
 
 
@@ -112,7 +114,10 @@ def check_risk(repo, base, head, task_id=None, rules=None, report_only=False):
     # counts, and so does the base's CURRENT task while that task is unfinished. A finished task's class
     # says nothing about the next task.
     base_task = "".join((git(repo, "cat-file", "blob", f"{base}:docs/tasks/CURRENT") or "").split())
+    # Recording that another task finished (its STATE.json alone) is bookkeeping, not work on that task.
     touched = {found[1] for found in map(DOSSIER.match, names) if found}
+    touched = {name for name in touched if name == task_id or finished(repo, base, name) is False
+               and {n for n in names if n.startswith(f"docs/tasks/{name}/")} != {f"docs/tasks/{name}/STATE.json"}}
     for name in sorted({task_id, *touched} | ({base_task} if base_task and not finished(repo, base, base_task) else set())):
         before = declared_class(repo, base, name)
         if before and CLASSES.index(before) > CLASSES.index(floor):
@@ -184,18 +189,35 @@ def task_problems(repo, task, base_ref):
     dossier = repo / "docs" / "tasks" / task
     try:
         state = json.loads((dossier / "STATE.json").read_text())
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, RecursionError) as error:
         return [f"docs/tasks/{task}/STATE.json cannot be read ({error.__class__.__name__})"]
-    broken = gate_rules().problems(state, task)
+    gate = gate_rules()
+    broken = gate.problems(state, task)
     if broken:
         return [f"docs/tasks/{task}/STATE.json: {problem}" for problem in broken]
     problems = []
+    # The same rule as the design gate: approved and not yet merged or cancelled. A finished task's old
+    # approval does not cover new work on a branch named after it.
     if not any(step["to"] == "design_approved" for step in state["history"]):
         problems.append(f"{task} has no recorded design approval: a human adds a design_approved entry to "
                         "STATE.json before code changes (docs/05)")
-    rounds = []
+    elif not gate.design_approved(state, task):
+        problems.append(f"{task} is {state['state']}: its design approval does not cover new changes; open a new task")
+    found = {}
     for ledger in sorted(dossier.glob("FINDINGS*.json")):
-        if review.check_ledger(repo, ledger, base_ref):
+        try:
+            found[ledger] = json.loads(ledger.read_text())["round"]
+        except (OSError, ValueError, KeyError, TypeError, RecursionError):
+            found[ledger] = None
+    numbers = [n for n in found.values() if isinstance(n, int)]
+    top = max(numbers, default=None)
+    if len(numbers) != len(set(numbers)):
+        problems.append("two ledgers claim the same review round")
+    rounds = []
+    for ledger, number in found.items():
+        # Only the latest round must still describe the code as it is; the fix that followed an earlier
+        # round is expected to have changed files since.
+        if review.check_ledger(repo, ledger, base_ref, fresh=number == top):
             problems.append(f"{ledger.name} is not a ledger CI can accept")
         else:
             rounds.append(json.loads(ledger.read_text()))
@@ -205,6 +227,11 @@ def task_problems(repo, task, base_ref):
         latest = max(rounds, key=lambda written: written["round"])
         if latest["verdict"] != "approve" and "escalation" not in latest:
             problems.append(f"review round {latest['round']} requests changes: fix the findings and review again")
+        # R1 is a subagent of the author's own session; from medium up the review is a separate process
+        # (R2). R3's human half is the approval on the pull request, which no ledger can show (docs/08).
+        declared = declared_class(repo, "HEAD", task) or "medium"
+        if latest["level"] == "R1" and declared != "low":
+            problems.append(f"the latest review is R1, and a {declared} task needs R2 or higher (docs/08, Review levels)")
     return problems
 
 

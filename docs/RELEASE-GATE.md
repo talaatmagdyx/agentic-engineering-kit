@@ -31,15 +31,15 @@ A hands-on adoption test and three independent reviews found six blockers for te
 
 | # | Item | Note |
 |---|---|---|
-| T1 | A private kit cannot be checked out by the GitHub stub | No `token:` input, and adding one is a refused edit |
-| T2 | A `CODEOWNERS` file under `docs` is classed low by the risk floor, and the settings deny only the root `CODEOWNERS` | Fail-open |
-| T3 | File-writing MCP tools are not matched by the design gate or the `Edit(...)` denies | Inferred from the matcher, not tested live |
-| T4 | Root folders named like installed modules (`venv`, `site`, `types`) block the loading gates | A folder without `__init__.py` shadows nothing |
-| T5 | CI does not compare a ledger's review level with the risk class, nor check simplifier evidence | `docs/08` now says so |
-| T6 | No runbook for daily use, no role-to-person mapping, no `CODEOWNERS` template, no glossary | Docs |
-| T7 | Stale statements in top-level docs (`SECURITY.md`, `docs/02`, seven `PHASE.md` status lines, unbuilt profiles in `docs/06`) | Docs |
-| T8 | `--uninstall` removes the whole `aek.yaml`, including the human-written grade | |
-| T9 | The project sync needs the project to support the tools' Python version, and network or a warm uv cache | Sandbox `allowedDomains` holds only GitHub hosts |
+| T1 | **Addressed, untested on a host.** A private kit cannot be checked out by the GitHub stub | The stub now passes `AEK_KIT_TOKEN` when the secret is set |
+| T2 | **Fixed.** A `CODEOWNERS` file under `docs` was classed low | Now High, and denied in the settings template |
+| T3 | **Partly addressed.** File-writing MCP tools were not matched by the design gate | The hook now judges MCP tools by name and path-like arguments, a guess (L2); the `Edit(...)` denies still do not cover them. Not tested in a live session |
+| T4 | **Fixed.** Root folders named like installed modules blocked the loading gates | Only packages and module files count now |
+| T5 | **Partly fixed.** CI now refuses an R1 review for a Medium or higher task | Simplifier evidence is still not checked; R3's human half is the pull-request approval |
+| T6 | **Done.** Runbook, roles, glossary and a `CODEOWNERS` template | `docs/16-team-runbook.md`, `templates/consumer/CODEOWNERS` |
+| T7 | **Done** for the statements the review listed | `docs/07` and `docs/13` still describe interim arrangements by phase number |
+| T8 | **Fixed.** `--uninstall` removed the whole `aek.yaml` | It now removes only the lines the install wrote |
+| T9 | The project sync needs the project to support the tools' Python version, wheels for every dependency (no source builds), and network or a warm uv cache | Sandbox `allowedDomains` holds only GitHub hosts |
 | T10 | A pilot with two engineers on one real repository | Before any wider rollout |
 
 ## Deferred low-severity notes

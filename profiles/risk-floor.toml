@@ -11,7 +11,7 @@ paths = [".github/*", ".github/**", "bitbucket-pipelines.yml"]
 [[floor]]
 class = "high"
 reason = "policy files"
-paths = [".claude/*", ".claude/**", ".mcp.json", "AGENTS.md", "CLAUDE.md", "CODEOWNERS", "aek.yaml", "aek.copies.json",
+paths = [".claude/*", ".claude/**", ".mcp.json", "AGENTS.md", "CLAUDE.md", "CODEOWNERS", "docs/CODEOWNERS", "aek.yaml", "aek.copies.json",
          "*/AGENTS.md", "*/CLAUDE.md"]
 
 [[floor]]
@@ -30,6 +30,11 @@ paths = ["ruff.toml", "*/ruff.toml", ".ruff.toml", "*/.ruff.toml", "pyrightconfi
 class = "high"
 reason = "database schema"
 paths = ["*/migrations/*", "migrations/*", "*.sql"]
+
+[[floor]]
+class = "medium"
+reason = "code under docs"
+paths = ["docs/*.py", "docs/*.sh", "docs/*.toml", "docs/*.cfg", "docs/*.ini"]
 
 [[floor]]
 class = "low"

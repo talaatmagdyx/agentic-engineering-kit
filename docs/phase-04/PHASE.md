@@ -1,6 +1,6 @@
 # Phase 04 — Claude adapter and permissions
 
-- **Status:** in progress. Started 2026-11-17 on the owner's instruction "Commit and push then start"; risk acceptances and decisions confirmed the same day (see "Owner decisions").
+- **Status:** closed (`docs/phase-04/REVIEW.md`); this line read "in progress" until 2026-11-20. Started 2026-11-17 on the owner's instruction "Commit and push then start"; risk acceptances and decisions confirmed the same day (see "Owner decisions").
 - **Branch:** `phase-04-claude-adapter`, from `phase-03-skills` at `204c3c2` (Phase 03 is not yet merged into `main`).
 - **Repository grade:** advisory (`aek.yaml`). The owner's own account is used; the agent identity is still deferred.
 
