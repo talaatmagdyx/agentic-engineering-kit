@@ -123,12 +123,14 @@ class Hosts(unittest.TestCase):
         self.assertEqual(code, 0, lines)
         self.assertEqual(sorted(self.stamps()["copies"]), sorted([SETTINGS, BITBUCKET]))
         self.assertEqual(consumer.uninstall(self.target)[0], 0)
-        self.assertEqual([p.name for p in self.target.iterdir()], [])
+        # The starters are the consumer's own from the first install on, so an uninstall leaves them.
+        self.assertEqual(sorted(p.name for p in self.target.iterdir()), ["AGENTS.md", "CLAUDE.md", "docs"])
 
     def test_uninstall_removes_the_bitbucket_copy(self):
         consumer.install(self.target, HEAD, "acme", host="bitbucket")
         self.assertEqual(consumer.uninstall(self.target)[0], 0)
-        self.assertEqual([p.name for p in self.target.iterdir()], [])
+        # The starters are the consumer's own from the first install on, so an uninstall leaves them.
+        self.assertEqual(sorted(p.name for p in self.target.iterdir()), ["AGENTS.md", "CLAUDE.md", "docs"])
 
 
 class AllowedDomains(unittest.TestCase):
