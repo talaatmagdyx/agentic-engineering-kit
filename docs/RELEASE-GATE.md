@@ -39,7 +39,7 @@ A hands-on adoption test and three independent reviews found six blockers for te
 | T6 | **Done.** Runbook, roles, glossary and a `CODEOWNERS` template | `docs/16-team-runbook.md`, `templates/consumer/CODEOWNERS` |
 | T7 | **Done** for the statements the review listed | `docs/07` and `docs/13` still describe interim arrangements by phase number |
 | T8 | **Fixed.** `--uninstall` removed the whole `aek.yaml` | It now removes only the lines the install wrote |
-| T9 | The project sync needs the project to support the tools' Python version, and network or a warm uv cache | Sandbox `allowedDomains` holds only GitHub hosts |
+| T9 | The project sync needs the project to support the tools' Python version, wheels for every dependency (no source builds), and network or a warm uv cache | Sandbox `allowedDomains` holds only GitHub hosts |
 | T10 | A pilot with two engineers on one real repository | Before any wider rollout |
 
 ## Deferred low-severity notes

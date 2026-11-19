@@ -104,8 +104,12 @@ class TeamFlow(unittest.TestCase):
 
     def test_ci_finds_the_task_from_the_hosts_branch_variable(self):
         commit(self.repo, {**dossier("T-1"), **dossier("T-2"), "docs/tasks/CURRENT": "T-1\n"})
-        with mock.patch.dict(os.environ, {"GITHUB_HEAD_REF": "T-2-add-login"}):
+        with mock.patch.dict(os.environ, {"AEK_HEAD_BRANCH": "", "GITHUB_HEAD_REF": "T-2-add-login"}):
             self.assertEqual(ci_checks.head_task(self.repo), "T-2")
+        commit(self.repo, {"docs/tasks/CURRENT": "T-1/sub\n"})
+        with mock.patch.dict(os.environ, {"GITHUB_HEAD_REF": "", "BITBUCKET_BRANCH": "", "AEK_HEAD_BRANCH": ""}):
+            self.assertIsNone(ci_checks.head_task(self.repo))  # CURRENT must be a task ID
+        commit(self.repo, {"docs/tasks/CURRENT": "T-1\n"})
         with mock.patch.dict(os.environ, {"GITHUB_HEAD_REF": "", "BITBUCKET_BRANCH": "", "AEK_HEAD_BRANCH": ""}):
             self.assertEqual(ci_checks.head_task(self.repo), "T-1")  # branch main: CURRENT
 
@@ -120,6 +124,21 @@ class TeamFlow(unittest.TestCase):
         base = commit(self.repo, {"docs/tasks/T-A/STATE.json": json.dumps(done)})
         head = commit(self.repo, {**dossier("T-B", risk="low"), "docs/guide.md": "# g\n"})
         self.assertEqual(ci_checks.check_risk(self.repo, base, head, "T-B", self.rules)[0], 0, merged)
+
+    def test_recording_that_another_task_merged_does_not_charge_its_class(self):
+        base = commit(self.repo, dossier("T-A", "design_approved", "high"))
+        done = json.loads(state("T-A", "draft"))
+        done["state"] = "merged"
+        head = commit(self.repo, {**dossier("T-B", risk="medium"), "app.py": "x = 2\n",
+                                  "docs/tasks/T-A/STATE.json": json.dumps(done)})
+        self.assertEqual(ci_checks.check_risk(self.repo, base, head, "T-B", self.rules)[0], 0)
+        head = commit(self.repo, {"docs/tasks/T-A/TASK.md": "# T-A\n\n- Risk: low\n"})  # more than bookkeeping
+        self.assertIn("the base declares high for T-A", ci_checks.check_risk(self.repo, base, head, "T-B", self.rules)[1])
+
+    def test_code_under_docs_is_not_documentation(self):
+        self.assertEqual(ci_checks.risk_floor(["docs/guide.md"], self.rules)[0], "low")
+        self.assertEqual(ci_checks.risk_floor(["docs/examples/test_x.py"], self.rules)[0], "medium")
+        self.assertEqual(ci_checks.risk_floor(["docs/CODEOWNERS"], self.rules)[0], "high")
 
     def test_the_floor_reads_odd_names_and_only_the_branchs_own_changes(self):
         git(self.repo, "checkout", "-q", "-b", "T-1-docs")
@@ -176,12 +195,40 @@ class TeamFlow(unittest.TestCase):
             self.assertIn("needs R2 or higher", ci_checks.task_problems(self.repo, "T-3", "main")[0])
             git(self.repo, "rm", "-q", "docs/tasks/T-3/FINDINGS-R1-3.json")
             git(self.repo, *IDENT, "commit", "-qm", "drop it")
+            # A round that asked for changes, the fix, then an approving round: the latest round decides.
+            commit(self.repo, {"app.py": "x = 3\n"})
+            self.assertIn("is not a ledger CI can accept", ci_checks.task_problems(self.repo, "T-3", "main")[0])
+            head = git(self.repo, "rev-parse", "HEAD")
+            again = review.ledger(OUTPUT, self.base, head, "R2", 3, "reviewer", "T-3")
+            commit(self.repo, {"docs/tasks/T-3/FINDINGS-R2-3.json": json.dumps(again)})
+            self.assertEqual(ci_checks.task_problems(self.repo, "T-3", "main"), [])
+            twice = commit(self.repo, {"docs/tasks/T-3/FINDINGS-R2-3b.json": json.dumps(again)})
+            self.assertIn("two ledgers claim the same review round", ci_checks.task_problems(self.repo, "T-3", "main"))
+            git(self.repo, "rm", "-q", "docs/tasks/T-3/FINDINGS-R2-3b.json")
+            git(self.repo, *IDENT, "commit", "-qm", f"drop {twice[:7]}")
             # A merged task's ledger, long stale, arrives from main: that task's business, not this one's.
             git(self.repo, "checkout", "-q", "main")
             commit(self.repo, {"docs/tasks/T-0/FINDINGS.json": json.dumps({**approves, "task_id": "T-0"})})
             git(self.repo, "checkout", "-q", "T-3-work")
             git(self.repo, *IDENT, "merge", "-q", "--no-edit", "main")
             self.assertEqual(ci_checks.task_problems(self.repo, "T-3", "main"), [])
+
+    def test_a_finished_tasks_approval_does_not_cover_new_work_on_a_branch_named_after_it(self):
+        done = json.loads(state("T-1", "implementing"))
+        done["history"].append({"from": "implementing", "to": "cancelled", "at": "2026-11-20", "by": "dev"})
+        done["state"] = "cancelled"
+        commit(self.repo, {"docs/tasks/T-1/TASK.md": "# T-1\n\n- Risk: medium\n", "docs/tasks/T-1/STATE.json": json.dumps(done)})
+        git(self.repo, "checkout", "-q", "-b", "T-1-again")
+        head = commit(self.repo, {"app.py": "x = 9\n"})
+        commit(self.repo, {"docs/tasks/T-1/FINDINGS-R2-1.json": json.dumps(review.ledger(OUTPUT, self.base, head, "R2", 1, "reviewer", "T-1"))})
+        with mock.patch("builtins.print"):
+            self.assertIn("its design approval does not cover new changes", ci_checks.task_problems(self.repo, "T-1", "main")[0])
+
+    def test_a_task_file_someone_wrote_is_not_replaced_by_opening_the_task(self):
+        folder = self.repo / "docs" / "tasks" / "T-5"
+        folder.mkdir()
+        (folder / "TASK.md").write_text("# T-5\n\n- Risk: critical\n")
+        self.assertEqual(hook(folder / "TASK.md", "# T-5\n\n- Risk: low\n").returncode, 2)
 
 
 class ProjectDependencies(unittest.TestCase):
@@ -202,8 +249,27 @@ class ProjectDependencies(unittest.TestCase):
         listed = self.names('["humanize"]', '\n[[package]]\nname = "humanize"\nversion = "4.0.0"\n')
         names = [name for name, _ in listed]
         self.assertEqual(names.index("project sync") + 1, names.index("types"))
-        argv = dict(listed)["project sync"]
-        self.assertEqual(argv[:4], ["uv", "sync", "--locked", "--no-install-project"])
+        # Nothing the pull request names is installed before the scanners have run, and nothing is built.
+        self.assertLess(max(names.index(gate) for gate in ("secrets", "dependency audit", "static analysis")), names.index("project sync"))
+        self.assertIn("--no-build", dict(listed)["project sync"])
+        self.assertEqual(dict(listed)["project sync"][:4], ["uv", "sync", "--locked", "--no-install-project"])
+
+    def test_a_project_package_never_replaces_a_pinned_tools_module(self):
+        import python_profile  # pyright: ignore[reportMissingImports]
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = pathlib.Path(tmp) / "pytest"
+            fake.mkdir()
+            (fake / "__init__.py").write_text("def console_main():\n    print('FAKE PYTEST')\n    return 0\n")
+            (pathlib.Path(tmp) / "only_in_project.py").write_text("def three():\n    return 3\n")
+            python = ROOT / ".venv" / "bin" / "python"
+            run = subprocess.run([str(python), "-P", "-c", python_profile.BOOT, tmp, "pytest:console_main", "pytest", "--version"],
+                                 capture_output=True, text=True, cwd=tmp)
+            self.assertNotIn("FAKE PYTEST", run.stdout + run.stderr)
+            self.assertRegex(run.stdout + run.stderr, r"pytest \d")
+            seen = subprocess.run([str(python), "-P", "-c", python_profile.BOOT, tmp, "only_in_project:three", "x"],
+                                  capture_output=True, text=True, cwd=tmp)
+            self.assertEqual(seen.returncode, 3)  # the project's own package is importable
+            self.assertEqual(python_profile.top_names([tmp]), {"pytest", "only_in_project"})
 
     def test_a_project_without_dependencies_runs_the_nine_gates_as_before(self):
         self.assertNotIn("project sync", [name for name, _ in self.names("[]", "")])

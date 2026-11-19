@@ -44,7 +44,7 @@ def task_from_branch(branch, names):
     whole word (`T-12` in `feature/T-12-add-login`, not in `T-123`), or None."""
     hits = [n for n in names if TASK_ID.match(n)
             and re.search(rf"(?<![A-Za-z0-9]){re.escape(n)}(?![A-Za-z0-9])", branch or "")]
-    return max(hits, key=len) if hits else None
+    return max(hits, key=lambda name: (len(name), name)) if hits else None  # one answer whatever the listing order
 
 
 def active_task(tasks):
@@ -69,7 +69,8 @@ def opens_task(target, tasks):
     is opened. A new STATE.json has already been checked to carry no approval entry."""
     try:
         return (target.name in ("TASK.md", "STATE.json") and bool(TASK_ID.match(target.parent.name))
-                and os.path.samefile(target.parent.parent, tasks) and not (target.parent / "STATE.json").exists())
+                and os.path.samefile(target.parent.parent, tasks) and not (target.parent / "STATE.json").exists()
+                and not target.exists())  # creating, never replacing: a TASK.md someone wrote stays theirs
     except OSError:
         return False
 
@@ -102,7 +103,7 @@ def problems(state, task_id):
         return out + ["approvals must be a list and history a non-empty list"]
     tokens = set()
     for n, a in enumerate(approvals):
-        if not isinstance(a, dict) or a.get("token") not in TOKENS or not all(
+        if not isinstance(a, dict) or not isinstance(a.get("token"), str) or a["token"] not in TOKENS or not all(
                 isinstance(a.get(k), str) and a[k].strip() for k in ("by", "at", "evidence")):
             out.append(f"approval {n} needs a known token and non-empty by, at and evidence")
         else:

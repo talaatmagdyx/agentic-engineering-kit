@@ -32,6 +32,11 @@ reason = "database schema"
 paths = ["*/migrations/*", "migrations/*", "*.sql"]
 
 [[floor]]
+class = "medium"
+reason = "code under docs"
+paths = ["docs/*.py", "docs/*.sh", "docs/*.toml", "docs/*.cfg", "docs/*.ini"]
+
+[[floor]]
 class = "low"
 reason = "documentation"
 paths = ["*.md", "docs/*", "docs/**"]
