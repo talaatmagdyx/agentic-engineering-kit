@@ -230,6 +230,60 @@ class TeamFlow(unittest.TestCase):
         (folder / "TASK.md").write_text("# T-5\n\n- Risk: critical\n")
         self.assertEqual(hook(folder / "TASK.md", "# T-5\n\n- Risk: low\n").returncode, 2)
 
+    def stop(self, kit, **event):
+        return subprocess.run([sys.executable, "-I", str(ROOT / "hooks" / "stop_gate.py")], input=json.dumps(event),
+                              capture_output=True, text=True,
+                              env={"PATH": os.environ["PATH"], "CLAUDE_PROJECT_DIR": str(self.repo), "AEK_KIT": str(kit)})
+
+    def test_the_stop_hook_sends_the_agent_back_once_for_lint_on_the_files_it_changed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = pathlib.Path(tmp) / ".venv" / "bin" / "ruff"
+            fake.parent.mkdir(parents=True)
+            # A stand-in ruff: fails when any file it is given holds the word BAD.
+            fake.write_text("#!/bin/sh\nfor f in \"$@\"; do [ -f \"$f\" ] && grep -q BAD \"$f\" && { echo \"$f: E999 bad\"; exit 1; }; done; exit 0\n")
+            fake.chmod(0o755)
+            self.assertEqual(self.stop(tmp).returncode, 0)  # nothing changed
+            (self.repo / "app.py").write_text("x = 'BAD'\n")
+            sent_back = self.stop(tmp)
+            self.assertEqual(sent_back.returncode, 2)
+            self.assertIn("lint fails on the files you changed", sent_back.stderr)
+            self.assertIn("./app.py: E999 bad", sent_back.stderr)
+            self.assertEqual(self.stop(tmp, stop_hook_active=True).returncode, 0)  # asked once, never a loop
+            (self.repo / "app.py").write_text("x = 'fine'\n")
+            self.assertEqual(self.stop(tmp).returncode, 0)
+            (self.repo / "app.py").write_text("x = 'BAD'\n")
+            (self.repo / "docs" / "tasks" / "README.md").unlink()
+            (self.repo / "docs" / "tasks").rmdir()
+            self.assertEqual(self.stop(tmp).returncode, 0)  # a project that has not adopted the kit
+
+    def test_the_review_brief_lists_changes_outside_the_designs_scope(self):
+        design = "# Design\n\n## Files in scope\n\n- `app.py`\n- `tests/*.py`\n\n## Tests\n\n- `other.py` is not a scope line\n"
+        base = commit(self.repo, {**dossier("T-4", "implementing"), "docs/tasks/T-4/DESIGN.md": design})
+        head = commit(self.repo, {"app.py": "x = 2\n", "tests/test_app.py": "\n", "billing/pay.py": "y = 1\n",
+                                  "docs/tasks/T-4/STATE.json": state("T-4", "locally_verified")})
+        brief = review.brief(self.repo, base, head, "T-4")
+        outside = brief.split("## Changed outside the design's scope")[1].split("## Changed paths")[0]
+        self.assertIn("billing/pay.py", outside)
+        for inside in ("app.py\n", "tests/test_app.py", "STATE.json"):
+            self.assertNotIn(inside, outside.replace("billing/pay.py", ""))
+        # A task opened on this branch: the design is shown from the head and labelled, never dropped.
+        opened = review.brief(self.repo, self.base, head, "T-4")
+        self.assertIn("DESIGN.md (from the head commit", opened)
+        no_scope = commit(self.repo, {"docs/tasks/T-4/DESIGN.md": "# Design\n"})
+        self.assertIn("names no files in scope", review.brief(self.repo, no_scope, commit(self.repo, {"app.py": "x = 3\n"}), "T-4"))
+
+    def test_task_metrics_come_from_the_dossiers(self):
+        commit(self.repo, {**dossier("T-8", "implementing", extra=["blocked", "implementing"]), "docs/tasks/T-9/STATE.json": "{"})
+        head = git(self.repo, "rev-parse", "HEAD")
+        asks = review.ledger({"verdict": "request_changes", "findings": [
+            {"finding_id": "F1", "severity": "high", "category": "correctness", "file": "app.py", "line": 1,
+             "assertion": "a", "reproduction": "r", "confidence": "high"}]}, self.base, head, "R2", 1, "reviewer", "T-8")
+        commit(self.repo, {"docs/tasks/T-8/FINDINGS-R2-1.json": json.dumps(asks)})
+        rows = {row["task"]: row for row in ci_checks.task_metrics(self.repo)}
+        self.assertEqual({k: rows["T-8"][k] for k in ("risk", "review_rounds", "findings", "findings_open", "blocked", "days")},
+                         {"risk": "medium", "review_rounds": 1, "findings": 1, "findings_open": 1, "blocked": 1, "days": 0})
+        self.assertIn("problem", rows["T-9"])
+
 
 class ProjectDependencies(unittest.TestCase):
     """A project with third-party dependencies has them installed from its own lock for the gates that import it."""

@@ -42,6 +42,22 @@ A hands-on adoption test and three independent reviews found six blockers for te
 | T9 | The project sync needs the project to support the tools' Python version, wheels for every dependency (no source builds), and network or a warm uv cache | Sandbox `allowedDomains` holds only GitHub hosts |
 | T10 | A pilot with two engineers on one real repository | Before any wider rollout |
 
+## Comparison with published practice (2026-11-20)
+
+Nine gaps against what Stripe, Spotify, Anthropic, GitHub, DORA and OWASP publish. State after branch `practice-gaps`:
+
+| # | Gap | State |
+|---|---|---|
+| G1 | The agent runs on a laptop; the dev container is unverified | **Open.** Needs the owner's approval to build the image (downloads), then the checks of O2 |
+| G2 | No MCP allowlist | **Addressed for a company** by a managed-settings starting point, undeployed and untested. A project file cannot bind a user |
+| G3 | Local gates depend on the agent running them | **Partly.** A Stop hook gives lint and format feedback once per stop; the full gates stay an instruction locally. Not run in a live session |
+| G4 | No measurement | **Addressed.** `--task-metrics`; thresholds come from a pilot |
+| G5 | No rollout plan | **Addressed on paper** (`docs/17`). The pilot itself is open (T10) |
+| G6 | One global rules file | **Documented** in the runbook: path-scoped rule files |
+| G7 | Agent identity, commit marking, requester cannot approve | **Open.** An owner decision (`docs/17`); host-enforced only on an enforced grade |
+| G8 | Nothing compares the change with the design's scope | **Addressed** in the review brief. CI does not check it |
+| G9 | No light path for small changes | **Open by choice.** An owner decision (`docs/17`); the kit keeps design approval for every code change |
+
 ## Deferred low-severity notes
 
 Each phase's `REVIEW.md` lists its own; none blocks the release, and each is to be re-checked when its file next changes.

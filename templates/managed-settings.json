@@ -1,0 +1,10 @@
+{
+  "allowManagedMcpServersOnly": true,
+  "allowedMcpServers": [
+    { "serverName": "context7" }
+  ],
+  "deniedMcpServers": [],
+  "permissions": {
+    "disableBypassPermissionsMode": "disable"
+  }
+}

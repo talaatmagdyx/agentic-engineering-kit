@@ -235,6 +235,38 @@ def task_problems(repo, task, base_ref):
     return problems
 
 
+def task_metrics(repo):
+    """One record per task dossier, for a pilot's numbers (docs/17): how long the task took, how often it
+    was stopped, how many review rounds it needed and what they found. Read from the dossiers alone, so the
+    dates are the ones people and the agent wrote."""
+    import datetime
+
+    rows = []
+    for dossier in sorted(p for p in (repo / "docs" / "tasks").glob("*") if p.is_dir()):
+        try:
+            state = json.loads((dossier / "STATE.json").read_text())
+            history = state["history"]
+            days = (datetime.date.fromisoformat(history[-1]["at"][:10]) - datetime.date.fromisoformat(history[0]["at"][:10])).days
+        except (OSError, ValueError, KeyError, TypeError, IndexError, RecursionError):
+            rows.append({"task": dossier.name, "problem": "STATE.json cannot be read"})
+            continue
+        findings, rounds = [], 0
+        for ledger in sorted(dossier.glob("FINDINGS*.json")):
+            try:
+                findings += json.loads(ledger.read_text())["findings"]
+                rounds += 1
+            except (OSError, ValueError, KeyError, TypeError, RecursionError):
+                pass
+        steps = [step.get("to") for step in history if isinstance(step, dict)]
+        rows.append({"task": dossier.name, "state": state.get("state"),
+                     "risk": (DECLARED.search((dossier / "TASK.md").read_text()) or [None, None])[1] if (dossier / "TASK.md").is_file() else None,
+                     "days": days, "review_rounds": rounds, "findings": len(findings),
+                     "findings_open": sum(1 for f in findings if isinstance(f, dict) and f.get("disposition") == "open"),
+                     "blocked": steps.count("blocked"), "changes_requested": steps.count("changes_requested"),
+                     "escalated": steps.count("escalated")})
+    return rows
+
+
 def run_ci(repo, base_ref, evidence, tools_project):
     """The one sequence every CI host runs on a pull request (docs/08, docs/09), stopping at the first failure:
     the grade and the risk floor against the base branch, the task's design approval and review ledgers

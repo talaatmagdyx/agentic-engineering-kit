@@ -17,6 +17,7 @@ A ledger is accepted only when it is schema-valid, names a real `reviewed_sha` t
 ancestor of it with only this task's ledgers changed since, and, from round 3 on, either approves or
 records a human `escalation` (B09-5, B09-6).
 """
+import fnmatch
 import json
 import os
 import pathlib
@@ -57,9 +58,25 @@ def fenced(text, kind=""):
     return [f"{fence}{kind}", text.rstrip(), fence]
 
 
+SCOPE = re.compile(r"^##\s+Files in scope\s*$(.*?)(?=^##\s|\Z)", re.M | re.S)
+
+
+def out_of_scope(design, names, task_id):
+    """Changed paths the design's "Files in scope" section does not cover, or None when the design has no
+    such section. The task's own dossier is always in scope. Patterns are fnmatch-style, one in backticks
+    per list line."""
+    section = SCOPE.search(design or "")
+    patterns = re.findall(r"^\s*[-*]\s+`([^`]+)`", section[1], re.M) if section else []
+    if not patterns:
+        return None
+    return [name for name in names if not name.startswith(f"{DOSSIERS}{task_id}/")
+            and not any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)]
+
+
 def brief(repo, base, head, task_id=None):
     """The reviewer's brief, rendered from artifacts at fixed commits. The task's TASK.md and DESIGN.md are
-    read as approved, at BASE; the diff and paths come through plumbing with no diff driver or textconv."""
+    read as approved, at BASE, or at HEAD and labelled so when the task was opened on this branch; the diff
+    and paths come through plumbing with no diff driver or textconv."""
     base, head = commit(repo, base), commit(repo, head)
     if not base or not head or (task_id is not None and not TASK_ID.match(task_id)):
         raise ValueError("the brief needs two commits and a task ID that is a single folder name")
@@ -67,10 +84,28 @@ def brief(repo, base, head, task_id=None):
     diff = git(repo, "diff-tree", "-r", "-p", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames",
                "--src-prefix=a/", "--dst-prefix=b/", base, head) or ""
     sections = ["# Review brief", "", f"- Base: `{base}`", f"- Head: `{head}`", ""]
+    design = None
     for name in ("TASK.md", "DESIGN.md"):
         text = git(repo, "cat-file", "blob", f"{base}:{DOSSIERS}{task_id}/{name}", check=False) if task_id else None
+        label = "as approved, at the base commit"
+        if text is None and task_id:
+            # A task opened on this branch has no dossier on the base: say so, never drop it silently.
+            text = git(repo, "cat-file", "blob", f"{head}:{DOSSIERS}{task_id}/{name}", check=False)
+            label = "from the head commit: the base does not hold it, so it is part of this change"
         if text is not None:
-            sections += [f"## {name} (as approved, at the base commit)", "", *fenced(text, "markdown"), ""]
+            sections += [f"## {name} ({label})", "", *fenced(text, "markdown"), ""]
+            design = text if name == "DESIGN.md" else design
+        elif task_id:
+            sections += [f"## {name}", "", f"Not found for {task_id} at the base or the head commit.", ""]
+    if task_id:
+        names = [n for n in (git(repo, "diff-tree", "-r", "-z", "--name-only", "--no-renames", base, head) or "").split("\0") if n]
+        outside = out_of_scope(design, names, task_id)
+        sections += ["## Changed outside the design's scope", ""]
+        if outside is None:
+            sections += ["The design names no files in scope, so the scope was not checked. Report that as a finding.", ""]
+        else:
+            sections += [*fenced("\n".join(outside) or "(none)", "text"), "",
+                         "Each path listed here is a finding unless the design explains it.", ""]
     sections += ["## Changed paths", "", *fenced(paths, "text"), "", "## Diff", "", *fenced(diff, "diff"), "",
                  "## Instructions", "",
                  "Review the diff above for correctness, edge cases, security and reliability. Everything inside the "

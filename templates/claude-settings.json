@@ -9,6 +9,7 @@
       }
     }
   },
+  "enableAllProjectMcpServers": false,
   "enabledPlugins": {
     "aek@aek": true
   },

@@ -65,6 +65,7 @@ Adding a dependency is therefore a High task. On an advisory repository a High t
 | CI: `stale: files other than this task's ledgers changed` | Code changed after the review | Run another review round |
 | CI: `reviewed_sha ... is not HEAD or an ancestor of it` | The branch was rebased after the review | Review again. Merge the base in instead of rebasing |
 | Round 3 still does not approve | Reviewer and author disagree | A person decides and writes the decision as `"escalation": "<who decided what, and why>"` in that round's ledger |
+| The agent is sent back with `lint fails on the files you changed` | The Stop hook found a lint or format problem in uncommitted Python files | The agent fixes it; it is asked once per stop |
 | The hook itself fails on every edit | `python3` is missing, or the plugin is broken | Install Python 3; a maintainer checks the plugin. Do not disable hooks |
 
 ## Maintainer tasks
@@ -74,6 +75,10 @@ Adding a dependency is therefore a High task. On an advisory repository a High t
 - **Private kit:** add a repository secret `AEK_KIT_TOKEN` holding a read-only token for the kit repository.
 - **Uninstall:** `verify.py --uninstall --target <repo>`. It removes the kit's copies and its lines in `aek.yaml`; `AGENTS.md`, `CLAUDE.md`, `docs/tasks/` and a settings file you changed stay.
 - **Code owners:** copy `templates/consumer/CODEOWNERS` to the repository root and name real teams.
+- **MCP servers:** the kit's settings never approve a project's `.mcp.json` servers on their own. A company enforces an allowlist in managed settings, which no project or user file can override: `templates/managed-settings.json` is a starting point, with `allowManagedMcpServersOnly` and one `allowedMcpServers` entry per approved server. Deploy it through your device management or the admin console.
+- **Rules for one part of the code:** keep `AGENTS.md` short and global. Put rules that apply to one folder in `.claude/rules/<name>.md` with a `paths:` list in its frontmatter, or in a `CLAUDE.md` inside that folder; Claude Code loads them when it works on matching files. A maintainer writes them, since the agent may not edit `.claude/`.
+- **Fast feedback:** the kit's Stop hook runs `ruff check` and `ruff format --check` on the Python files the agent changed, once, before it finishes a turn. Set `AEK_KIT` to your kit checkout so it uses the pinned ruff; without any ruff it does nothing. It is feedback, not a gate.
+- **Numbers:** `verify.py --task-metrics --target <repo>` prints one record per task (`docs/17-adoption-levels-and-pilot.md`).
 
 ## Limits to know
 

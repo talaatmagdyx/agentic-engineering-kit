@@ -31,7 +31,7 @@ Do the steps in order. After each one, append the step to `history` in `docs/tas
 
 1. **Open the task** (`draft`): create `docs/tasks/<ID>/TASK.md` (goal, testable acceptance criteria, `- Risk: <class>` on its own line) and `STATE.json`. Changing CI, policy or tool configuration files makes the task High.
 2. **Research** (`researched`): for version-sensitive APIs use the `context7-research` skill; write `docs/tasks/<ID>/RESEARCH.md`.
-3. **Design** (`design_proposed`): write `docs/tasks/<ID>/DESIGN.md` with the options, the choice and the files in scope. Use `requirements-analysis` and `architecture-review` where they apply.
+3. **Design** (`design_proposed`): write `docs/tasks/<ID>/DESIGN.md` with the options, the choice and a `## Files in scope` section: one pattern in backticks per list line. The review brief lists every changed path outside it. Use `requirements-analysis` and `architecture-review` where they apply.
 4. **Stop for approval.** Tell the human the design is ready. Continue only when `STATE.json` holds a `design_approved` approval they wrote. Until then only the task folder can be edited.
 5. **Implement test-first** (`tests_defined`, `implementing`): the `tdd-implementation` skill.
 6. **Gates** (`locally_verified`): run `uv run --locked --project <kit> python -I <kit>/scripts/verify.py --profile python --target . --task <ID> --evidence <file outside the repository>`. A `FAIL` or `BLOCKED` line is not a pass: read the tool's output printed under it, fix, run again.
