@@ -194,7 +194,8 @@ ENTRY = {"pytest": "pytest:console_main", "import-linter": "importlinter.cli:lin
 
 
 def top_names(sites):
-    return {entry.name.split(".")[0] for site in sites for entry in pathlib.Path(site).iterdir() if not entry.name.endswith("-info")}
+    return {entry.name.split(".")[0] for site in sites for entry in pathlib.Path(site).iterdir()
+            if not entry.name.endswith("-info") and entry.name != "__pycache__"}
 
 
 # The gates that import the project's code, and so need the project's own packages.
