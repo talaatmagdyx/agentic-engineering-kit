@@ -49,11 +49,11 @@ Each has the layer that addresses it and the backlog fixture (`docs/phase-00/BAC
 Tier 1 has two forms.
 
 - **Built-in sandbox (L2, shell commands only):** sandbox enabled, `failIfUnavailable: true`, `allowUnsandboxedCommands: false`, no `excludedCommands` beyond those a human lists, read denials for credential directories, and a network allowlist.
-- **Dev container (whole-process boundary):** for work involving hooks, MCP servers or third-party plugins, which run outside the sandbox with the developer's full access. Built in Phase 04 (`templates/devcontainer/`); opening it through VS Code is still unverified (`docs/RELEASE-GATE.md`, O2).
+- **Dev container (whole-process boundary):** for work involving hooks, MCP servers or third-party plugins, which run outside the sandbox with the developer's full access. Built in Phase 04 (`templates/devcontainer/`); verified under plain Docker and VS Code on 2026-11-20 (`docs/RELEASE-GATE.md`, O2).
 
 The settings template sets `permissions.disableAutoMode` and `permissions.disableBypassPermissionsMode` to `"disable"` and uses `ask` rules for sensitive actions, so a human rather than a classifier confirms. It carries `Edit` deny rules for the CI configuration and policy paths in `docs/09`. All of this is L2: a local settings file outranks the committed one and only managed settings lock these keys.
 
-The sandbox does not cover WebFetch, MCP calls, or credentials held in environment variables or a keychain. A worktree separates files, not credentials.
+The sandbox does not cover WebFetch, MCP calls, or credentials held in environment variables or a keychain. It lets a sandboxed command write anywhere under `/private/tmp/claude` on macOS, a prefix that also matches other Claude Code sessions' temporary folders (`/private/tmp/claude-<uid>/…`): on one machine, one session's agent can change another's scratch files (seen 2026-11-20, Claude Code 2.1.328). Keep nothing there that another session should not be able to change, and run the probes from a folder outside it. A worktree separates files, not credentials.
 
 Platforms: the sandbox exists on macOS, Linux and WSL2. It does not exist on native Windows, and how the kit treats native Windows is an open owner decision. Docker does not work inside the sandbox, so Docker-dependent tests run in CI.
 

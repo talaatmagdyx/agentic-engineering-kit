@@ -2,7 +2,8 @@
 
 Usage: python3 -I probes/deny_fixtures.py WORKDIR [SETTINGS]
 
-WORKDIR must be a new or empty directory outside any repository you care about. SETTINGS is the
+WORKDIR must be a new or empty directory outside any repository you care about, and outside
+/private/tmp/claude*: the sandbox may write there, so fixture 16 would fail for the wrong reason. SETTINGS is the
 Claude Code settings file to test, by default the kit's templates/claude-settings.json; pass a
 consumer's .claude/settings.json to test that copy. The script builds a throwaway repository with
 those settings, local bare remotes, and a copy of the kit as the plugin, then runs each fixture.

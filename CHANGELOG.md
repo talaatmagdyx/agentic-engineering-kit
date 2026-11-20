@@ -2,6 +2,12 @@
 
 The kit has no release yet. Each entry is a completed phase; commit SHAs refer to this repository.
 
+## Unreleased — O3 and K3 evidence (2026-11-20, branch `o3-k3-evidence`)
+
+- **O3 done.** The plugin installs from the private marketplace at a pinned SHA, and a session loads its 7 skills and 5 roles. The CLI alone does not register a marketplace that only project settings declare.
+- **K3 measured.** New `probes/golden_sessions.py` runs golden tasks 1, 2, 6 and 7 as headless sessions, baseline versus kit. Both arms passed every run; the kit's reviews cost about three times as much. The fixtures are too easy to show a difference.
+- **Sandbox temp folder.** `docs/07` notes that the sandbox lets a command write anywhere under `/private/tmp/claude`, other sessions' folders included; the deny-fixture probe says to run outside it.
+
 ## Unreleased — review leftovers (2026-11-20, branch `review-leftovers`)
 
 - **Settings template.** `git stash push` no longer asks (the global-option push rules now need an option, `git -* push*`). A force push is denied with the flag anywhere or as a `+` refspec. Reads of `~/.pypirc`, `~/.npmrc` and `.env` files are denied.
