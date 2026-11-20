@@ -15,13 +15,22 @@
     "${localEnv:HOME}",
     "${localWorkspaceFolder}"
   ],
-  "workspaceMount": "source=aek-agent-${devcontainerId},target=/workspace,type=volume",
+  "workspaceMount": "",
   "workspaceFolder": "/workspace",
   "mounts": [
+    "source=aek-agent-${devcontainerId},target=/workspace,type=volume",
     "source=${localEnv:HOME}/.aek${localWorkspaceFolder}/=io/inbox,target=/inbox,type=bind,readonly",
     "source=${localEnv:HOME}/.aek${localWorkspaceFolder}/=io/outbox,target=/outbox,type=bind"
   ],
   "postCreateCommand": "aek-clone",
+  "postAttachCommand": "rm -f /tmp/vscode-ssh-auth-*.sock /tmp/vscode-remote-containers-ipc-*.sock /tmp/vscode-git-*.sock; git config --global --unset-all credential.helper; rm -f ~/.docker/config.json; true",
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "git.terminalAuthentication": false
+      }
+    }
+  },
   "containerEnv": {
     "GIT_TERMINAL_PROMPT": "0"
   }

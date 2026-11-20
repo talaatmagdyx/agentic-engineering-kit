@@ -2,6 +2,11 @@
 
 The kit has no release yet. Each entry is a completed phase; commit SHAs refer to this repository.
 
+## Unreleased — team defaults (2026-11-20, branch `team-defaults`)
+
+- **G7 and G9 defaults** in the starter `AGENTS.md`: agent-written commits end with a neutral `Agent-Assisted: yes` trailer and the requester does not approve alone; no code change skips design approval, but a small change may have a short design. Teams change them in their own `AGENTS.md`.
+- **Dev container under VS Code (O2).** The recipe did not start in VS Code (`${devcontainerId}` is not substituted in `workspaceMount`); the volume moved to `mounts`. VS Code forwarded the host's SSH agent and git login on attach; a `postAttachCommand` now removes them, and `probes/vscode_attach_check.sh` checks it.
+
 ## Unreleased — team readiness (2026-11-20, branch `team-readiness-blockers`)
 
 Fixes for the six blockers of the 2026-11-19 team-readiness review. Not yet run on a code host or by a second engineer.

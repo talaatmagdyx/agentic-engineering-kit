@@ -7,7 +7,7 @@ Written 2026-11-18 at the end of Phase 12. Phases 01 to 12 are built; each phase
 | # | Item | What the owner does | Then | From |
 |---|---|---|---|---|
 | O1 | Real Context7 query (B05-2) | **Done 2026-11-18**: connected through the claude.ai Context7 connector (the same hosted server as the plugin, not the pinned plugin) | Ledger: `docs/research/ruff-per-file-ignores-context7.md`, three claims verified at Ruff 0.17.3, no discrepancy | `docs/phase-05/PHASE.md` |
-| O2 | VS Code dev container | **Image and recipe verified 2026-11-20** with plain Docker: 12 of 12 isolation checks pass (`docs/hardening/devcontainer-verification.md`). Still to do: open `templates/devcontainer/` through VS Code or the dev container CLI | Run the same checks inside it: those tools can forward the host's SSH agent and git credentials; settles U9 | `docs/phase-04/REVIEW.md` |
+| O2 | VS Code dev container | **Verified 2026-11-20** under plain Docker (12 of 12) and under VS Code 1.123.0 after two recipe fixes: the workspace volume moved to `mounts`, and a `postAttachCommand` removes the SSH agent, credential-helper and git sockets VS Code forwards (`docs/hardening/devcontainer-verification.md`). Not run: a signed-in agent session inside, and the per-laptop VS Code settings | Re-run `probes/vscode_attach_check.sh` after each VS Code or Dev Containers update |
 | O3 | Plugin install from the marketplace | In a throwaway project, copy `templates/claude-settings.json` with the real owner and a full SHA as `ref`, start Claude Code | Confirm the `aek` skills and roles load; the Claude channel is so far compared as data only (Phase 11) | `docs/phase-04/REVIEW.md`, `docs/phase-11/PHASE.md` |
 | O4 | User-level R2 isolation (Phase 09) | Run `claude setup-token` | Re-run the R2 fixture with user-level hooks and plugins planted; until then Medium-risk work stays on interim R3 | `docs/phase-09/REVIEW.md` |
 | O5 | A consumer repository on GitHub | Create one (an account change) | First real run of `templates/ci/github-verify.yml` (B10-1 is so far unexercised) | `docs/phase-10/PHASE.md` |
@@ -48,15 +48,15 @@ Nine gaps against what Stripe, Spotify, Anthropic, GitHub, DORA and OWASP publis
 
 | # | Gap | State |
 |---|---|---|
-| G1 | The agent runs on a laptop; the dev container is unverified | **Partly.** The image builds and isolates the agent under plain Docker (12 of 12 checks). Opening it through VS Code is still unverified (O2), and the container's own network is open |
+| G1 | The agent runs on a laptop; the dev container is unverified | **Mostly.** The container isolates the agent under plain Docker and under VS Code after the recipe fixes (O2). The cleanup runs just after VS Code attaches, and the container's own network is open |
 | G2 | No MCP allowlist | **Addressed for a company** by a managed-settings starting point, undeployed and untested. A project file cannot bind a user |
 | G3 | Local gates depend on the agent running them | **Partly.** A Stop hook gives lint and format feedback once per stop; the full gates stay an instruction locally. Not run in a live session |
 | G4 | No measurement | **Addressed.** `--task-metrics`; thresholds come from a pilot |
 | G5 | No rollout plan | **Addressed on paper** (`docs/17`). The pilot itself is open (T10) |
 | G6 | One global rules file | **Documented** in the runbook: path-scoped rule files |
-| G7 | Agent identity, commit marking, requester cannot approve | **Open.** An owner decision (`docs/17`); host-enforced only on an enforced grade |
+| G7 | Agent identity, commit marking, requester cannot approve | **Default set** in the starter `AGENTS.md`: a neutral `Agent-Assisted: yes` trailer, and the requester does not approve alone. An instruction (L1); "requester cannot approve" is host-enforced only on an enforced grade. No agent identity |
 | G8 | Nothing compares the change with the design's scope | **Addressed** in the review brief. CI does not check it. When the task is opened on the same branch the scope list comes from the change itself, and the brief says so |
-| G9 | No light path for small changes | **Open by choice.** An owner decision (`docs/17`); the kit keeps design approval for every code change |
+| G9 | No light path for small changes | **Decided: no skip.** The starter `AGENTS.md` allows a short design for a small change; a human still approves it. Revisit with pilot data on time to merge for small tasks |
 
 ## Deferred low-severity notes
 

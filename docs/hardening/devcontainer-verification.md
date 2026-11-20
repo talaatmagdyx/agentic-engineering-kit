@@ -29,7 +29,36 @@ A commit made inside came back as `/outbox/agent.bundle` and was fetched on the 
 
 ## What this does not show
 
-- **VS Code and the dev container CLI.** Both can forward the host's SSH agent and git credentials into a container they open, which would undo the first five checks. Not run: the CLI is not installed here, and VS Code needs the owner. O2 stays open for that part.
+- **VS Code** is covered in the next section.
 - Claude Code was not signed in inside the container, so no agent session ran there.
 - The container's network is Docker's default: it reaches the internet. The agent's sandbox inside it limits that; the container itself does not.
 - A build on a docker-container builder without amd64 emulation fails with `exec /bin/sh: no such file or directory`; use a builder that can run amd64.
+
+## VS Code (2026-11-20)
+
+Run with VS Code 1.123.0 and Dev Containers 0.466.0 on the same Mac, on a scratch repository, with `probes/vscode_attach_check.sh`. The host had an SSH key loaded in its agent and git's keychain helper set, so forwarding would show. The image was the one built above (`"image"` in place of `"build"` in the scratch copy only, because VS Code builds with the default builder, which here cannot emulate amd64).
+
+### Found and fixed
+
+1. **The recipe did not start in VS Code.** `${devcontainerId}` is not substituted in `workspaceMount`, so Docker refused the volume name `aek-agent-${devcontainerId}`. Plain `docker run` never read that field. Fixed: the volume is in `mounts`, where the variable is substituted, and `workspaceMount` is `""`, so VS Code mounts no host folder.
+2. **VS Code forwards the host's logins when it attaches.** Before the fix, after attaching: an SSH agent socket in `/tmp` leading to the host's key, a git credential helper in `~/.gitconfig` and `/etc/gitconfig` that asks VS Code on the host for the GitHub login, the host's `.gitconfig` copied in, and a git-extension socket. There is no VS Code setting that turns off the SSH agent forwarding. Fixed: a `postAttachCommand` deletes the SSH, helper and git-extension sockets, removes the global credential helper and any Docker credential store, and the recipe sets `git.terminalAuthentication` to `false`.
+
+### Result after the fix
+
+| Check, after VS Code attached | Result |
+|---|---|
+| Container starts with the recipe's mounts only (`/inbox` read-only, `/outbox`, the workspace volume) | Pass |
+| SSH agent socket | None; `SSH_AUTH_SOCK` in VS Code's environment points at a deleted socket |
+| VS Code's helper socket (git and Docker logins) | None |
+| `git credential fill` for github.com with VS Code's environment | 0 passwords returned |
+| Docker credential store | Absent |
+| `git push` from the container | Fails: `could not read Username` |
+
+### Limits
+
+- **The cleanup runs after VS Code attaches.** For a few seconds the channels exist; no agent is running yet. The command runs again on every attach.
+- **The git extension recreates its socket** within a second. With terminal authentication off, a terminal gets no `GIT_ASKPASS`. A process that sets it by hand can make VS Code ask the human for a password; it cannot read a stored one silently. Not tested further.
+- **`/etc/gitconfig` keeps VS Code's helper line** (root-owned); it fails because its socket is gone.
+- **The opposite case was not run.** Before the fix the socket and helper were present; a password was not actually fetched, so as not to touch the owner's real token.
+- **Belt and braces on each laptop:** set the VS Code user settings `dev.containers.copyGitConfig` to `false`, `dev.containers.gitCredentialHelperConfigLocation` to `none` and `dev.containers.dockerCredentialHelper` to `false`. The recipe cannot set these. Not tested here.
+- The dev container CLI alone (`devcontainer up`) forwards nothing; the forwarding comes from VS Code attaching.
