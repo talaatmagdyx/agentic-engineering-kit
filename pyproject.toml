@@ -21,6 +21,9 @@ dev = [
 
 # The kit is its own workspace root. Without this, uv run from a checkout placed inside another project
 # (a consumer's CI) walks up, and that project could name the kit as a member and supply the lock.
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 [tool.uv.workspace]
 members = []
 
