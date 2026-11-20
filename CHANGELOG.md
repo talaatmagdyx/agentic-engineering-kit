@@ -2,6 +2,11 @@
 
 The kit has no release yet. Each entry is a completed phase; commit SHAs refer to this repository.
 
+## Unreleased — review leftovers (2026-11-20, branch `review-leftovers`)
+
+- **Settings template.** `git stash push` no longer asks (the global-option push rules now need an option, `git -* push*`). A force push is denied with the flag anywhere or as a `+` refspec. Reads of `~/.pypirc`, `~/.npmrc` and `.env` files are denied.
+- **Docs.** One upgrade procedure (`--install` with the new SHA); engineers run `claude plugin marketplace update aek` after an upgrade. `docs/09` no longer calls VS Code unverified. The owner's account name is gone from `docs/phase-02/PHASE.md`. Bare `pytest` at the kit root collects `tests/` only.
+
 ## Unreleased — team defaults (2026-11-20, branch `team-defaults`)
 
 - **G7 and G9 defaults** in the starter `AGENTS.md`: agent-written commits end with a neutral `Agent-Assisted: yes` trailer and the requester does not approve alone; no code change skips design approval, but a small change may have a short design. Teams change them in their own `AGENTS.md`.

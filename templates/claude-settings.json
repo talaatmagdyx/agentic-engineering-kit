@@ -21,9 +21,9 @@
       "Bash(git push *)",
       "Bash(git push)",
       "Bash(git -C * push *)",
-      "Bash(git * push*)",
+      "Bash(git -* push*)",
       "Bash(git send-pack*)",
-      "Bash(git * send-pack*)",
+      "Bash(git -* send-pack*)",
       "Bash(sh -c *)",
       "Bash(bash -c *)",
       "Bash(gh pr merge *)",
@@ -47,8 +47,17 @@
       "Read(~/.config/gh/**)",
       "Read(~/.git-credentials)",
       "Read(~/.netrc)",
+      "Read(~/.pypirc)",
+      "Read(~/.npmrc)",
+      "Read(**/.env)",
       "Bash(git push --force *)",
-      "Bash(git push -f *)"
+      "Bash(git push -f *)",
+      "Bash(git push --force)",
+      "Bash(git push -f)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
+      "Bash(git push * +*)"
     ]
   },
   "sandbox": {
@@ -69,7 +78,10 @@
         "~/.gnupg",
         "~/.config/gh",
         "~/.git-credentials",
-        "~/.netrc"
+        "~/.netrc",
+        "~/.pypirc",
+        "~/.npmrc",
+        "./.env"
       ],
       "denyWrite": [
         "./.github",

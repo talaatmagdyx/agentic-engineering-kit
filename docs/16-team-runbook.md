@@ -71,7 +71,7 @@ Adding a dependency is therefore a High task. On an advisory repository a High t
 
 ## Maintainer tasks
 
-- **Upgrade or roll back the kit:** fetch the new commit in your kit checkout, then `verify.py --install <new SHA> --target <repo>` and commit the result in a pull request of its own. Never edit the SHA by hand. That pull request is checked by the old revision and may fail its own check once; a second maintainer reviews it. Afterwards each engineer updates their kit checkout and restarts Claude Code.
+- **Upgrade or roll back the kit:** fetch the new commit in your kit checkout, then `verify.py --install <new SHA> --target <repo>` and commit the result in a pull request of its own. Never edit the SHA by hand. That pull request is checked by the old revision and may fail its own check once; a second maintainer reviews it. Afterwards each engineer updates their kit checkout, runs `claude plugin marketplace update aek` so a cached older plugin is not kept, and restarts Claude Code.
 - **Existing `.claude/settings.json`:** the kit owns that file. Move your own rules to `.claude/settings.local.json` before installing.
 - **Private kit:** add a repository secret `AEK_KIT_TOKEN` holding a read-only token for the kit repository.
 - **Uninstall:** `verify.py --uninstall --target <repo>`. It removes the kit's copies and its lines in `aek.yaml`; `AGENTS.md`, `CLAUDE.md`, `docs/tasks/` and a settings file you changed stay.
