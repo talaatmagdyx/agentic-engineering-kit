@@ -42,7 +42,8 @@ Task IDs are ticket keys from your tracker, so two engineers cannot pick the sam
 
 | I am changing | Floor |
 |---|---|
-| Only files under `docs/` and other documentation | Low: no task needed |
+| Only text and images: Markdown, `.rst`, `.txt`, pictures under `docs/`, and a task's own JSON records | Low: no task needed |
+| A script, a Makefile or a config file, even under `docs/` | Medium |
 | Application code and tests | Medium |
 | `pyproject.toml`, `uv.lock`, `conftest.py`, `ruff.toml`, `.importlinter`, `.gitignore`, stubs | High |
 | `.github/`, `.claude/`, `AGENTS.md`, `CLAUDE.md`, `CODEOWNERS`, `aek.yaml` | High |
@@ -63,8 +64,9 @@ Adding a dependency is therefore a High task. On an advisory repository a High t
 | CI: `has no recorded design approval` | Code changed before the approval was committed | The design approver records it |
 | CI: `has no review ledger` or `requests changes` | No review, or the latest round did not approve | Run the review; fix every blocker and high finding; review again as the next round |
 | CI: `stale: files other than this task's ledgers changed` | Code changed after the review | Run another review round |
-| CI: `reviewed_sha ... is not HEAD or an ancestor of it` | The branch was rebased after the review | Review again. Merge the base in instead of rebasing |
+| CI: `reviewed_sha ... is not HEAD or an ancestor of it` | The branch was rebased or squashed after the latest review | Review again as a new round. Earlier rounds are only checked for being valid ledgers, so they may stay. Prefer merging the base in |
 | Round 3 still does not approve | Reviewer and author disagree | A person decides and writes the decision as `"escalation": "<who decided what, and why>"` in that round's ledger |
+| The agent is sent back with `lint fails on uncommitted Python files` | The Stop hook found a lint or format problem in an uncommitted Python file, which may be the agent's or a person's work in progress | The agent fixes its own files and says so for anyone else's; it is asked once per stop, and only once the design is approved |
 | The hook itself fails on every edit | `python3` is missing, or the plugin is broken | Install Python 3; a maintainer checks the plugin. Do not disable hooks |
 
 ## Maintainer tasks
@@ -74,6 +76,12 @@ Adding a dependency is therefore a High task. On an advisory repository a High t
 - **Private kit:** add a repository secret `AEK_KIT_TOKEN` holding a read-only token for the kit repository.
 - **Uninstall:** `verify.py --uninstall --target <repo>`. It removes the kit's copies and its lines in `aek.yaml`; `AGENTS.md`, `CLAUDE.md`, `docs/tasks/` and a settings file you changed stay.
 - **Code owners:** copy `templates/consumer/CODEOWNERS` to the repository root and name real teams.
+- **MCP servers:** the kit's settings never approve a project's `.mcp.json` servers on their own. A company enforces an allowlist in managed settings, which no project or user file can override: `templates/managed-settings.json` is a starting point, with `allowManagedMcpServersOnly` and one `allowedMcpServers` entry per approved server. Its example allows by name only, which says nothing about what the server runs: for a server you depend on, use a `serverCommand` (the exact command) or `serverUrl` entry instead. Deploy it through your device management or the admin console. The setting names follow the Claude Code settings reference; the file has not been deployed and tested.
+- **Dev container:** build it with `docker buildx build --builder <one that runs linux/amd64> --load --platform=linux/amd64 -t aek-agent templates/devcontainer`, and check a build with `probes/devcontainer_probe.sh <empty folder>` (`docs/hardening/devcontainer-verification.md`). Opened through VS Code it may receive your SSH agent and git credentials; turn that forwarding off and run the probe's checks inside before trusting it.
+- **Private kit, more:** the `AEK_KIT_TOKEN` secret can be printed by anyone who can push a branch to the repository and edit the workflow there, so it must read the kit repository and nothing else. Pull requests from forks get no secret and fail the kit checkout.
+- **Rules for one part of the code:** keep `AGENTS.md` short and global. Put rules that apply to one folder in `.claude/rules/<name>.md` with a `paths:` list in its frontmatter, or in a `CLAUDE.md` inside that folder; Claude Code loads them when it works on matching files. A maintainer writes them, since the agent may not edit `.claude/`.
+- **Fast feedback:** once the active task's design is approved, the kit's Stop hook runs `ruff check` and `ruff format --check` on the repository's uncommitted Python files under the project, once per stop. Those files may include your own work in progress. Set `AEK_KIT` to your kit checkout: the hook uses only the pinned ruff there or in the plugin's own environment, never one from `PATH`, and does nothing without one. It is feedback, not a gate.
+- **Numbers:** `verify.py --task-metrics --target <repo>` prints one record per task (`docs/17-adoption-levels-and-pilot.md`).
 
 ## Limits to know
 

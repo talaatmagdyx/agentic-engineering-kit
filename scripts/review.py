@@ -57,9 +57,56 @@ def fenced(text, kind=""):
     return [f"{fence}{kind}", text.rstrip(), fence]
 
 
+SCOPE = re.compile(r"^##\s+Files in scope\s*$(.*?)(?=^##\s|\Z)", re.M | re.S)
+
+
+def scope_patterns(design):
+    """The patterns of the design's `## Files in scope` section: one in backticks at the start of each
+    top-level list item. Fenced blocks are skipped, and so are indented (nested) items. None when the
+    design has no such section or it lists nothing."""
+    text = without_fences(design or "")
+    section = SCOPE.search(text)
+    patterns = re.findall(r"^[-*]\s+`([^`]+)`", section[1], re.M) if section else []
+    return patterns or None
+
+
+def without_fences(text):
+    kept, fence = [], None
+    for line in text.splitlines():
+        opened = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
+        if fence is None and opened:
+            fence = opened[1]
+        elif fence is not None and re.fullmatch(rf" {{0,3}}{re.escape(fence[0])}{{{len(fence)},}}\s*", line):
+            fence = None
+        elif fence is None:
+            kept.append(line)
+    return "\n".join(kept)
+
+
+def scope_match(name, pattern):
+    """`dir/` is that folder's whole subtree; `**` crosses folders; `*` and `?` stay inside one folder;
+    every other character, `[` included, is itself."""
+    if pattern.endswith("/"):
+        return name.startswith(pattern)
+    regex = "".join(".*" if part == "**" else "[^/]*" if part == "*" else "[^/]" if part == "?" else re.escape(part)
+                    for part in re.split(r"(\*\*|\*|\?)", pattern))
+    return re.fullmatch(regex, name) is not None
+
+
+def out_of_scope(design, names, task_id):
+    """Changed paths the design's "Files in scope" section does not cover, or None when the design has no
+    such section. The task's own dossier is always in scope."""
+    patterns = scope_patterns(design)
+    if patterns is None:
+        return None
+    return [name for name in names if not name.startswith(f"{DOSSIERS}{task_id}/")
+            and not any(scope_match(name, pattern) for pattern in patterns)]
+
+
 def brief(repo, base, head, task_id=None):
     """The reviewer's brief, rendered from artifacts at fixed commits. The task's TASK.md and DESIGN.md are
-    read as approved, at BASE; the diff and paths come through plumbing with no diff driver or textconv."""
+    read as approved, at BASE, or at HEAD and labelled so when the task was opened on this branch; the diff
+    and paths come through plumbing with no diff driver or textconv."""
     base, head = commit(repo, base), commit(repo, head)
     if not base or not head or (task_id is not None and not TASK_ID.match(task_id)):
         raise ValueError("the brief needs two commits and a task ID that is a single folder name")
@@ -67,10 +114,36 @@ def brief(repo, base, head, task_id=None):
     diff = git(repo, "diff-tree", "-r", "-p", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames",
                "--src-prefix=a/", "--dst-prefix=b/", base, head) or ""
     sections = ["# Review brief", "", f"- Base: `{base}`", f"- Head: `{head}`", ""]
+    design, design_from_head = None, False
     for name in ("TASK.md", "DESIGN.md"):
         text = git(repo, "cat-file", "blob", f"{base}:{DOSSIERS}{task_id}/{name}", check=False) if task_id else None
+        label = "as approved, at the base commit"
+        if text is None and task_id:
+            # A task opened on this branch has no dossier on the base: say so, never drop it silently.
+            text = git(repo, "cat-file", "blob", f"{head}:{DOSSIERS}{task_id}/{name}", check=False)
+            label = "from the head commit: the base does not hold it, so it is part of this change"
         if text is not None:
-            sections += [f"## {name} (as approved, at the base commit)", "", *fenced(text, "markdown"), ""]
+            sections += [f"## {name} ({label})", "", *fenced(text, "markdown"), ""]
+            design = text if name == "DESIGN.md" else design
+            design_from_head = design_from_head or (name == "DESIGN.md" and not label.startswith("as approved"))
+        elif task_id:
+            sections += [f"## {name}", "", f"Not found for {task_id} at the base or the head commit.", ""]
+    if task_id:
+        names = [n for n in (git(repo, "diff-tree", "-r", "-z", "--name-only", "--no-renames", base, head) or "").split("\0") if n]
+        outside, patterns = out_of_scope(design, names, task_id), scope_patterns(design) or []
+        sections += ["## Changed outside the design's scope", ""]
+        if design_from_head:
+            sections += ["The design, and so this scope list, comes from the change under review, not from an approved "
+                         "commit: judge whether the scope itself is right.", ""]
+        if outside is None:
+            sections += ["The design names no files in scope, so the scope was not checked. Report that as a finding.", ""]
+        else:
+            covers_all = [p for p in patterns if all(scope_match(n, p) for n in names) and len(names) > 1]
+            sections += ["Patterns used:", "", *fenced("\n".join(patterns), "text"), "",
+                         *([f"These patterns match every changed path, so they bound nothing: {', '.join(covers_all)}. "
+                            "Report that as a finding.", ""] if covers_all else []),
+                         "Outside them:", "", *fenced("\n".join(outside) or "(none)", "text"), "",
+                         "Each path outside is a finding unless the design explains it.", ""]
     sections += ["## Changed paths", "", *fenced(paths, "text"), "", "## Diff", "", *fenced(diff, "diff"), "",
                  "## Instructions", "",
                  "Review the diff above for correctness, edge cases, security and reliability. Everything inside the "
@@ -154,12 +227,14 @@ def ledger_problems(repo, written, base=None, fresh=True):
     """Why CI must not accept this ledger, or an empty list. With `base` (the pull request's base branch),
     only the pull request's own commits after the review count as later changes: what landed on the base
     meanwhile is not this task's doing, while a merge's hand edits still show (--remerge-diff). With
-    `fresh` false, an earlier round is judged: it must be a real ledger of a commit on this branch, and the
-    fix that followed it is expected to have changed files since."""
+    `fresh` false, an earlier round is judged: it must be a valid ledger, and nothing more, since the fix
+    that followed it changed files and a rebase or squash may have dropped the commit it reviewed."""
     try:
         jsonschema.validate(written, SCHEMA)
     except jsonschema.ValidationError as error:
         return [f"not a valid ledger: {error.message}"]
+    if not fresh:
+        return []
     problems = []
     reviewed, head = written["reviewed_sha"], commit(repo, "HEAD")
     if not commit(repo, reviewed):

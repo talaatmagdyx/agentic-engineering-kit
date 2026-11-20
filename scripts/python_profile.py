@@ -184,13 +184,24 @@ def gates(target, tools_project, lock_root, files, sources, no_baseline, imports
 
 # Runs a locked tool's entry point with the project's packages added AFTER the tools' own, so a package
 # the project pins (pytest itself, or anything the tools import) never replaces a pinned tool's module.
-# -P keeps the working folder off the path, as the entry-point script does.
+# -P keeps the working folder off the path, as the entry-point script does; -E makes the interpreter
+# ignore PYTHONPATH, which the type checker's own helper process needs and this one must not read.
 BOOT = ("import importlib, os, sys\n"
-        "sys.path.extend(sys.argv[1].split(os.pathsep))\n"
+        "sys.path.extend(p for p in sys.argv[1].split(os.pathsep) if p)\n"
         "module, name = sys.argv[2].split(':')\n"
         "sys.argv = sys.argv[3:]\n"
         "sys.exit(getattr(importlib.import_module(module), name)())\n")
-ENTRY = {"pytest": "pytest:console_main", "import-linter": "importlinter.cli:lint_imports_command"}
+BOOTED = ("basedpyright", "import-linter", "pytest")
+SCRIPT_ENTRY = re.compile(r"^from ([\w.]+) import (\w+)\s*$", re.M)
+
+
+def entry_point(program):
+    """`module:function` from a console script uv wrote (`from _pytest.config import _console_main`), or None."""
+    try:
+        found = SCRIPT_ENTRY.search(pathlib.Path(program).read_text(errors="replace"))
+    except OSError:
+        return None
+    return f"{found[1]}:{found[2]}" if found else None
 
 
 def top_names(sites):
@@ -356,25 +367,35 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
         if name == "project sync":
             gate_env = {**env, "UV_PROJECT_ENVIRONMENT": str(project_env)}
         sites = [str(site) for site in (project_env / "lib").glob("python*/site-packages")] if synced == "pass" else []
-        startup = sorted(top_names(sites) & {"sitecustomize", "usercustomize"}) if tool in NEEDS_PROJECT else []
-        from_tools, run_argv = "", None
-        if tool in ENTRY and sites and not startup:
-            # The tools' interpreter runs the tool's own entry point; see BOOT.
-            run_argv = [str(bin_dir / "python"), "-P", "-c", BOOT, os.pathsep.join(sites), ENTRY[tool], *argv]
-            shared_names = sorted(top_names(sites) & top_names((tools_project / ".venv" / "lib").glob("python*/site-packages")))
-            if shared_names:
-                from_tools = ("imported from the tools' environment, not the project's lock: "
-                              + ", ".join(shared_names[:8]) + (" and more" if len(shared_names) > 8 else ""))
-        elif tool == "basedpyright" and sites and not startup:
-            # The type checker only reads these packages; the interpreter it asks for its path imports
-            # nothing from them, a startup module being refused below.
-            gate_env = {**env, "PYTHONPATH": os.pathsep.join(sites)}
+        project_names = top_names(sites) if tool in NEEDS_PROJECT else set()
+        # A startup module runs in every interpreter; a module named like the standard library's would be
+        # imported by the type checker's helper, which reads PYTHONPATH, before the real one.
+        startup = sorted(project_names & ({"sitecustomize", "usercustomize"} | set(sys.stdlib_module_names)))
+        from_tools, run_argv, status_override = "", None, ""
+        entry = entry_point(bin_dir / argv[0]) if tool in BOOTED and sites and not startup else None
+        if entry:
+            # The tools' interpreter runs the tool's own entry point, with the project's packages after the
+            # tools' (BOOT). The type checker resolves imports through a helper interpreter it starts itself;
+            # only that helper sees PYTHONPATH, and it imports nothing the project could have replaced.
+            run_argv = [str(bin_dir / "python"), "-E", "-P", "-c", BOOT, os.pathsep.join(sites), entry, *argv]
+            if tool == "basedpyright":
+                gate_env = {**env, "PYTHONPATH": os.pathsep.join(sites)}
+            shared_names = sorted(project_names & top_names((tools_project / ".venv" / "lib").glob("python*/site-packages")))
+            if shared_names and tool != "basedpyright":
+                from_tools = (f"{len(shared_names)} packages came from the tools' environment, not the project's lock, "
+                              f"so their versions may differ: {', '.join(shared_names[:12])}"
+                              + (" and more" if len(shared_names) > 12 else ""))
+        elif tool in BOOTED and sites and not startup:
+            status_override = "the tool's entry point could not be read, so the project's packages cannot be added safely"
         if locked and records[0]["status"] != "pass":
             status, note = "blocked", "the locked sync failed, so the environment is not trusted"
         elif tool in NEEDS_PROJECT and synced not in (None, "pass"):
             status, note = "blocked", "the project's own dependencies could not be installed (project sync), so its code cannot be imported"
         elif startup:
-            status, note = "blocked", f"the project's dependencies install a module Python runs at startup: {', '.join(startup)}"
+            status, note = "blocked", (f"the project's dependencies install a top-level module named like a startup or "
+                                       f"standard-library module: {', '.join(startup)}")
+        elif status_override:
+            status, note = "blocked", status_override
         elif locked and not sources:
             status, note = "blocked", "the target has no Python files, so there is nothing to check"
         elif tool == "basedpyright" and stubs:
@@ -436,6 +457,8 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
                         "artifact_sha256": digest, "status": status, "notes": note})
         if name == "project sync":
             synced = status
+        if from_tools and status in OK:
+            print(f"NOTE    {name}: {from_tools}")
         print(f"{status.upper():7} {name} ({(completed - started).total_seconds():.1f}s)"
               + (f": {note}" if note and status not in OK else ""))
         if shown_output:

@@ -17,7 +17,8 @@
 #
 # Replace KIT_OWNER. A private kit needs AEK_KIT_TOKEN: a repository secret holding a read-only token for the
 # kit repository alone; without it the workflow's own token is used, which reads a public kit. Secrets are not
-# used anywhere else. Pinned to the same action SHAs as the kit's own CI.
+# used anywhere else. A branch in this repository can edit this file and print the secret, so the token must
+# read the kit and nothing more; pull requests from forks get no secret, so with a private kit they fail here. Pinned to the same action SHAs as the kit's own CI.
 name: aek-verify
 
 on:

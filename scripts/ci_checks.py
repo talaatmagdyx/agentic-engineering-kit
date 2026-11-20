@@ -203,27 +203,43 @@ def task_problems(repo, task, base_ref):
                         "STATE.json before code changes (docs/05)")
     elif not gate.design_approved(state, task):
         problems.append(f"{task} is {state['state']}: its design approval does not cover new changes; open a new task")
+    # Through the tools a task's history only grows (the design gate); here the same holds against the base,
+    # so a branch cannot reopen a finished task by deleting its later steps.
+    try:
+        before = json.loads(git(repo, "cat-file", "blob", f"{base_ref}:docs/tasks/{task}/STATE.json") or "null")
+    except (ValueError, RecursionError):
+        before = None
+    if isinstance(before, dict) and isinstance(before.get("history"), list) \
+            and state["history"][:len(before["history"])] != before["history"]:
+        problems.append(f"docs/tasks/{task}/STATE.json: this change rewrites history the base already holds; it may only add steps")
     found = {}
     for ledger in sorted(dossier.glob("FINDINGS*.json")):
         try:
-            found[ledger] = json.loads(ledger.read_text())["round"]
+            number = json.loads(ledger.read_text())["round"]
         except (OSError, ValueError, KeyError, TypeError, RecursionError):
-            found[ledger] = None
-    numbers = [n for n in found.values() if isinstance(n, int)]
+            number = None
+        # A whole number only: 1.0 is valid JSON for the schema's integer, and must not escape being latest.
+        found[ledger] = number if type(number) is int else None
+    numbers = [n for n in found.values() if n is not None]
     top = max(numbers, default=None)
     if len(numbers) != len(set(numbers)):
         problems.append("two ledgers claim the same review round")
-    rounds = []
+    rounds, unreadable = [], False
     for ledger, number in found.items():
+        if number is None:
+            problems.append(f"{ledger.name}: its round is not a whole number, so it cannot be ordered")
+            unreadable = True
+            continue
         # Only the latest round must still describe the code as it is; the fix that followed an earlier
-        # round is expected to have changed files since.
+        # round is expected to have changed files since, and a rebase may have dropped its commit.
         if review.check_ledger(repo, ledger, base_ref, fresh=number == top):
             problems.append(f"{ledger.name} is not a ledger CI can accept")
+            unreadable = True
         else:
             rounds.append(json.loads(ledger.read_text()))
-    if not rounds and not problems[1:]:
+    if not rounds and not unreadable:
         problems.append(f"{task} has no review ledger (docs/tasks/{task}/FINDINGS*.json): run the independent review (docs/08)")
-    elif rounds:
+    elif rounds and not unreadable:
         latest = max(rounds, key=lambda written: written["round"])
         if latest["verdict"] != "approve" and "escalation" not in latest:
             problems.append(f"review round {latest['round']} requests changes: fix the findings and review again")
@@ -233,6 +249,38 @@ def task_problems(repo, task, base_ref):
         if latest["level"] == "R1" and declared != "low":
             problems.append(f"the latest review is R1, and a {declared} task needs R2 or higher (docs/08, Review levels)")
     return problems
+
+
+def task_metrics(repo):
+    """One record per task dossier, for a pilot's numbers (docs/17): how long the task took, how often it
+    was stopped, how many review rounds it needed and what they found. Read from the dossiers alone, so the
+    dates are the ones people and the agent wrote."""
+    import datetime
+
+    rows = []
+    for dossier in sorted(p for p in (repo / "docs" / "tasks").glob("*") if p.is_dir()):
+        try:
+            state = json.loads((dossier / "STATE.json").read_text())
+            history = state["history"]
+            days = (datetime.date.fromisoformat(history[-1]["at"][:10]) - datetime.date.fromisoformat(history[0]["at"][:10])).days
+        except (OSError, ValueError, KeyError, TypeError, IndexError, RecursionError):
+            rows.append({"task": dossier.name, "problem": "STATE.json cannot be read"})
+            continue
+        findings, rounds = [], 0
+        for ledger in sorted(dossier.glob("FINDINGS*.json")):
+            try:
+                findings += json.loads(ledger.read_text())["findings"]
+                rounds += 1
+            except (OSError, ValueError, KeyError, TypeError, RecursionError):
+                pass
+        steps = [step.get("to") for step in history if isinstance(step, dict)]
+        rows.append({"task": dossier.name, "state": state.get("state"),
+                     "risk": (DECLARED.search((dossier / "TASK.md").read_text(errors="replace")) or [None, None])[1] if (dossier / "TASK.md").is_file() else None,
+                     "days": days, "review_rounds": rounds, "findings": len(findings),
+                     "findings_open": sum(1 for f in findings if isinstance(f, dict) and f.get("disposition") == "open"),
+                     "blocked": steps.count("blocked"), "changes_requested": steps.count("changes_requested"),
+                     "escalated": steps.count("escalated")})
+    return rows
 
 
 def run_ci(repo, base_ref, evidence, tools_project):

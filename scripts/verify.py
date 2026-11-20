@@ -521,6 +521,7 @@ if __name__ == "__main__":
     parser.add_argument("--risk-floor", nargs=2, metavar=("BASE", "HEAD"), help="check --task's declared risk against the paths changed")
     parser.add_argument("--report-only", action="store_true",
                         help="with --risk-floor: report the floor when no task is given instead of failing")
+    parser.add_argument("--task-metrics", action="store_true", help="print one JSON record per task dossier in --target")
     parser.add_argument("--grade-check", action="store_true", help="check the adoption grade declared on --base-ref")
     parser.add_argument("--base-ref", help="with --grade-check: the base branch's ref, for example origin/main")
     parser.add_argument("--install", metavar="REV", help="install, upgrade or roll back --target to kit revision REV")
@@ -558,6 +559,12 @@ if __name__ == "__main__":
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
         import ci_checks  # pyright: ignore[reportMissingImports]
         sys.exit(ci_checks.run_ci(args.target.resolve(), args.base_ref, args.evidence, (args.tools_project or ci_checks.KIT).resolve()))
+    if args.task_metrics:
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+        import ci_checks  # pyright: ignore[reportMissingImports]
+        for row in ci_checks.task_metrics((args.target or args.root).resolve()):
+            print(json.dumps(row))
+        sys.exit(0)
     if args.risk_floor or args.grade_check:
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
         import ci_checks  # pyright: ignore[reportMissingImports]

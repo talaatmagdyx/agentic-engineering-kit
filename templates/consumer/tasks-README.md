@@ -17,7 +17,7 @@ One folder per task: `docs/tasks/<ID>/`, where `<ID>` is the ticket key (letters
 }
 ```
 
-Until the design is approved, the agent can edit only files inside the task's folder.
+Until the design is approved, the agent can edit only files inside the task's folder. The design names its files under a `## Files in scope` heading, one pattern in backticks per list line; the review brief lists every changed path that matches none.
 
 ## Approving a design (a human, in an editor)
 

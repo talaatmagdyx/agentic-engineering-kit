@@ -7,7 +7,7 @@ Written 2026-11-18 at the end of Phase 12. Phases 01 to 12 are built; each phase
 | # | Item | What the owner does | Then | From |
 |---|---|---|---|---|
 | O1 | Real Context7 query (B05-2) | **Done 2026-11-18**: connected through the claude.ai Context7 connector (the same hosted server as the plugin, not the pinned plugin) | Ledger: `docs/research/ruff-per-file-ignores-context7.md`, three claims verified at Ruff 0.17.3, no discrepancy | `docs/phase-05/PHASE.md` |
-| O2 | VS Code dev container | Open `templates/devcontainer/` through VS Code or the dev container CLI | Inside it: `SSH_AUTH_SOCK`, `git config --get credential.helper`, `git push --dry-run`; settles U9 | `docs/phase-04/REVIEW.md` |
+| O2 | VS Code dev container | **Image and recipe verified 2026-11-20** with plain Docker: 12 of 12 isolation checks pass (`docs/hardening/devcontainer-verification.md`). Still to do: open `templates/devcontainer/` through VS Code or the dev container CLI | Run the same checks inside it: those tools can forward the host's SSH agent and git credentials; settles U9 | `docs/phase-04/REVIEW.md` |
 | O3 | Plugin install from the marketplace | In a throwaway project, copy `templates/claude-settings.json` with the real owner and a full SHA as `ref`, start Claude Code | Confirm the `aek` skills and roles load; the Claude channel is so far compared as data only (Phase 11) | `docs/phase-04/REVIEW.md`, `docs/phase-11/PHASE.md` |
 | O4 | User-level R2 isolation (Phase 09) | Run `claude setup-token` | Re-run the R2 fixture with user-level hooks and plugins planted; until then Medium-risk work stays on interim R3 | `docs/phase-09/REVIEW.md` |
 | O5 | A consumer repository on GitHub | Create one (an account change) | First real run of `templates/ci/github-verify.yml` (B10-1 is so far unexercised) | `docs/phase-10/PHASE.md` |
@@ -39,8 +39,24 @@ A hands-on adoption test and three independent reviews found six blockers for te
 | T6 | **Done.** Runbook, roles, glossary and a `CODEOWNERS` template | `docs/16-team-runbook.md`, `templates/consumer/CODEOWNERS` |
 | T7 | **Done** for the statements the review listed | `docs/07` and `docs/13` still describe interim arrangements by phase number |
 | T8 | **Fixed.** `--uninstall` removed the whole `aek.yaml` | It now removes only the lines the install wrote |
-| T9 | The project sync needs the project to support the tools' Python version, wheels for every dependency (no source builds), and network or a warm uv cache | Sandbox `allowedDomains` holds only GitHub hosts |
+| T9 | The project sync needs the project to support the tools' Python version, wheels for every dependency (no source builds), and network or a warm uv cache; tests and import contracts see the tools' version of a package both environments hold (printed as a `NOTE`) | Sandbox `allowedDomains` holds only GitHub hosts |
 | T10 | A pilot with two engineers on one real repository | Before any wider rollout |
+
+## Comparison with published practice (2026-11-20)
+
+Nine gaps against what Stripe, Spotify, Anthropic, GitHub, DORA and OWASP publish. State after branch `practice-gaps`:
+
+| # | Gap | State |
+|---|---|---|
+| G1 | The agent runs on a laptop; the dev container is unverified | **Partly.** The image builds and isolates the agent under plain Docker (12 of 12 checks). Opening it through VS Code is still unverified (O2), and the container's own network is open |
+| G2 | No MCP allowlist | **Addressed for a company** by a managed-settings starting point, undeployed and untested. A project file cannot bind a user |
+| G3 | Local gates depend on the agent running them | **Partly.** A Stop hook gives lint and format feedback once per stop; the full gates stay an instruction locally. Not run in a live session |
+| G4 | No measurement | **Addressed.** `--task-metrics`; thresholds come from a pilot |
+| G5 | No rollout plan | **Addressed on paper** (`docs/17`). The pilot itself is open (T10) |
+| G6 | One global rules file | **Documented** in the runbook: path-scoped rule files |
+| G7 | Agent identity, commit marking, requester cannot approve | **Open.** An owner decision (`docs/17`); host-enforced only on an enforced grade |
+| G8 | Nothing compares the change with the design's scope | **Addressed** in the review brief. CI does not check it. When the task is opened on the same branch the scope list comes from the change itself, and the brief says so |
+| G9 | No light path for small changes | **Open by choice.** An owner decision (`docs/17`); the kit keeps design approval for every code change |
 
 ## Deferred low-severity notes
 

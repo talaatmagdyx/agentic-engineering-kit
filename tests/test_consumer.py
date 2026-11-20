@@ -134,8 +134,9 @@ class Consumer(unittest.TestCase):
         code, lines = consumer.uninstall(self.target)
         self.assertEqual(code, 1)
         self.assertIn(f"REPORT  {SETTINGS}: changed since it was copied; left for a human", lines)
-        self.assertEqual(sorted(p.relative_to(self.target).as_posix() for p in self.target.rglob("*") if p.is_file()),
-                         [SETTINGS, "app.py"])
+        # The starters are the consumer's own, so they stay, whichever kit revision wrote them.
+        left = sorted(p.relative_to(self.target).as_posix() for p in self.target.rglob("*") if p.is_file())
+        self.assertEqual([name for name in left if name not in consumer.STARTERS], [SETTINGS, "app.py"])
 
 
 if __name__ == "__main__":

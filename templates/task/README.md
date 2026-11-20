@@ -6,7 +6,7 @@ Copy this folder to `docs/tasks/<ID>/` in the consumer repository and work on a 
 |---|---|
 | `TASK.md` | Intent, acceptance criteria, risk, scope boundaries, dependencies |
 | `RESEARCH.md` | Cited facts, SDK versions, unknowns (the research ledger, `templates/research-ledger.md`) |
-| `DESIGN.md` | Options and the chosen approach, with its ADRs (`templates/ADR.md`) |
+| `DESIGN.md` | Options and the chosen approach, with its ADRs (`templates/ADR.md`), and the files in scope (`templates/task/DESIGN.md`) |
 | `TEST_PLAN.md` | Invariants, fixtures and commands |
 | `EVIDENCE.json` | Actual local and CI results and the environment |
 | `FINDINGS.json` | Structured reviewer decisions |

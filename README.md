@@ -36,6 +36,7 @@ A portable, versioned **engineering harness** for research â†’ approved design â
 | [Evaluation](docs/13-evaluation.md) | Agent tests, golden tasks, pilot metrics |
 | [Reference sources](docs/14-references.md) | Verified upstream resources and review obligations |
 | [Team runbook](docs/16-team-runbook.md) | Roles, a normal day, what to do when a gate or the hook stops you |
+| [Adoption levels and the pilot](docs/17-adoption-levels-and-pilot.md) | Setup for one engineer, a team and a company; the two-week pilot |
 | [Release gate](docs/RELEASE-GATE.md) | What is still open before a stable claim |
 | [Requirements and acceptance](docs/15-requirements.md) | Functional / non-functional IDs and release criteria |
 
