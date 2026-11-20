@@ -54,9 +54,9 @@ Nine gaps against what Stripe, Spotify, Anthropic, GitHub, DORA and OWASP publis
 | G4 | No measurement | **Addressed.** `--task-metrics`; thresholds come from a pilot |
 | G5 | No rollout plan | **Addressed on paper** (`docs/17`). The pilot itself is open (T10) |
 | G6 | One global rules file | **Documented** in the runbook: path-scoped rule files |
-| G7 | Agent identity, commit marking, requester cannot approve | **Open.** An owner decision (`docs/17`); host-enforced only on an enforced grade |
+| G7 | Agent identity, commit marking, requester cannot approve | **Default set** in the starter `AGENTS.md`: a neutral `Agent-Assisted: yes` trailer, and the requester does not approve alone. An instruction (L1); "requester cannot approve" is host-enforced only on an enforced grade. No agent identity |
 | G8 | Nothing compares the change with the design's scope | **Addressed** in the review brief. CI does not check it. When the task is opened on the same branch the scope list comes from the change itself, and the brief says so |
-| G9 | No light path for small changes | **Open by choice.** An owner decision (`docs/17`); the kit keeps design approval for every code change |
+| G9 | No light path for small changes | **Decided: no skip.** The starter `AGENTS.md` allows a short design for a small change; a human still approves it. Revisit with pilot data on time to merge for small tasks |
 
 ## Deferred low-severity notes
 

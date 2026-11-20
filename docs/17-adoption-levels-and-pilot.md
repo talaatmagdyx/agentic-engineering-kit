@@ -27,7 +27,7 @@ What a level does not give you:
 
 ## Decisions the owner makes before a team starts
 
-Write each answer in the repository's `AGENTS.md`.
+Write each answer in the repository's `AGENTS.md`. The starter `AGENTS.md` that `--install` writes already answers 1 and 2 with the kit's defaults (a neutral `Agent-Assisted: yes` trailer and a second approver; no skipping design approval, but a short design for a small change). Change them there if your team decides otherwise.
 
 1. **How agent-written commits are marked.** Some hosts mark them with the agent as author and the engineer as co-author. Decide whether your commits carry a marker, and where the record of an agent's session lives.
 2. **Whether small, low-risk code changes may skip design approval.** The kit requires an approved design for every change beyond documentation. Published cases at large companies review small, well-specified changes only at the end. If you allow that, say which paths and sizes qualify; the kit does not implement it.
