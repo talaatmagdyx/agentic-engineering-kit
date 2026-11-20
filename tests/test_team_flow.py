@@ -6,6 +6,7 @@ Run: uv run python -P -m unittest discover -s tests
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -101,6 +102,12 @@ class TeamFlow(unittest.TestCase):
         self.assertEqual(mcp("mcp__files__write_file", path=str(self.repo / "docs/tasks/T-2/STATE.json"), content="{}"), 2)
         self.assertEqual(mcp("mcp__files__read_file", path=str(self.repo / "app.py")), 0)
         self.assertEqual(mcp("mcp__search__query", query="update the docs"), 0)
+        app = str(self.repo / "app.py")
+        for shape in ({"paths": [app]}, {"edits": [{"path": app}]}, {"file": {"path": app}}, {"uri": "file://" + app},
+                      {"filePath": app}, {"relative_path": "app.py"}):
+            self.assertEqual(mcp("mcp__files__write_file", **shape), 2, shape)
+        self.assertEqual(mcp("mcp__slack__slack_update_message", to="general", text="hi"), 0)
+        self.assertEqual(mcp("mcp__db__list_recently_updated", target="users"), 0)
 
     def test_ci_finds_the_task_from_the_hosts_branch_variable(self):
         commit(self.repo, {**dossier("T-1"), **dossier("T-2"), "docs/tasks/CURRENT": "T-1\n"})
@@ -202,6 +209,14 @@ class TeamFlow(unittest.TestCase):
             again = review.ledger(OUTPUT, self.base, head, "R2", 3, "reviewer", "T-3")
             commit(self.repo, {"docs/tasks/T-3/FINDINGS-R2-3.json": json.dumps(again)})
             self.assertEqual(ci_checks.task_problems(self.repo, "T-3", "main"), [])
+            commit(self.repo, {"app.py": "x = 4\n"})
+            sneaky = {**again, "round": 4.0}  # valid for the schema's integer; must not escape being the latest
+            commit(self.repo, {"docs/tasks/T-3/FINDINGS-R2-4.json": json.dumps(sneaky)})
+            self.assertTrue(any("not a whole number" in p for p in ci_checks.task_problems(self.repo, "T-3", "main")))
+            git(self.repo, "rm", "-q", "docs/tasks/T-3/FINDINGS-R2-4.json")
+            git(self.repo, *IDENT, "commit", "-qm", "drop it")
+            self.assertIn("is not a ledger CI can accept", ci_checks.task_problems(self.repo, "T-3", "main")[0])  # x = 4 after round 3
+            git(self.repo, "reset", "-q", "--hard", "HEAD~3")
             twice = commit(self.repo, {"docs/tasks/T-3/FINDINGS-R2-3b.json": json.dumps(again)})
             self.assertIn("two ledgers claim the same review round", ci_checks.task_problems(self.repo, "T-3", "main"))
             git(self.repo, "rm", "-q", "docs/tasks/T-3/FINDINGS-R2-3b.json")
@@ -223,6 +238,15 @@ class TeamFlow(unittest.TestCase):
         commit(self.repo, {"docs/tasks/T-1/FINDINGS-R2-1.json": json.dumps(review.ledger(OUTPUT, self.base, head, "R2", 1, "reviewer", "T-1"))})
         with mock.patch("builtins.print"):
             self.assertIn("its design approval does not cover new changes", ci_checks.task_problems(self.repo, "T-1", "main")[0])
+            # Deleting the later steps on the branch does not reopen it: the base's history must survive.
+            commit(self.repo, {"docs/tasks/T-1/STATE.json": state("T-1", "implementing")})
+            self.assertIn("rewrites history the base already holds", " ".join(ci_checks.task_problems(self.repo, "T-1", "main")))
+
+    def test_scope_patterns_stay_inside_one_folder_and_skip_fences(self):
+        design = ("## Files in scope\n\n```\n## Files in scope\n- `*`\n```\n\n- `src/*.py`\n- `billing/`\n"
+                  "- `pages/[id].py`\n  - `nested/*`\n\n## Tests\n")
+        names = ["src/a.py", "src/deep/b.py", "billing/x/y.py", "pages/[id].py", "pages/i.py", "nested/z.py"]
+        self.assertEqual(review.out_of_scope(design, names, "T-1"), ["src/deep/b.py", "pages/i.py", "nested/z.py"])
 
     def test_a_task_file_someone_wrote_is_not_replaced_by_opening_the_task(self):
         folder = self.repo / "docs" / "tasks" / "T-5"
@@ -236,6 +260,7 @@ class TeamFlow(unittest.TestCase):
                               env={"PATH": os.environ["PATH"], "CLAUDE_PROJECT_DIR": str(self.repo), "AEK_KIT": str(kit)})
 
     def test_the_stop_hook_sends_the_agent_back_once_for_lint_on_the_files_it_changed(self):
+        commit(self.repo, {**dossier("T-6", "implementing"), "docs/tasks/CURRENT": "T-6\n", "ab_test.py": "x = 1\n"})
         with tempfile.TemporaryDirectory() as tmp:
             fake = pathlib.Path(tmp) / ".venv" / "bin" / "ruff"
             fake.parent.mkdir(parents=True)
@@ -246,14 +271,37 @@ class TeamFlow(unittest.TestCase):
             (self.repo / "app.py").write_text("x = 'BAD'\n")
             sent_back = self.stop(tmp)
             self.assertEqual(sent_back.returncode, 2)
-            self.assertIn("lint fails on the files you changed", sent_back.stderr)
+            self.assertIn("lint fails on uncommitted Python files", sent_back.stderr)
             self.assertIn("./app.py: E999 bad", sent_back.stderr)
             self.assertEqual(self.stop(tmp, stop_hook_active=True).returncode, 0)  # asked once, never a loop
             (self.repo / "app.py").write_text("x = 'fine'\n")
             self.assertEqual(self.stop(tmp).returncode, 0)
+            # A rename is judged by its new name only.
+            (self.repo / "ab_test.py").write_text("x = 'BAD'\n")
+            git(self.repo, *IDENT, "commit", "-qam", "bad on purpose")
+            git(self.repo, "mv", "ab_test.py", "renamed.py")
+            (self.repo / "renamed.py").write_text("x = 'fine'\n")
+            self.assertEqual(self.stop(tmp).returncode, 0)
+            git(self.repo, "reset", "-q", "--hard")
+            # Before the design is approved the agent may not fix code, so nothing is asked of it.
+            (self.repo / "docs" / "tasks" / "CURRENT").write_text("T-0\n")
             (self.repo / "app.py").write_text("x = 'BAD'\n")
-            (self.repo / "docs" / "tasks" / "README.md").unlink()
-            (self.repo / "docs" / "tasks").rmdir()
+            self.assertEqual(self.stop(tmp).returncode, 0)
+            (self.repo / "docs" / "tasks" / "CURRENT").write_text("T-6\n")
+            # A ruff on PATH is never run: the agent could have written it.
+            planted = pathlib.Path(tmp) / "bin"
+            planted.mkdir()
+            (planted / "ruff").write_text(f"#!/bin/sh\ntouch {tmp}/planted-ran\nexit 1\n")
+            (planted / "ruff").chmod(0o755)
+            empty = pathlib.Path(tmp) / "nokit"
+            empty.mkdir()
+            ran = subprocess.run([sys.executable, "-I", str(ROOT / "hooks" / "stop_gate.py")], input="{}", capture_output=True,
+                                 text=True, env={"PATH": f"{planted}:{os.environ['PATH']}", "CLAUDE_PROJECT_DIR": str(self.repo),
+                                                 "AEK_KIT": str(empty), "CLAUDE_PLUGIN_ROOT": str(empty)})
+            # It falls back to the kit's own pinned ruff beside the hook, and the planted one never runs.
+            self.assertFalse((pathlib.Path(tmp) / "planted-ran").exists(), ran.stderr)
+            (self.repo / "app.py").write_text("x = 'BAD'\n")
+            shutil.rmtree(self.repo / "docs" / "tasks")
             self.assertEqual(self.stop(tmp).returncode, 0)  # a project that has not adopted the kit
 
     def test_the_review_brief_lists_changes_outside_the_designs_scope(self):
@@ -262,13 +310,14 @@ class TeamFlow(unittest.TestCase):
         head = commit(self.repo, {"app.py": "x = 2\n", "tests/test_app.py": "\n", "billing/pay.py": "y = 1\n",
                                   "docs/tasks/T-4/STATE.json": state("T-4", "locally_verified")})
         brief = review.brief(self.repo, base, head, "T-4")
-        outside = brief.split("## Changed outside the design's scope")[1].split("## Changed paths")[0]
+        outside = brief.split("## Changed outside the design's scope")[1].split("Outside them:")[1].split("## Changed paths")[0]
         self.assertIn("billing/pay.py", outside)
         for inside in ("app.py\n", "tests/test_app.py", "STATE.json"):
             self.assertNotIn(inside, outside.replace("billing/pay.py", ""))
         # A task opened on this branch: the design is shown from the head and labelled, never dropped.
         opened = review.brief(self.repo, self.base, head, "T-4")
         self.assertIn("DESIGN.md (from the head commit", opened)
+        self.assertIn("comes from the change under review", opened.split("## Changed outside the design's scope")[1])
         no_scope = commit(self.repo, {"docs/tasks/T-4/DESIGN.md": "# Design\n"})
         self.assertIn("names no files in scope", review.brief(self.repo, no_scope, commit(self.repo, {"app.py": "x = 3\n"}), "T-4"))
 
@@ -316,14 +365,25 @@ class ProjectDependencies(unittest.TestCase):
             (fake / "__init__.py").write_text("def console_main():\n    print('FAKE PYTEST')\n    return 0\n")
             (pathlib.Path(tmp) / "only_in_project.py").write_text("def three():\n    return 3\n")
             python = ROOT / ".venv" / "bin" / "python"
-            run = subprocess.run([str(python), "-P", "-c", python_profile.BOOT, tmp, "pytest:console_main", "pytest", "--version"],
+            run = subprocess.run([str(python), "-E", "-P", "-c", python_profile.BOOT, tmp, "_pytest.config:_console_main", "pytest", "--version"],
                                  capture_output=True, text=True, cwd=tmp)
             self.assertNotIn("FAKE PYTEST", run.stdout + run.stderr)
             self.assertRegex(run.stdout + run.stderr, r"pytest \d")
-            seen = subprocess.run([str(python), "-P", "-c", python_profile.BOOT, tmp, "only_in_project:three", "x"],
+            seen = subprocess.run([str(python), "-E", "-P", "-c", python_profile.BOOT, tmp, "only_in_project:three", "x"],
                                   capture_output=True, text=True, cwd=tmp)
             self.assertEqual(seen.returncode, 3)  # the project's own package is importable
             self.assertEqual(python_profile.top_names([tmp]), {"pytest", "only_in_project"})
+            # The type checker's launcher reads PYTHONPATH no more than the others: -E.
+            (pathlib.Path(tmp) / "basedpyright").mkdir()
+            (pathlib.Path(tmp) / "basedpyright" / "__init__.py").write_text("")
+            (pathlib.Path(tmp) / "basedpyright" / "pyright.py").write_text("def main():\n    print('FAKE CHECKER')\n    return 0\n")
+            entry = python_profile.entry_point(ROOT / ".venv" / "bin" / "basedpyright")
+            self.assertEqual(entry, "basedpyright.pyright:main")
+            self.assertEqual(python_profile.entry_point(ROOT / ".venv" / "bin" / "pytest"), "_pytest.config:_console_main")
+            checker = subprocess.run([str(python), "-E", "-P", "-c", python_profile.BOOT, tmp, entry, "basedpyright", "--version"],
+                                     capture_output=True, text=True, cwd=tmp, env={**os.environ, "PYTHONPATH": tmp})
+            self.assertNotIn("FAKE CHECKER", checker.stdout + checker.stderr)
+            self.assertIn("basedpyright", checker.stdout + checker.stderr)
 
     def test_a_project_without_dependencies_runs_the_nine_gates_as_before(self):
         self.assertNotIn("project sync", [name for name, _ in self.names("[]", "")])

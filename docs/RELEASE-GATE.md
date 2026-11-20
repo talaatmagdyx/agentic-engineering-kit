@@ -39,7 +39,7 @@ A hands-on adoption test and three independent reviews found six blockers for te
 | T6 | **Done.** Runbook, roles, glossary and a `CODEOWNERS` template | `docs/16-team-runbook.md`, `templates/consumer/CODEOWNERS` |
 | T7 | **Done** for the statements the review listed | `docs/07` and `docs/13` still describe interim arrangements by phase number |
 | T8 | **Fixed.** `--uninstall` removed the whole `aek.yaml` | It now removes only the lines the install wrote |
-| T9 | The project sync needs the project to support the tools' Python version, wheels for every dependency (no source builds), and network or a warm uv cache | Sandbox `allowedDomains` holds only GitHub hosts |
+| T9 | The project sync needs the project to support the tools' Python version, wheels for every dependency (no source builds), and network or a warm uv cache; tests and import contracts see the tools' version of a package both environments hold (printed as a `NOTE`) | Sandbox `allowedDomains` holds only GitHub hosts |
 | T10 | A pilot with two engineers on one real repository | Before any wider rollout |
 
 ## Comparison with published practice (2026-11-20)
@@ -55,7 +55,7 @@ Nine gaps against what Stripe, Spotify, Anthropic, GitHub, DORA and OWASP publis
 | G5 | No rollout plan | **Addressed on paper** (`docs/17`). The pilot itself is open (T10) |
 | G6 | One global rules file | **Documented** in the runbook: path-scoped rule files |
 | G7 | Agent identity, commit marking, requester cannot approve | **Open.** An owner decision (`docs/17`); host-enforced only on an enforced grade |
-| G8 | Nothing compares the change with the design's scope | **Addressed** in the review brief. CI does not check it |
+| G8 | Nothing compares the change with the design's scope | **Addressed** in the review brief. CI does not check it. When the task is opened on the same branch the scope list comes from the change itself, and the brief says so |
 | G9 | No light path for small changes | **Open by choice.** An owner decision (`docs/17`); the kit keeps design approval for every code change |
 
 ## Deferred low-severity notes

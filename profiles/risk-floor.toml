@@ -32,11 +32,9 @@ reason = "database schema"
 paths = ["*/migrations/*", "migrations/*", "*.sql"]
 
 [[floor]]
-class = "medium"
-reason = "code under docs"
-paths = ["docs/*.py", "docs/*.sh", "docs/*.toml", "docs/*.cfg", "docs/*.ini"]
-
-[[floor]]
 class = "low"
 reason = "documentation"
-paths = ["*.md", "docs/*", "docs/**"]
+# Text and images only: anything else under docs/ (a script, a Makefile, a config file) is code.
+# A task's own bookkeeping (its JSON records and CURRENT) counts as documentation.
+paths = ["*.md", "*.rst", "*.txt", "docs/*.png", "docs/*.svg", "docs/*.jpg", "docs/*.gif",
+         "docs/tasks/CURRENT", "docs/tasks/*/*.json"]

@@ -23,3 +23,18 @@ pyrightconfig.json        @your-org/maintainers
 .importlinter             @your-org/maintainers
 conftest.py               @your-org/maintainers
 .gitignore                @your-org/maintainers
+.gitleaks.toml            @your-org/maintainers
+.gitleaksignore           @your-org/maintainers
+.semgrepignore            @your-org/maintainers
+osv-scanner.toml          @your-org/maintainers
+.ruff.toml                @your-org/maintainers
+pytest.ini                @your-org/maintainers
+setup.cfg                 @your-org/maintainers
+tox.ini                   @your-org/maintainers
+*.pyi                     @your-org/maintainers
+/typings/                 @your-org/maintainers
+/docs/CODEOWNERS          @your-org/maintainers
+
+# Database schema
+migrations/               @your-org/maintainers
+*.sql                     @your-org/maintainers

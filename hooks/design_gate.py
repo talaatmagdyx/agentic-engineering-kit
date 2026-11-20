@@ -24,6 +24,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import urllib.parse
 
 MAIN = ["draft", "researched", "design_proposed", "design_approved", "tests_defined", "implementing",
         "locally_verified", "simplified", "independently_reviewed", "awaiting_push_approval", "draft_pr",
@@ -213,18 +214,38 @@ def state_edit_problem(tool_name, tool_input, target):
 # An MCP tool is gated when the part of its name after the server reads like a write, for each argument
 # that reads like a path. ponytail: a name-and-key guess; an allowlist of MCP servers is the real control.
 MCP_WRITES = re.compile(r"write|edit|creat|replac|patch|append|insert|delet|remov|renam|move|updat|save", re.I)
-MCP_PATH_KEYS = {"path", "file_path", "filepath", "file", "filename", "notebook_path", "destination", "target",
-                 "new_path", "to", "source", "from", "old_path"}
+# Keys that always name a file, compared without case, `_` or `-`; and keys that name one only when the
+# value looks like a path (`to` is also a chat channel, `target` a database table).
+MCP_PATH_KEYS = {"path", "paths", "filepath", "filepaths", "file", "files", "filename", "notebookpath",
+                 "relativepath", "uri", "newpath", "oldpath", "destination", "dest"}
+MCP_MAYBE_KEYS = {"to", "from", "source", "target", "src", "dst"}
+
+
+def looks_like_path(text):
+    return text.startswith(("/", "./", "../", "~", "file:")) or "/" in text
+
+
+def mcp_paths(value, key=None, depth=0):
+    """Every string under a path-like key, in lists and nested objects too."""
+    if depth > 8:
+        return
+    if isinstance(value, dict):
+        for k, v in value.items():
+            yield from mcp_paths(v, re.sub(r"[-_]", "", str(k)).lower(), depth + 1)
+    elif isinstance(value, list):
+        for item in value:
+            yield from mcp_paths(item, key, depth + 1)
+    elif isinstance(value, str) and value and (key in MCP_PATH_KEYS or key in MCP_MAYBE_KEYS and looks_like_path(value)):
+        yield value
 
 
 def decide_mcp(event):
     tool_input, name = event.get("tool_input") or {}, str(event.get("tool_name"))
     if not isinstance(tool_input, dict) or not MCP_WRITES.search(name.split("__", 2)[-1]):
         return None
-    for key in sorted(MCP_PATH_KEYS & set(tool_input)):
-        raw = tool_input[key]
-        if not isinstance(raw, str) or not raw:
-            continue
+    for raw in mcp_paths(tool_input):
+        if raw.startswith("file:"):
+            raw = urllib.parse.unquote(urllib.parse.urlparse(raw).path)
         target = pathlib.Path(os.path.join(str(event.get("cwd") or "/"), os.path.expanduser(raw))).resolve()
         for root in target.parents:
             if (root / "docs" / "tasks").is_dir():
