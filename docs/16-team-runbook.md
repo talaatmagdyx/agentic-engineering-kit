@@ -83,7 +83,12 @@ Adding a dependency is therefore a High task. On an advisory repository a High t
 
 ## Maintainer tasks
 
-- **Upgrade or roll back the kit:** fetch the new commit in your kit checkout, then `verify.py --install <new SHA> --target <repo>` and commit the result in a pull request of its own. Never edit the SHA by hand. That pull request is checked by the old revision and may fail its own check once; a second maintainer reviews it. Afterwards each engineer updates their kit checkout, runs `claude plugin marketplace update aek` so a cached older plugin is not kept, and restarts Claude Code.
+- **Upgrade or roll back the kit, as a High task.** The install rewrites `aek.yaml`, `aek.copies.json` and `.claude/settings.json`, which are policy files, so CI fails an upgrade pull request with no task (`risk floor high … no task found`). Never merge past that; run the upgrade as a task:
+  1. Create a branch and task named after the target commit, `KIT-<first 7 of the new SHA>`, with `- Risk: high`, and a short design: the two revisions, what changes in the kit between them (`git diff <old> <new> -- templates profiles`), the files in scope (`aek.yaml`, `aek.copies.json`, `.claude/settings.json`, the task folder, plus any copy the new templates change) and the rollback (`--install <old SHA>` in a task of its own).
+  2. The design approver records `design_approved`, and the security owner `risk_accepted`, each signed with the person's name, not a role.
+  3. Fetch the new commit, make a kit checkout at it ("A kit checkout at the pinned revision"), then `verify.py --install <new SHA> --target <repo>`. Never edit the SHA by hand. Run the gates and `--consumer-check` from that new checkout.
+  4. Run the R2 review and open the pull request. CI checks it with the base branch's old revision and passes when the task is approved and reviewed. It still fails once when the upgrade moves a pinned scanner version or comes from before 0.2.0 (`docs/09`); then a second maintainer reviews it.
+  Afterwards each engineer updates their kit checkout, runs `claude plugin marketplace update aek` so a cached older plugin is not kept, and restarts Claude Code.
 - **Existing `.claude/settings.json`:** the kit owns that file. Move your own rules to `.claude/settings.local.json` before installing.
 - **Private kit:** add a repository secret `AEK_KIT_TOKEN` holding a read-only token for the kit repository.
 - **Uninstall:** `verify.py --uninstall --target <repo>`. It removes the kit's copies and its lines in `aek.yaml`; `AGENTS.md`, `CLAUDE.md`, `docs/tasks/` and a settings file you changed stay.

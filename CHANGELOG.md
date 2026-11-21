@@ -2,6 +2,10 @@
 
 The kit has no release yet. Each entry is a completed phase; commit SHAs refer to this repository.
 
+## Unreleased — upgrade as a task (2026-11-21, branch `upgrade-as-task`)
+
+- **A kit upgrade is a High task.** Its first run on GitHub showed that an upgrade pull request without a task fails at the risk floor, and that the same upgrade as a High task with design approval, risk acceptance and an R2 review passes, checked by the old kit (`docs/hardening/consumer-ci-run-1.md`). `docs/16` and `docs/09` now give that procedure; approvals are signed with a person's name.
+
 ## Unreleased — rehearsal fixes (2026-11-21, branch `rehearsal-fixes`)
 
 - **Dress rehearsal.** Task ORD-1 ran through every step in the consumer repository, agent sessions with the plugin, owner approvals, R2 review, CI on GitHub, and merged (`docs/hardening/rehearsal-ord-1.md`).
