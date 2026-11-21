@@ -1,0 +1,8 @@
+# Advisories the kit's own lock accepts, each a recorded owner risk acceptance (docs/RELEASE-GATE.md, "Accepted
+# advisories"). The kit's tests copy this file beside every copy of uv.lock. Each entry expires; the audit
+# fails again after its date.
+
+[[IgnoredVulns]]
+id = "GHSA-53pm-wgxf-c6qf"
+ignoreUntil = 2026-12-21T00:00:00Z
+reason = "wcmatch 8.5.2 via semgrep, whose every release requires wcmatch~=8.3; the fix is 11.2. A ReDoS on crafted file names: semgrep can hang until the CI job times out, which fails closed. Accepted by the owner 2026-11-21 for 30 days."

@@ -1,6 +1,6 @@
 # ADR-015: Four contracts added in 0.2.0
 
-- **Status:** proposed 2026-11-18 in the hardening phases; takes effect when the owner approves them. Written after review round 1, whose findings changed decisions 2 and 3.
+- **Status:** proposed 2026-11-18 in the hardening phases; takes effect when the owner approves them. Written after review round 1, whose findings changed decisions 2 and 3. **Partly accepted 2026-11-21:** the owner approved decisions 3 and 4 and the `nothing_to_audit` status (release gate K1, K2, K5); decisions 1 and 2 otherwise stay proposed.
 - **Date / owner / approver:** 2026-11-18 / project owner / project owner.
 - **Context and hard constraints:**
   - The first consumer adoption showed four gaps: no CI stub for Bitbucket, no `src` layout, a scanner missing or of another version on a workstation, and a copied settings file that could not name a package registry (`docs/hardening/K01-AUDIT.md`).

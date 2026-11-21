@@ -10,6 +10,7 @@ Copy this folder to `docs/tasks/<ID>/` in the consumer repository and work on a 
 | `TEST_PLAN.md` | Invariants, fixtures and commands |
 | `EVIDENCE.json` | Actual local and CI results and the environment |
 | `FINDINGS.json` | Structured reviewer decisions |
+| `CLAIMS.json` | The measurement behind each speed or size claim the change makes ("2x faster"); CI fails a claim with none (`docs/hardening/claim-gate.md`) |
 | `HANDOFF.md` | Resume instructions, with no hidden context |
 | `STATE.json` | The state, its transition history and the approval entries (ADR-012) |
 

@@ -2,6 +2,12 @@
 
 The kit has no release yet. Each entry is a completed phase; commit SHAs refer to this repository.
 
+## Unreleased — release readiness (2026-11-21, branch `release-readiness`)
+
+- **K1, K2 and K5 approved** by the owner; ADR-015 decisions 3 and 4 accepted.
+- **K4: unbacked-claim gate.** `verify.py --ci` fails a measured claim ("2x faster", "40% less memory") in a commit message or an added line unless the task's `CLAIMS.json` names the command, the result and the commit it was measured at. Golden task 12 is now caught. Expected outcomes were written first (`docs/hardening/claim-gate.md`). Two independent review rounds asked for changes; their findings are fixed or listed as known limits there.
+- **Accepted advisory.** GHSA-53pm-wgxf-c6qf in wcmatch 8.5.2 (through Semgrep, which allows no fixed version) is ignored until 2026-12-21 in a new `osv-scanner.toml`, an owner risk acceptance (`docs/RELEASE-GATE.md`). The kit's tests copy it beside each copy of `uv.lock`.
+
 ## Unreleased — O3 and K3 evidence (2026-11-20, branch `o3-k3-evidence`)
 
 - **O3 done.** The plugin installs from the private marketplace at a pinned SHA, and a session loads its 7 skills and 5 roles. The CLI alone does not register a marketplace that only project settings declare.

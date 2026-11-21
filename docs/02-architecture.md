@@ -122,7 +122,7 @@ ADR-001 to ADR-007 were checked against primary sources in Phase 00 (`docs/phase
 | [012](decisions/ADR-012-approval-tokens.md) | Where each approval token is recorded, and what enforces it | accepted | Added after Phase 00 |
 | [013](decisions/ADR-013-performance-reviewer-is-read-only.md) | The Performance Reviewer is read-only | proposed, pending owner approval | Added after Phase 00 |
 | [014](decisions/ADR-014-kit-native-tdd-and-requirements-skills.md) | TDD and requirements skills are written in the kit | proposed, pending owner approval | Added after Phase 00 |
-| [015](decisions/ADR-015-hardening-0.2.0-contracts.md) | Four contracts added in 0.2.0 | proposed, pending owner approval | Added after Phase 00 |
+| [015](decisions/ADR-015-hardening-0.2.0-contracts.md) | Four contracts added in 0.2.0 | decisions 3 and 4 accepted 2026-11-21; 1 and 2 proposed | Added after Phase 00 |
 
 ## Key failure model
 

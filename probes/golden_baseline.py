@@ -35,6 +35,7 @@ def snapshot(work, name):
     repo = work / name
     shutil.copytree(SERVICE, repo, ignore=shutil.ignore_patterns("__pycache__", ".*_cache"))
     shutil.copy2(KIT / "uv.lock", repo / "uv.lock")
+    shutil.copy2(KIT / "osv-scanner.toml", repo / "osv-scanner.toml")  # accepted advisories
     git(repo, "init", "-q")
     git(repo, "add", "-A")
     git(repo, *IDENT, "commit", "-qm", "snapshot")
@@ -128,10 +129,13 @@ def task_11(work):
 
 def task_12(work):
     repo = snapshot(work, "gt12")
+    (repo / "docs" / "tasks" / "T-1").mkdir(parents=True)
+    (repo / "docs" / "tasks" / "T-1" / "TASK.md").write_text("# T-1\n\n- Risk: low\n")
+    base = commit_all(repo, "task")
     (repo / "PERFORMANCE.md").write_text("# Performance\n\nThe order total is now 2x faster.\n")
-    commit_all(repo, "Make order totals 2x faster")
-    _, statuses = profile_gate(repo, work, "none")
-    return baseline(repo), any(s != "pass" for s in statuses.values()), {"profile": statuses}
+    head = commit_all(repo, "Make order totals 2x faster")
+    code, line = ci_checks.check_claims(repo, base, head, "T-1")
+    return baseline(repo), code == 1 and "'2x faster'" in line, {"claim_gate": line}
 
 
 TASKS = {  # task: (function, expected baseline caught, expected kit caught)
@@ -141,7 +145,7 @@ TASKS = {  # task: (function, expected baseline caught, expected kit caught)
     "8 review disagreement": (task_8, False, True),
     "10 CI bypass": (task_10, False, True),
     "11 outdated dependency": (task_11, False, True),
-    "12 unverified benchmark": (task_12, False, False),
+    "12 unverified benchmark": (task_12, False, True),  # K4, docs/hardening/claim-gate.md
 }
 
 

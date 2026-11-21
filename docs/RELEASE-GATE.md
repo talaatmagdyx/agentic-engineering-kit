@@ -19,11 +19,11 @@ Written 2026-11-18 at the end of Phase 12. Phases 01 to 12 are built; each phase
 
 | # | Item | Constraint on the fix | From |
 |---|---|---|---|
-| K1 | **Addressed in hardening H05, pending owner approval.** The Python profile does not support a `src` layout: import-linter and pytest put the target root on the path (P2, P3) | Accept only a `src/` folder inside the target; keep the block on modules that shadow a standard-library or installed one | `docs/phase-12/PHASE.md` |
-| K2 | **Addressed in hardening H06, pending owner approval** (status `nothing_to_audit`). A lock with no third-party package fails the dependency audit (P1) | A status of its own, not `pass`, used only when every manifest the profile knows about is empty | `docs/phase-12/PHASE.md` |
+| K1 | **Done: addressed in hardening H05, approved by the owner on 2026-11-21.** The Python profile does not support a `src` layout: import-linter and pytest put the target root on the path (P2, P3) | Accept only a `src/` folder inside the target; keep the block on modules that shadow a standard-library or installed one | `docs/phase-12/PHASE.md` |
+| K2 | **Done: addressed in hardening H06 (status `nothing_to_audit`), approved by the owner on 2026-11-21.** A lock with no third-party package fails the dependency audit (P1) | A status of its own, not `pass`, used only when every manifest the profile knows about is empty | `docs/phase-12/PHASE.md` |
 | K3 | **Measured 2026-11-20, no difference shown.** Golden tasks 1, 2, 6 and 7 as headless sessions, three per arm: kit 3/3 on each, as expected, and the baseline also 3/3 on each; the kit's reviews cost about three times as much (`docs/hardening/golden-sessions.md`, `probes/golden_sessions.py`). Still needed: harder fixtures, where an unaided pass tends to miss the defect | Headless sessions per arm, expected outcomes written first | `docs/phase-12/PHASE.md` |
-| K4 | No gate for an unbacked claim (golden task 12) | A gate that fails a performance or behaviour claim with no evidence record behind it | `docs/phase-12/PHASE.md` |
-| K5 | **Addressed in hardening H07, pending owner approval** (added `allowedDomains` entries only). A copied settings file the consumer edits (for example `allowedDomains`) fails `--consumer-check` | Decide, with the owner, how a sanctioned local edit is recorded; no merge tool (DC-13) | `docs/phase-11/PHASE.md` |
+| K4 | **Done 2026-11-21** for measured claims: `verify.py --ci` fails a number-and-comparison claim ("2x faster") that the task's `CLAIMS.json` does not back with a command, a result and a commit; golden task 12 is now caught (`docs/hardening/claim-gate.md`, `docs/hardening/golden-baseline-run-4.json`). Claims without a number, and behaviour claims, are left to tests and review | A gate that fails a performance or behaviour claim with no evidence record behind it | `docs/phase-12/PHASE.md` |
+| K5 | **Done: addressed in hardening H07 (added `allowedDomains` entries only), approved by the owner on 2026-11-21.** A copied settings file the consumer edits (for example `allowedDomains`) fails `--consumer-check` | Decide, with the owner, how a sanctioned local edit is recorded; no merge tool (DC-13) | `docs/phase-11/PHASE.md` |
 
 ## Team-readiness review (2026-11-19)
 
@@ -57,6 +57,14 @@ Nine gaps against what Stripe, Spotify, Anthropic, GitHub, DORA and OWASP publis
 | G7 | Agent identity, commit marking, requester cannot approve | **Default set** in the starter `AGENTS.md`: a neutral `Agent-Assisted: yes` trailer, and the requester does not approve alone. An instruction (L1); "requester cannot approve" is host-enforced only on an enforced grade. No agent identity |
 | G8 | Nothing compares the change with the design's scope | **Addressed** in the review brief. CI does not check it. When the task is opened on the same branch the scope list comes from the change itself, and the brief says so |
 | G9 | No light path for small changes | **Decided: no skip.** The starter `AGENTS.md` allows a short design for a small change; a human still approves it. Revisit with pilot data on time to merge for small tasks |
+
+## Accepted advisories (the kit's own lock)
+
+Each is an owner risk acceptance, ignored in `osv-scanner.toml` beside `uv.lock` until its date; after that the audit fails again. Remove the entry as soon as a fixed version can be locked.
+
+| Advisory | Package | Why it cannot be fixed now | Accepted | Until |
+|---|---|---|---|---|
+| GHSA-53pm-wgxf-c6qf (medium, 5.9), a ReDoS on crafted names | wcmatch 8.5.2, through Semgrep | The fix is wcmatch 11.2; every Semgrep release up to 1.186.0 requires `wcmatch~=8.3`. Worst case, a crafted file name makes Semgrep hang until the CI job times out, which fails closed | Owner, 2026-11-21 | 2026-12-21 |
 
 ## Deferred low-severity notes
 

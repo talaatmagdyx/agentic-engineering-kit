@@ -26,10 +26,23 @@ REVISION = re.compile(r"^aek_revision:\s*\"?([0-9a-f]{40})\"?\s*(?:#.*)?$", re.M
 DECLARED = re.compile(r"^- Risk:\s*(low|medium|high|critical)\s*$", re.M | re.I)
 DOSSIER = re.compile(r"^docs/tasks/([^/]+)/")
 DONE = ("merged", "released", "cancelled")
+# A measured claim: a number and a comparison (docs/hardening/claim-gate.md). Words alone are not matched, and
+# "N times" never counts with "more", so "retry 3 times more" is not a claim.
+_NUM = r"\d+(?:[.,]\d+)?"
+_UNIT = r"(?:x|×|%|percent)(?!\w)"
+_SPEED = r"faster|slower|quicker|speed-?ups?"
+_SIZE = r"less|smaller|larger|fewer|lower|higher|cheaper"
+CLAIM = re.compile(
+    rf"\b{_NUM} ?(?:{_UNIT}[ -]+(?:{_SPEED}|{_SIZE}|more|reductions?|improvements?|increases?|decreases?)"
+    rf"|times (?:{_SPEED}|{_SIZE}))\b"
+    rf"|\b(?:speed-?up|reduction|improvement|increase|decrease) of {_NUM} ?{_UNIT}"
+    rf"|\b(?:cut|cuts|cutting|reduc(?:e|es|ed|ing)|improv(?:e|es|ed|ing)|lower(?:s|ed|ing)?|sped up"
+    rf"|speed(?:s|ing)? up)(?: [\w-]+){{0,6}} by {_NUM} ?{_UNIT}",
+    re.IGNORECASE)
 
 
-def git(repo, *args):
-    result = subprocess.run(["git", *NO_HOOKS, "-C", str(repo), *args], capture_output=True, text=True)
+def git(repo, *args, errors="strict"):
+    result = subprocess.run(["git", *NO_HOOKS, "-C", str(repo), *args], capture_output=True, text=True, errors=errors)
     return result.stdout if result.returncode == 0 else None
 
 
@@ -125,6 +138,89 @@ def check_risk(repo, base, head, task_id=None, rules=None, report_only=False):
     if CLASSES.index(declared) < CLASSES.index(floor):
         return 1, f"FAIL    {note}; the task declares {declared}, lower than {floor}"
     return 0, f"PASS    {note}; the task declares {declared}"
+
+
+def _plain(text):
+    """NFKC, no format characters (zero-width, soft hyphen), lower case, single spaces."""
+    import unicodedata
+
+    text = "".join(ch for ch in unicodedata.normalize("NFKC", text) if unicodedata.category(ch) != "Cf")
+    return " ".join(text.lower().split())
+
+
+def claims_in(text):
+    """The normalised claims in one unit of text (a paragraph, or a run of added lines): a claim may wrap."""
+    return {m[0] for m in CLAIM.finditer(_plain(text))}
+
+
+def check_claims(repo, base, head, task_id=None):
+    """Every measured claim the pull request adds, in its commit messages or its diff, needs an entry in its
+    task's CLAIMS.json naming the command, the result and a commit of the branch it was measured at (release
+    gate K4). A claim the diff also removes is a moved or edited line, not a new claim. The record is the
+    author's word, like EVIDENCE.json: this makes a claim name its measurement, and the reviewer judges it."""
+    start = (git(repo, "merge-base", base, head) or "").strip()
+    if not start:
+        return 1, f"BLOCKED claims: {base} and {head} have no merge base (fetch the base branch's full history)"
+    record = f"docs/tasks/{task_id}/CLAIMS.json" if task_id else None
+    exclude = [f":(exclude){record}"] if record else []
+    # --text and --no-textconv: a .gitattributes in the pull request cannot turn a file into "binary" or
+    # route it through a filter. The indicators keep an added line that starts with "++" apart from a header.
+    diff = git(repo, "diff", "-U0", "--no-color", "--no-ext-diff", "--text", "--no-textconv", "--no-renames",
+               "--output-indicator-new=>", "--output-indicator-old=<", start, head, "--", ".", *exclude, errors="replace")
+    messages = git(repo, "log", "--format=%B", f"{start}..{head}", errors="replace")
+    if diff is None or messages is None:
+        return 1, f"BLOCKED claims: git could not read {start}..{head}"
+    lines = diff.splitlines()
+    # Not a new claim: an added line identical to a removed one anywhere (a moved paragraph), or a claim the
+    # same file also loses (an edited line). A claim removed from one file never cancels one added to another.
+    # Consecutive added lines are read together, so a claim may wrap; files and hunks are never joined.
+    moved = {_plain(line[1:]) for line in lines if line[:1] == "<"}
+    files = []  # per file: [added runs, removed runs]
+    for line in lines:
+        if line.startswith("diff --git "):
+            files.append(([], []))
+        mark = line[:1]
+        if files and mark in ("<", ">") and not (mark == ">" and _plain(line[1:]) in moved):
+            runs = files[-1][mark == "<"]
+            if previous == mark and runs:
+                runs[-1] += "\n" + line[1:]
+            else:
+                runs.append(line[1:])
+        previous = mark if mark in ("<", ">") and files else None
+    found = {}
+    for paragraph in re.split(r"\n\s*\n", messages):
+        found |= dict.fromkeys(claims_in(paragraph), "a commit message")
+    for added, lost in files:
+        lost = set().union(*map(claims_in, lost))
+        for run in added:
+            for claim in claims_in(run) - lost:
+                found.setdefault(claim, "the diff")
+    if not found:
+        return 0, "PASS    claims: none in this change"
+    if not task_id:
+        return 1, f"FAIL    claims: {', '.join(map(repr, sorted(found)))} need a task's CLAIMS.json, and no task was found"
+    try:
+        entries = json.loads(git(repo, "cat-file", "blob", f"{head}:{record}", errors="replace") or "")["claims"]
+        entries = [e for e in entries if isinstance(e, dict)]
+    except (ValueError, KeyError, TypeError, RecursionError):
+        entries = []
+
+    def backs(entry, claim):
+        sha = entry.get("measured_at")
+        sha = sha.lower() if isinstance(sha, str) else ""
+        return (isinstance(entry.get("text"), str)
+                and re.search(rf"(?<![\w.,]){re.escape(claim)}(?!\w)", _plain(entry["text"])) is not None
+                and all(isinstance(entry.get(k), str) and entry[k].strip() for k in ("command", "result"))
+                and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", sha) is not None
+                # A commit of this branch: in HEAD's history and not already in the base's.
+                and git(repo, "merge-base", "--is-ancestor", sha, head) is not None
+                and git(repo, "merge-base", "--is-ancestor", sha, start) is None)
+
+    missing = [f"{claim!r} ({where})" for claim, where in sorted(found.items()) if not any(backs(e, claim) for e in entries)]
+    if missing:
+        return 1, (f"FAIL    claims: {'; '.join(missing)} not backed by {record}: each needs an entry whose text holds "
+                   "the claim, with a command, a result and measured_at, a commit of this branch (docs/hardening/claim-gate.md)")
+    return 0, f"PASS    claims: {len(found)} backed by {record}"
 
 
 def rule_problems(rules, check="verify"):
@@ -286,7 +382,7 @@ def task_metrics(repo):
 def run_ci(repo, base_ref, evidence, tools_project):
     """The one sequence every CI host runs on a pull request (docs/08, docs/09), stopping at the first failure:
     the grade and the risk floor against the base branch, the task's design approval and review ledgers
-    when the change is more than documentation, the consumer's channels and copies, then the Python profile.
+    when the change is more than documentation, a record behind each measured claim, the consumer's channels and copies, then the Python profile.
     The profile runs the pull request's tests, which can alter anything after them, so it is last."""
     import consumer  # pyright: ignore[reportMissingImports]
     import python_profile  # pyright: ignore[reportMissingImports]
@@ -306,6 +402,10 @@ def run_ci(repo, base_ref, evidence, tools_project):
                         or [f"PASS    task {task}: design approved and reviewed"]))
         if problems:
             return 1
+    code, line = check_claims(repo, base_ref, "HEAD", task)
+    print(line)
+    if code:
+        return code
     code, lines = consumer.check(repo)
     lines += [f"FAIL    consumer: {problem}" for problem in consumer.base_problems(repo, base_ref)]
     print("\n".join(lines))
