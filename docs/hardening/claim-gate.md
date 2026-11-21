@@ -34,3 +34,7 @@ An independent read-only review asked for changes: fifteen findings, none a bloc
 ## Review round 2 (2026-11-21)
 
 Request changes; no blocker. Fixed: removing a claim anywhere cancelled the same claim added in another file (now only within the same file, or a whole line moved verbatim); "10 times less memory" was missed; a claim wrapped across lines was missed; "increase the delay by 10%" in a code comment failed the gate, and the verb matched any word starting with those letters; more than three words between the verb and "by" were missed (now six); a soft hyphen hid a claim. Left as known limits, listed above: `measured_at` before the change it measures, and a rebase orphaning it.
+
+## Evidence (2026-11-21)
+
+`tests/test_ci_checks.py`, class `Claims`, covers cases 1 to 9 and each review finding; `tests/test_hosts.py` shows the gate runs after the task checks, whatever the risk floor. Case 10: `golden-baseline-run-4.json` beside this file (kit `a23a574`), all seven golden tasks match, and task 12 is now caught by the kit and not by the baseline.
