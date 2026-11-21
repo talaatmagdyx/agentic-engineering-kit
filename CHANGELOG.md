@@ -2,6 +2,10 @@
 
 The kit has no release yet. Each entry is a completed phase; commit SHAs refer to this repository.
 
+## Unreleased — first consumer run (2026-11-21, branch `o5-first-consumer-run`)
+
+- **O5 and T1 done.** A private GitHub consumer checked out the private kit with `AEK_KIT_TOKEN`, and its first pull request passed `aek-verify`: every step ran, the dependency audit returned `nothing_to_audit`. Four throwaway pull requests then failed at the expected step (code with no task, an unbacked claim with and without a task, an edit of the copied settings), and the claim passed once recorded (`docs/hardening/consumer-ci-run-1.md`). A code change through the whole flow has not run on a host yet.
+
 ## Unreleased — release readiness (2026-11-21, branch `release-readiness`)
 
 - **K1, K2 and K5 approved** by the owner; ADR-015 decisions 3 and 4 accepted.
