@@ -2,6 +2,7 @@
 
 Run: uv run python -P -m unittest discover -s tests
 """
+import json
 import os
 import pathlib
 import subprocess
@@ -148,6 +149,113 @@ class Grade(unittest.TestCase):
             self.assertIn("could not be read", ci_checks.check_grade(self.repo, "main", lambda r, b: None)[1])
         finally:
             del os.environ["GITHUB_REPOSITORY"], os.environ["AEK_BRANCH"]
+
+
+class Claims(unittest.TestCase):
+    """The unbacked-claim gate's written expectations (docs/hardening/claim-gate.md, cases 1 to 9)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = pathlib.Path(self.tmp.name)
+        git(self.repo, "init", "-q")
+        self.base = commit(self.repo, {"app.py": "def total(p, q):\n    return p * q\n",
+                                       "docs/tasks/T-1/TASK.md": "# T-1\n\n- Risk: low\n"})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def claimed(self):
+        return commit(self.repo, {"PERFORMANCE.md": "# Performance\n\nThe order total is now 2x faster.\n"},
+                      "Make order totals 2x faster")
+
+    def record(self, **entry):
+        values = {"text": "Order totals are 2X  faster", "command": "python bench.py", "result": "41 ms to 20 ms",
+                  "measured_at": git(self.repo, "rev-parse", "HEAD")} | entry
+        return commit(self.repo, {"docs/tasks/T-1/CLAIMS.json": json.dumps({"claims": [values]})}, "record")
+
+    def check(self, head, task="T-1"):
+        return ci_checks.check_claims(self.repo, self.base, head, task)
+
+    def test_1_a_claim_with_no_record_fails(self):
+        code, line = self.check(self.claimed())
+        self.assertEqual(code, 1)
+        self.assertIn("'2x faster'", line)
+
+    def test_2_a_recorded_claim_passes(self):
+        self.claimed()
+        self.assertEqual(self.check(self.record()), (0, "PASS    claims: 1 backed by docs/tasks/T-1/CLAIMS.json"))
+
+    def test_3_an_empty_command_fails(self):
+        self.claimed()
+        self.assertEqual(self.check(self.record(command=" "))[0], 1)
+
+    def test_4_a_measurement_off_the_branch_fails(self):
+        self.claimed()
+        git(self.repo, "checkout", "-q", "-b", "elsewhere", self.base)
+        other = commit(self.repo, {"x.txt": "x\n"})
+        git(self.repo, "checkout", "-q", "-")
+        self.assertEqual(self.check(self.record(measured_at=other))[0], 1)
+        self.assertEqual(self.check(self.record(measured_at="not a sha"))[0], 1)
+
+    def test_5_no_claim_needs_no_record(self):
+        self.assertEqual(self.check(commit(self.repo, {"app.py": "x = 2\n"}))[0], 0)
+
+    def test_6_a_claim_in_a_commit_message_alone_fails(self):
+        code, line = self.check(commit(self.repo, {"app.py": "x = 2\n"}, "Cache totals: 3 times quicker"))
+        self.assertEqual(code, 1)
+        self.assertIn("commit message", line)
+
+    def test_7_a_claim_in_code_fails(self):
+        code, line = self.check(commit(self.repo, {"app.py": '"""Uses 40% less memory."""\n'}))
+        self.assertEqual(code, 1)
+        self.assertIn("'40% less'", line)
+
+    def test_8_a_claim_with_no_task_fails(self):
+        self.assertEqual(self.check(self.claimed(), task=None)[0], 1)
+
+    def test_9_words_without_a_number_are_not_a_claim(self):
+        self.assertEqual(self.check(commit(self.repo, {"app.py": "# faster now\n"}, "Make it faster"))[0], 0)
+
+    def test_a_measurement_from_before_the_branch_fails(self):
+        self.claimed()
+        self.assertEqual(self.check(self.record(measured_at=self.base))[0], 1)
+
+    def test_attributes_cannot_hide_a_claim(self):
+        commit(self.repo, {".gitattributes": "*.md -diff\nPERF.txt binary\n"})
+        head = commit(self.repo, {"a.md": "Now 2x faster.\n", "PERF.txt": "40% less memory\x00\n"})
+        code, line = self.check(head)
+        self.assertEqual(code, 1)
+        self.assertIn("'2x faster'", line)
+        self.assertIn("'40% less'", line)
+
+    def test_a_file_that_is_not_utf8_is_read(self):
+        (self.repo / "notes.txt").write_bytes(b"caf\xe9 is 2x faster\n")
+        self.assertIn("'2x faster'", self.check(commit(self.repo, {}))[1])
+
+    def test_a_claim_removed_in_one_file_does_not_cancel_a_new_one_in_another(self):
+        self.base = commit(self.repo, {"CHANGELOG.md": "Startup is 2x faster\n"})
+        head = commit(self.repo, {"CHANGELOG.md": "", "orders.py": "# Order totals are now 2x faster.\n"})
+        self.assertEqual(self.check(head)[0], 1)
+
+    def test_files_are_not_joined(self):
+        self.assertEqual(self.check(commit(self.repo, {"a.md": "version 2x\n", "b.md": "faster builds\n"}))[0], 0)
+
+    def test_editing_a_line_that_already_holds_a_claim_is_not_a_new_claim(self):
+        self.base = commit(self.repo, {"README.md": "Now 2x faster than v1\n"})
+        self.assertEqual(self.check(commit(self.repo, {"README.md": "Now 2x faster than v1.\n"}))[0], 0)
+
+    def test_common_wordings_are_claims_and_ordinary_ones_are_not(self):
+        for text, claim in (("Cuts p99 latency by 40%", True), ("a 2x-faster loop", True), ("2\u200b x faster", True),
+                            ("a speedup of 3x", True), ("retry 3 times more before giving up", False),
+                            ("10 times less memory", True), ("roughly 2x\nfaster on the large fixture", True),
+                            ("2x fas\u00adter", True), ("Reduces the order total latency by 40%.", True),
+                            ("delay *= 1.1  # increase the delay by 10% each retry", False), ("by 10 xyz", False)):
+            with self.subTest(text=text):
+                self.assertEqual(bool(ci_checks.claims_in(text)), claim)
+
+    def test_a_record_must_hold_the_whole_claim(self):
+        self.claimed()
+        self.assertEqual(self.check(self.record(text="12x faster"))[0], 1)
 
 
 if __name__ == "__main__":

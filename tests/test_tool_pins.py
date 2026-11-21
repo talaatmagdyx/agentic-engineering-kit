@@ -91,6 +91,7 @@ class Pins(unittest.TestCase):
         target = pathlib.Path(self.tmp.name) / "svc"
         shutil.copytree(SERVICE, target, ignore=shutil.ignore_patterns("__pycache__", ".*_cache"))
         shutil.copy2(ROOT / "uv.lock", target / "uv.lock")
+        shutil.copy2(ROOT / "osv-scanner.toml", target / "osv-scanner.toml")  # accepted advisories
         result, records = run_profile(target, pathlib.Path(self.tmp.name) / "evidence.json", self.env)
         self.assertEqual(result.returncode, 1)
         audit = records["osv-scanner"]
@@ -187,6 +188,7 @@ class Pins(unittest.TestCase):
         target = pathlib.Path(self.tmp.name) / "svc"
         shutil.copytree(SERVICE, target, ignore=shutil.ignore_patterns("__pycache__", ".*_cache"))
         shutil.copy2(ROOT / "uv.lock", target / "uv.lock")
+        shutil.copy2(ROOT / "osv-scanner.toml", target / "osv-scanner.toml")  # accepted advisories
         result, records = run_profile(target, pathlib.Path(self.tmp.name) / "evidence.json", self.env)
         self.assertEqual(records["osv-scanner"]["status"], "blocked")
         self.assertTrue(records["osv-scanner"]["notes"].startswith("osv-scanner is 9.9.9"), records["osv-scanner"]["notes"])

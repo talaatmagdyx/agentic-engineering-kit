@@ -67,6 +67,7 @@ def build(repo, sub=""):
     service = repo / sub if sub else repo
     shutil.copytree(SERVICE, service, ignore=shutil.ignore_patterns("__pycache__", ".*_cache"))
     shutil.copy2(ROOT / "uv.lock", repo / "uv.lock")
+    shutil.copy2(ROOT / "osv-scanner.toml", repo / "osv-scanner.toml")  # accepted advisories
     (repo / "NOTES.md").write_text("# Notes\n")
     git(repo, "init", "-q")
     git(repo, "add", "-A")

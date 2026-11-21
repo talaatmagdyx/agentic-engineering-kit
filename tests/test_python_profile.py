@@ -239,6 +239,7 @@ class PythonProfile(unittest.TestCase):
             target = work / name.replace(" ", "-")
             shutil.copytree(SERVICE, target, ignore=shutil.ignore_patterns("__pycache__", ".*_cache"))
             shutil.copy2(ROOT / "uv.lock", target / "uv.lock")  # the lock that governs the service
+            shutil.copy2(ROOT / "osv-scanner.toml", target / "osv-scanner.toml")  # accepted advisories
             mutate(target)
             return name, (*run_profile(target, work / f"{target.name}.json"), (target / "MARKER").exists())
 
@@ -300,6 +301,7 @@ class PythonProfile(unittest.TestCase):
             target = repo / "service"
             shutil.copytree(SERVICE, target, ignore=shutil.ignore_patterns("__pycache__", ".*_cache"))
             shutil.copy2(ROOT / "uv.lock", repo / "uv.lock")
+            shutil.copy2(ROOT / "osv-scanner.toml", repo / "osv-scanner.toml")  # accepted advisories
             (target / "orders" / "scratch.py").write_text("import os\n")  # ignored by git, so out of scope
             (repo / ".gitignore").write_text("scratch.py\n")
             for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.invalid",
