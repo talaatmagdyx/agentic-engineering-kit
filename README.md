@@ -61,7 +61,7 @@ From a checkout of the kit (`docs/09` has the details and the limits):
 
 1. `uv run --locked python -I scripts/verify.py --preflight` — are the pinned scanners on `PATH`?
 2. `... verify.py --install <full kit SHA> --owner <kit owner> [--host github|bitbucket] --target <your repo>` — writes `aek.yaml`, the Claude settings and the CI stub.
-3. Fill in the two TEAM lines of the `AGENTS.md` the install wrote, and declare `adoption_grade` in `aek.yaml` yourself (`docs/09`, "Deciding the grade"). The project needs a `uv.lock`, `ruff.toml`, `pyrightconfig.json` and an `.importlinter` with at least one contract; `examples/python-service` shows each.
+3. Fill in the TEAM line of the `AGENTS.md` the install wrote, keep a kit checkout at the pinned revision (`docs/16`), and declare `adoption_grade` in `aek.yaml` yourself (`docs/09`, "Deciding the grade"). The project needs a `uv.lock`, `ruff.toml`, `pyrightconfig.json` and an `.importlinter` with at least one contract; `examples/python-service` shows each.
 4. `... verify.py --consumer-check --target <your repo>` and `... verify.py --profile python --target <your repo> --evidence evidence.json`.
 5. First task: follow the `README.md` the install wrote in `docs/tasks`. One folder per task, on a branch named after it (`PROJ-12-add-login`); the agent's `task-flow` skill walks the steps.
 6. Validate with a disposable pilot repository before relying on any automation.

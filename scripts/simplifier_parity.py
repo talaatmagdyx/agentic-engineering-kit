@@ -262,6 +262,15 @@ def run(target, task_base, evidence_file, tools_project=profile.KIT):
     staged_new = sorted(p for p in listed if p not in head and (repo / p).exists() and p not in skip
                         and p in set(names(git(repo, "ls-files", "-z", "--cached", "--", prefix or "."))))
     added = sorted(p for p in listed if p not in head and p not in skip)
+    # The task's records (STATE.json, ledgers, notes; docs/tasks at the repository root, as in CI) are not
+    # code: they are neither part of the simplification nor reverted with it. Code under docs/tasks still is.
+    def record_file(path):
+        return path.startswith("docs/tasks/") and (path.endswith((".json", ".md")) or path == "docs/tasks/CURRENT")
+
+    tracked = [(s, p) for s, p in tracked if not record_file(p)]
+    outside = [(s, p) for s, p in outside if not record_file(p)]
+    added = [p for p in added if not record_file(p)]
+    staged_new = [p for p in staged_new if not record_file(p)]
 
     blocked = ("the task base is not a commit before HEAD" if not is_ancestor else
                f"the repository has submodules, whose contents the gate cannot judge: {', '.join(submodules)}"

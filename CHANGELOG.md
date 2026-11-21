@@ -2,6 +2,11 @@
 
 The kit has no release yet. Each entry is a completed phase; commit SHAs refer to this repository.
 
+## Unreleased — rehearsal fixes (2026-11-21, branch `rehearsal-fixes`)
+
+- **Dress rehearsal.** Task ORD-1 ran through every step in the consumer repository, agent sessions with the plugin, owner approvals, R2 review, CI on GitHub, and merged (`docs/hardening/rehearsal-ord-1.md`).
+- **Four fixes from it.** A code change is Medium at least (skill and starter `AGENTS.md`); `docs/16` says how to keep a kit checkout at the pinned revision; Semgrep's log and settings files go to the gate's scratch folder, so the sandbox no longer blocks static analysis; the implementation is committed before the simplifier's parity gate, whose consumer command (with the merge base as the task base) is now given, and the parity gate never counts or reverts the task folder. The skill names a database schema as High. The plugin manifest is 0.7.1. The starter `AGENTS.md` is never upgraded in place: existing consumers copy its changed steps 1, 5 and 6 by hand.
+
 ## Unreleased — first consumer run (2026-11-21, branch `o5-first-consumer-run`)
 
 - **O5 and T1 done.** A private GitHub consumer checked out the private kit with `AEK_KIT_TOKEN`, and its first pull request passed `aek-verify`: every step ran, the dependency audit returned `nothing_to_audit`. Four throwaway pull requests then failed at the expected step (code with no task, an unbacked claim with and without a task, an edit of the copied settings), and the claim passed once recorded (`docs/hardening/consumer-ci-run-1.md`). A code change through the whole flow has not run on a host yet.

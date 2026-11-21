@@ -356,6 +356,10 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
     root = pathlib.Path(top) if top else target
     scratch = tempfile.TemporaryDirectory()
     no_baseline = str(pathlib.Path(scratch.name) / "baseline.json")
+    # Semgrep writes a log and a settings file under ~/.semgrep, which the kit's sandbox does not let a
+    # command write; keep both in this run's scratch folder (found in the ORD-1 rehearsal, docs/hardening).
+    env |= {"SEMGREP_LOG_FILE": str(pathlib.Path(scratch.name) / "semgrep.log"),
+            "SEMGREP_SETTINGS_FILE": str(pathlib.Path(scratch.name) / "semgrep-settings.yml")}
     project_env = pathlib.Path(scratch.name) / "project-env"
     synced = None  # the project sync's status, once it has run
     for name, tool, argv, locked, loads_target in gates(target, tools_project, root, files, sources, no_baseline, imports, project_env):

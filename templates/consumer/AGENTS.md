@@ -1,20 +1,20 @@
 # Agent rules for this repository
 
-This repository uses the Agentic Engineering Kit (AEK). Its revision is pinned in `aek.yaml`. Fill in the two lines marked TEAM, then keep this file under code-owner review.
+This repository uses the Agentic Engineering Kit (AEK). Its revision is pinned in `aek.yaml`. Fill in the line marked TEAM, then keep this file under code-owner review.
 
-- TEAM: kit checkout on a developer machine: `<path to a clone of the kit at the pinned revision>` (written `<kit>` below).
+- `<kit>` below is the engineer's kit checkout at the revision in `aek.yaml` (the kit's `docs/16`, "A kit checkout at the pinned revision"). It differs per machine, so the engineer gives its path when starting a task; do not write it here.
 - TEAM: who approves designs, and who approves merges: `<names or team>`.
 
 ## The flow for every change that is more than documentation
 
 Use the `aek:task-flow` skill; it names the skill and command for each step.
 
-1. **Open a task.** Create `docs/tasks/<ID>/TASK.md` and `STATE.json` (see the `README.md` in `docs/tasks`), with the ticket key as `<ID>`. Work on a branch whose name contains the ID, for example `PROJ-12-add-login`.
+1. **Open a task.** Create `docs/tasks/<ID>/TASK.md` and `STATE.json` (see the `README.md` in `docs/tasks`), with the ticket key as `<ID>`. A change to code is `- Risk: medium` at least: CI fails a code change declared `low`. Work on a branch whose name contains the ID, for example `PROJ-12-add-login`.
 2. **Research** version-sensitive APIs before designing (`aek:context7-research`); record sources in `docs/tasks/<ID>/RESEARCH.md`.
 3. **Design** in `docs/tasks/<ID>/DESIGN.md`. Then stop: a human records `design_approved` in `STATE.json`. Never write an approval entry yourself.
 4. **Implement test-first** (`aek:tdd-implementation`).
-5. **Run the gates** and fix what fails: `uv run --locked --project <kit> python -I <kit>/scripts/verify.py --profile python --target . --task <ID> --evidence <file outside this repository>`.
-6. **Simplify** only the code this task changed (`aek:code-simplification`), then run the gates again.
+5. **Run the gates** and fix what fails: `uv run --locked --project <kit> python -I <kit>/scripts/verify.py --profile python --target . --task <ID> --evidence <file outside this repository>`. Then record `locally_verified` in `STATE.json` and commit it with the implementation.
+6. **Simplify** only the code this task changed (`aek:code-simplification`), uncommitted, and run the parity gate after `git fetch`: `uv run --locked --project <kit> python -I <kit>/scripts/verify.py --simplifier-parity "$(git merge-base origin/<default branch> HEAD)" --target . --evidence <file outside this repository>`. If the fetch fails, the existing `origin/<default branch>` is enough. Commit what it keeps.
 7. **Independent review** by a fresh read-only reviewer (`aek:independent-review`); the ledger goes to `docs/tasks/<ID>/FINDINGS-<level>-<round>.json`. Fix every blocker and high finding and review again; after round 3 without approval, stop and ask a human.
 8. **Ask before pushing.** A human approves the push and the merge. Never merge your own pull request.
 
