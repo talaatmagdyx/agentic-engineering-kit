@@ -252,6 +252,20 @@ class PythonProfile(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
+    def test_semgrep_needs_no_write_access_to_the_home_folder(self):
+        # The kit's sandbox does not let a command write ~/.semgrep (the ORD-1 rehearsal): here it is a file.
+        with tempfile.TemporaryDirectory() as tmp:
+            work = pathlib.Path(tmp)
+            target = work / "service"
+            shutil.copytree(SERVICE, target, ignore=shutil.ignore_patterns("__pycache__", ".*_cache"))
+            shutil.copy2(ROOT / "uv.lock", target / "uv.lock")
+            shutil.copy2(ROOT / "osv-scanner.toml", target / "osv-scanner.toml")  # accepted advisories
+            (work / "home").mkdir()
+            (work / "home" / ".semgrep").write_text("not a folder\n")
+            result, statuses, _ = run_profile(target, work / "evidence.json", env={**{k: v for k, v in os.environ.items() if k not in (
+                "XDG_CONFIG_HOME", "SEMGREP_LOG_FILE", "SEMGREP_SETTINGS_FILE")}, "HOME": str(work / "home")})
+            self.assertEqual(statuses.get("static analysis"), "pass", result.stdout + result.stderr)
+
     def test_reference_service_passes_every_gate(self):
         result, statuses, records = self.runs["clean"]
         self.assertEqual(statuses, dict.fromkeys(GATES, "pass"), result.stdout + result.stderr)

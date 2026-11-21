@@ -333,6 +333,27 @@ class SimplifierParity(unittest.TestCase):
         result, _, parity, _, records = self.parity("nothing changed")
         self.assertEqual((parity["status"], len(records)), ("blocked", 1))
 
+    def test_the_task_dossier_is_not_the_simplification_and_is_never_reverted(self):
+        # The flow appends each state step to STATE.json, uncommitted, after the implementation commit.
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = pathlib.Path(tmp) / "repo"
+            base, _ = build(repo)
+            state = repo / "docs" / "tasks" / "T-1" / "STATE.json"
+            state.parent.mkdir(parents=True)
+            state.write_text('{"state": "implementing"}\n')
+            git(repo, "add", "-A")
+            git(repo, *IDENT, "commit", "-qm", "dossier")
+            state.write_text('{"state": "locally_verified"}\n')
+            (state.parent / "NOTES.md").write_text("notes\n")
+            result, records = run_gate(repo, base, pathlib.Path(tmp) / "e.json")
+            self.assertEqual((records[-1]["status"], result.returncode), ("blocked", 1), result.stdout)
+            self.assertIn("there is no simplification to check", records[-1]["notes"])
+            self.assertEqual(state.read_text(), '{"state": "locally_verified"}\n')
+            (state.parent / "helper.py").write_text("x = 1\n")  # code in the task folder is still judged
+            result, records = run_gate(repo, base, pathlib.Path(tmp) / "e2.json")
+            self.assertNotIn("there is no simplification to check", records[-1]["notes"])
+            self.assertEqual(result.returncode, 1, result.stdout)
+
     def test_a_task_base_that_is_not_before_head_is_blocked(self):
         _, _, repo, head = self.runs["nothing changed"]
         with tempfile.TemporaryDirectory() as tmp:

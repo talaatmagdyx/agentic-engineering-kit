@@ -29,12 +29,24 @@ Fill this in once, in the repository's `AGENTS.md`. One person may hold several 
 
 Task IDs are ticket keys from your tracker, so two engineers cannot pick the same one.
 
+## A kit checkout at the pinned revision
+
+The gates, the review command and the Stop hook run from a kit checkout at exactly the revision in the repository's `aek.yaml`, called `<kit>` in `AGENTS.md`. Keep one per pinned revision beside your usual kit clone, and make a new one after each upgrade:
+
+```bash
+git -C <your kit clone> fetch && git -C <your kit clone> worktree add ~/aek-kit-<first 7 of the SHA> <aek_revision from aek.yaml>
+uv sync --locked --project ~/aek-kit-<first 7 of the SHA>
+uv run --locked --project ~/aek-kit-<first 7 of the SHA> python -I ~/aek-kit-<first 7 of the SHA>/scripts/verify.py --preflight
+```
+
+The preflight reports whether Gitleaks and OSV-Scanner are the pinned versions; it installs nothing. Tell the agent the path, and set `AEK_KIT` to it for the Stop hook. It is a path on your machine, so do not commit it into `AGENTS.md`. The agent stops before the gates (task-flow step 6) if `<kit>` is missing or at another revision; nothing checks that for it, so say the path when you start a task.
+
 ## A normal day
 
 1. Create a branch named after the ticket: `PROJ-12-add-login`.
 2. Ask the agent to start the task. It creates the task folder under `docs/tasks`, researches, and writes `DESIGN.md`. It cannot edit code yet.
 3. The design approver reads the design and adds the approval to `STATE.json` in an editor (the format is in the `README.md` the install wrote in `docs/tasks`). Commit it.
-4. The agent implements test-first, runs the gates, simplifies, and runs the independent review. For a Medium or higher task the review is R2: `verify.py --review-r2 BASE HEAD --task <ID> --round <n> --target . --ledger docs/tasks/<ID>/FINDINGS-R2-<n>.json`.
+4. The agent implements test-first, runs the gates, commits the implementation, simplifies through the parity gate, and runs the independent review. For a Medium or higher task the review is R2: `verify.py --review-r2 BASE HEAD --task <ID> --round <n> --target . --ledger docs/tasks/<ID>/FINDINGS-R2-<n>.json`.
 5. The agent asks before pushing. Say yes, and it opens a draft pull request.
 6. CI runs. A merge approver reviews and merges.
 
