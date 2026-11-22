@@ -31,7 +31,7 @@ Add the entry to `approvals`, add the step to `history`, and set `state`:
 {"from": "design_proposed", "to": "design_approved", "at": "2026-01-31", "by": "<approver>"}
 ```
 
-The states, in order: `draft`, `researched`, `design_proposed`, `design_approved`, `tests_defined`, `implementing`, `locally_verified`, `simplified`, `independently_reviewed`, `awaiting_push_approval`, `draft_pr`, `ci_verified`, `awaiting_merge_approval`, `merged`, `released`.
+The states, in order: `draft`, `researched`, `design_proposed`, `design_approved`, `tests_defined`, `implementing`, `locally_verified`, `simplified`, `independently_reviewed`, `awaiting_push_approval`, `draft_pr`, `ci_verified`, `awaiting_merge_approval`, `merged`, `released`. Pauses and returns: `blocked` and `escalated` resume to the state they were entered from; `changes_requested` is entered after a review asks for changes (from a state after `implementing`) and returns to `implementing`; `cancelled` ends a task.
 
 ## What CI checks for a task
 

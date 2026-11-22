@@ -439,5 +439,147 @@ class EvidenceSchema(unittest.TestCase):
             jsonschema.validate({"schema_version": 1, "records": []}, SCHEMA)
 
 
+
+class SharedPackages(unittest.TestCase):
+    """A package both the project and the kit's tools install is imported from the tools' environment: the
+    gates must say so when the project would get another version or another distribution (2026-11-22)."""
+
+    @staticmethod
+    def site(root, packages, namespaces=()):
+        for name, version, top in packages:
+            info = root / f"{name}-{version}.dist-info"
+            info.mkdir(parents=True)
+            (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n")
+            if top:
+                (info / "top_level.txt").write_text(f"{top}\n")
+                if top not in namespaces:
+                    (root / top).mkdir(exist_ok=True)
+                    (root / top / "__init__.py").write_text("")
+            else:
+                (info / "RECORD").write_text(f"{name.replace('-', '_')}/__init__.py,,\n")
+        for name in namespaces:
+            (root / name).mkdir(exist_ok=True)
+        return root
+
+    def pair(self, tmp, ours, theirs, namespaces=()):
+        return (self.site(pathlib.Path(tmp) / "project", ours, namespaces),
+                self.site(pathlib.Path(tmp) / "tools", theirs, namespaces))
+
+    def test_only_a_different_version_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ours, theirs = self.pair(tmp, [("pydantic", "2.12.0", "pydantic"), ("starlette", "1.10.0", "starlette"),
+                                           ("h11", "0.16.0", None)],
+                                     [("pydantic", "2.14.2", "pydantic"), ("starlette", "1.10.0", "starlette"),
+                                      ("h11", "0.14.0", None)])
+            self.assertEqual(python_profile.differing([ours], [theirs], ["h11", "pydantic", "starlette"]),
+                             ["h11 0.16.0 (the kit has 0.14.0)", "pydantic 2.12.0 (the kit has 2.14.2)"])
+            self.assertEqual(python_profile.differing([ours], [theirs], ["starlette"]), [])
+
+    def test_equal_versions_in_another_spelling_are_the_same(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ours, theirs = self.pair(tmp, [("anyio", "4.0", "anyio")], [("anyio", "4.0.0", "anyio")])
+            self.assertEqual(python_profile.differing([ours], [theirs], ["anyio"]), [])
+
+    def test_distributions_sharing_a_namespace_are_compared_by_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ours, theirs = self.pair(tmp, [("opentelemetry-api", "1.45.2", "opentelemetry")],
+                                     [("opentelemetry-semantic-conventions", "0.66b2", "opentelemetry"),
+                                      ("opentelemetry-api", "1.45.2", "opentelemetry")], namespaces=("opentelemetry",))
+            self.assertEqual(python_profile.differing([ours], [theirs], ["opentelemetry"]), [])
+
+    def test_another_distribution_of_the_same_package_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ours, theirs = self.pair(tmp, [("psycopg2-binary", "2.9.9", "psycopg2")], [("psycopg2", "2.9.9", "psycopg2")])
+            self.assertEqual(python_profile.differing([ours], [theirs], ["psycopg2"]),
+                             ["psycopg2-binary 2.9.9 (the kit imports psycopg2 from psycopg2 instead)"])
+
+    def test_only_run_time_distributions_count(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ours, theirs = self.pair(tmp, [("pytest", "9.2.0", "pytest"), ("pydantic", "2.12.0", "pydantic")],
+                                     [("pytest", "8.4.0", "pytest"), ("pydantic", "2.14.2", "pydantic")])
+            self.assertEqual(python_profile.differing([ours], [theirs], ["pydantic", "pytest"], runtime={"pydantic"}),
+                             ["pydantic 2.12.0 (the kit has 2.14.2)"])
+
+    def test_run_time_distributions_come_from_the_project_entries_of_the_lock_without_groups(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lock = pathlib.Path(tmp) / "uv.lock"
+            lock.write_text('''version = 1
+[[package]]
+name = "orders"
+version = "0.1.0"
+source = { virtual = "." }
+dependencies = [{ name = "FastAPI" }]
+[package.dev-dependencies]
+dev = [{ name = "pytest" }]
+[[package]]
+name = "fastapi"
+version = "0.162.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [{ name = "starlette" }, { name = "typing_extensions" }]
+[[package]]
+name = "starlette"
+version = "1.10.0"
+source = { registry = "https://pypi.org/simple" }
+[[package]]
+name = "typing-extensions"
+version = "4.16.0"
+source = { registry = "https://pypi.org/simple" }
+[[package]]
+name = "pytest"
+version = "9.2.0"
+source = { registry = "https://pypi.org/simple" }
+''')
+            here = pathlib.Path(tmp)
+            self.assertEqual(python_profile.runtime_distributions(lock, here), {"fastapi", "starlette", "typing-extensions"})
+            self.assertEqual(python_profile.runtime_distributions(lock, here / "src"), {"fastapi", "starlette", "typing-extensions"})
+            lock.write_text("not toml [")
+            self.assertIsNone(python_profile.runtime_distributions(lock, here))
+
+    def test_extras_and_workspace_members_are_followed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "services" / "orders").mkdir(parents=True)
+            lock = root / "uv.lock"
+            lock.write_text('''version = 1
+[manifest]
+members = ["orders", "billing"]
+[[package]]
+name = "orders"
+version = "0.1.0"
+source = { editable = "services/orders" }
+dependencies = [{ name = "pyjwt", extra = ["crypto"] }]
+[[package]]
+name = "billing"
+version = "0.1.0"
+source = { editable = "services/billing" }
+dependencies = [{ name = "stripe" }]
+[[package]]
+name = "pyjwt"
+version = "2.10.0"
+source = { registry = "https://pypi.org/simple" }
+[package.optional-dependencies]
+crypto = [{ name = "cryptography" }]
+[[package]]
+name = "cryptography"
+version = "46.0.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [{ name = "cffi", marker = "platform_python_implementation != 'PyPy'" }]
+[[package]]
+name = "cffi"
+version = "2.0.0"
+source = { registry = "https://pypi.org/simple" }
+[[package]]
+name = "stripe"
+version = "12.0.0"
+source = { registry = "https://pypi.org/simple" }
+''')
+            # The target is one member: its own entry, with the extra it asks for and what that reaches.
+            self.assertEqual(python_profile.runtime_distributions(lock, root / "services" / "orders"),
+                             {"pyjwt", "cryptography", "cffi"})
+            # A workspace root with no project of its own: every member.
+            self.assertEqual(python_profile.runtime_distributions(lock, root),
+                             {"pyjwt", "cryptography", "cffi", "stripe"})
+
+
 if __name__ == "__main__":
     unittest.main()

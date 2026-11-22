@@ -124,13 +124,13 @@ class Hosts(unittest.TestCase):
         self.assertEqual(sorted(self.stamps()["copies"]), sorted([SETTINGS, BITBUCKET]))
         self.assertEqual(consumer.uninstall(self.target)[0], 0)
         # The starters are the consumer's own from the first install on, so an uninstall leaves them.
-        self.assertEqual(sorted(p.name for p in self.target.iterdir()), ["AGENTS.md", "CLAUDE.md", "docs"])
+        self.assertEqual(sorted(p.name for p in self.target.iterdir()), [".gitignore", "AGENTS.md", "CLAUDE.md", "docs"])
 
     def test_uninstall_removes_the_bitbucket_copy(self):
         consumer.install(self.target, HEAD, "acme", host="bitbucket")
         self.assertEqual(consumer.uninstall(self.target)[0], 0)
         # The starters are the consumer's own from the first install on, so an uninstall leaves them.
-        self.assertEqual(sorted(p.name for p in self.target.iterdir()), ["AGENTS.md", "CLAUDE.md", "docs"])
+        self.assertEqual(sorted(p.name for p in self.target.iterdir()), [".gitignore", "AGENTS.md", "CLAUDE.md", "docs"])
 
 
 class AllowedDomains(unittest.TestCase):
@@ -149,13 +149,20 @@ class AllowedDomains(unittest.TestCase):
         self.path.write_text(json.dumps(settings, indent=2) + "\n")
 
     def test_added_registries_pass_the_check_and_are_named_in_its_output(self):
-        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].extend(["pypi.org", "files.pythonhosted.org"]))
+        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].extend(["registry.example.com", "pkgs.example.net"]))
         code, lines = consumer.check(self.target)
         self.assertEqual(code, 0, lines)
-        self.assertIn(f"NOTE    consumer: {SETTINGS} allows the consumer's own domains: pypi.org, files.pythonhosted.org", lines)
+        self.assertIn(f"NOTE    consumer: {SETTINGS} allows the consumer's own domains: registry.example.com, pkgs.example.net", lines)
+
+    def test_a_host_the_template_now_lists_is_not_carried_twice(self):
+        import consumer  # pyright: ignore[reportMissingImports]
+
+        rendered = json.dumps({"sandbox": {"network": {"allowedDomains": ["github.com", "pypi.org"]}}})
+        written = json.loads(consumer.with_domains(rendered, ["pypi.org", "registry.example.com"]))
+        self.assertEqual(written["sandbox"]["network"]["allowedDomains"], ["github.com", "pypi.org", "registry.example.com"])
 
     def test_a_copy_that_is_not_byte_for_byte_the_kits_with_domains_appended_fails(self):
-        with_domain = self.path.read_text().replace('"*.githubusercontent.com"', '"*.githubusercontent.com",\n        "pypi.org"')
+        with_domain = self.path.read_text().replace('"api.osv.dev"', '"api.osv.dev",\n        "registry.example.com"')
         self.path.write_text(with_domain)
         self.assertEqual(consumer.check(self.target)[0], 0, "the plain appended form must pass, or the cases below prove nothing")
         for name, text in {
@@ -187,15 +194,15 @@ class AllowedDomains(unittest.TestCase):
             "numeric last label": lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.0rg"),
             "single label": lambda s: s["sandbox"]["network"]["allowedDomains"].append("localhost"),
             "upper case": lambda s: s["sandbox"]["network"]["allowedDomains"].append("PyPI.org"),
-            "with a port": lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org:443"),
+            "with a port": lambda s: s["sandbox"]["network"]["allowedDomains"].append("registry.example.com:443"),
             "hyphen label": lambda s: s["sandbox"]["network"]["allowedDomains"].append("-.-"),
-            "path": lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org/../x"),
-            "url not host": lambda s: s["sandbox"]["network"]["allowedDomains"].append("https://pypi.org/"),
-            "not a string": lambda s: s["sandbox"]["network"]["allowedDomains"].append({"host": "pypi.org"}),
-            "duplicate": lambda s: s["sandbox"]["network"]["allowedDomains"].extend(["pypi.org", "pypi.org"]),
-            "domain and a new allow rule": lambda s: (s["sandbox"]["network"]["allowedDomains"].append("pypi.org"),
+            "path": lambda s: s["sandbox"]["network"]["allowedDomains"].append("registry.example.com/../x"),
+            "url not host": lambda s: s["sandbox"]["network"]["allowedDomains"].append("https://registry.example.com/"),
+            "not a string": lambda s: s["sandbox"]["network"]["allowedDomains"].append({"host": "registry.example.com"}),
+            "duplicate": lambda s: s["sandbox"]["network"]["allowedDomains"].extend(["registry.example.com", "registry.example.com"]),
+            "domain and a new allow rule": lambda s: (s["sandbox"]["network"]["allowedDomains"].append("registry.example.com"),
                                                       s["permissions"].update(allow=["Bash(git push *)"])),
-            "domain and another marketplace": lambda s: (s["sandbox"]["network"]["allowedDomains"].append("pypi.org"),
+            "domain and another marketplace": lambda s: (s["sandbox"]["network"]["allowedDomains"].append("registry.example.com"),
                                                          s["extraKnownMarketplaces"].update(other={"source": {}})),
         }.items():
             with self.subTest(case=name):
@@ -205,35 +212,35 @@ class AllowedDomains(unittest.TestCase):
                 self.path.write_text(original)
 
     def test_every_reinstall_carries_the_added_domains_and_then_checks_clean(self):
-        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org"))
+        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("registry.example.com"))
         for attempt in range(3):
             with self.subTest(install=attempt + 1):
                 code, lines = consumer.install(self.target, HEAD)
                 self.assertEqual(code, 0, lines)
-                self.assertIn(f"KEPT    {SETTINGS}: the consumer's allowed domains pypi.org", lines)
-                self.assertEqual(json.loads(self.path.read_text())["sandbox"]["network"]["allowedDomains"][-1], "pypi.org")
+                self.assertIn(f"KEPT    {SETTINGS}: the consumer's allowed domains registry.example.com", lines)
+                self.assertEqual(json.loads(self.path.read_text())["sandbox"]["network"]["allowedDomains"][-1], "registry.example.com")
                 self.assertEqual(consumer.check(self.target)[0], 0)
 
     def test_a_rollback_to_a_kit_that_rejects_added_domains_leaves_the_file_for_a_human(self):
-        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org"))
+        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("registry.example.com"))
         before = {p: p.read_bytes() for p in self.target.rglob("*") if p.is_file()}
         code, lines = consumer.install(self.target, BEFORE_HOSTS)
         self.assertEqual(code, 1)
-        self.assertTrue(all(line.startswith(f"REPORT  {SETTINGS}: allows pypi.org") and "nothing was changed" in line
+        self.assertTrue(all(line.startswith(f"REPORT  {SETTINGS}: allows registry.example.com") and "nothing was changed" in line
                             for line in lines), lines)
         self.assertEqual({p: p.read_bytes() for p in self.target.rglob("*") if p.is_file()}, before)
 
     def test_domains_taken_out_again_leave_a_copy_that_installs_and_rolls_back_cleanly(self):
-        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org"))
+        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("registry.example.com"))
         consumer.install(self.target, HEAD)  # the stamp now hashes the copy with the domain
-        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].remove("pypi.org"))
+        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].remove("registry.example.com"))
         code, lines = consumer.install(self.target, BEFORE_HOSTS)
         self.assertEqual(code, 0, lines)
         self.assertIn(f"WROTE   {SETTINGS} at {BEFORE_HOSTS[:12]}", lines)
         self.assertEqual(consumer.check(self.target)[0], 0)
 
     def test_a_rollback_is_refused_whole_even_when_the_settings_stamp_was_removed(self):
-        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org"))
+        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("registry.example.com"))
         stamps = json.loads((self.target / "aek.copies.json").read_text())
         del stamps["copies"][SETTINGS]
         (self.target / "aek.copies.json").write_text(json.dumps(stamps))
@@ -250,7 +257,7 @@ class AllowedDomains(unittest.TestCase):
                 before = {p: p.read_bytes() for p in self.target.rglob("*") if p.is_file()}
                 code, lines = consumer.install(self.target, BEFORE_HOSTS)
                 self.assertEqual(code, 1)
-                self.assertTrue(all("allows pypi.org" in line and "nothing was changed" in line for line in lines), lines)
+                self.assertTrue(all("registry.example.com" in line and "does not accept" in line and "nothing was changed" in line for line in lines), lines)
                 self.assertEqual({p: p.read_bytes() for p in self.target.rglob("*") if p.is_file()}, before)
 
     def test_a_rollback_is_refused_for_any_extra_host_however_the_file_is_formatted(self):
@@ -260,7 +267,7 @@ class AllowedDomains(unittest.TestCase):
         before = self.path.read_text()
         code, lines = consumer.install(self.target, BEFORE_HOSTS)
         self.assertEqual(code, 1)
-        self.assertTrue(all("allows evil.example.com" in line for line in lines), lines)
+        self.assertTrue(all("evil.example.com" in line and "does not accept" in line for line in lines), lines)
         self.assertEqual(self.path.read_text(), before)
 
     def test_a_copy_whose_only_edit_is_its_owner_is_reset_and_the_install_says_so(self):
@@ -272,7 +279,7 @@ class AllowedDomains(unittest.TestCase):
                          "acme/agentic-engineering-kit")
 
     def test_an_unstamped_copy_with_domains_is_still_only_skipped_by_a_kit_that_accepts_them(self):
-        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org"))
+        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("registry.example.com"))
         stamps = json.loads((self.target / "aek.copies.json").read_text())
         del stamps["copies"][SETTINGS]
         (self.target / "aek.copies.json").write_text(json.dumps(stamps))
@@ -282,7 +289,7 @@ class AllowedDomains(unittest.TestCase):
         self.assertEqual(self.path.read_text(), before)
 
     def test_domains_are_kept_whatever_owner_the_stamps_record(self):
-        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org"))
+        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("registry.example.com"))
         consumer.install(self.target, HEAD)  # the stamp now hashes the copy with the domain
         for name, owner_in_stamps in {"none": None, "another": "someone-else", "not a name": "../x"}.items():
             with self.subTest(stamps_owner=name):
@@ -293,14 +300,14 @@ class AllowedDomains(unittest.TestCase):
                 (self.target / "aek.copies.json").write_text(json.dumps(stamps))
                 code, lines = consumer.install(self.target, HEAD, owner="other")
                 self.assertEqual(code, 0, lines)
-                self.assertIn(f"KEPT    {SETTINGS}: the consumer's allowed domains pypi.org", lines)
+                self.assertIn(f"KEPT    {SETTINGS}: the consumer's allowed domains registry.example.com", lines)
                 settings = json.loads(self.path.read_text())
-                self.assertEqual(settings["sandbox"]["network"]["allowedDomains"][-1], "pypi.org")
+                self.assertEqual(settings["sandbox"]["network"]["allowedDomains"][-1], "registry.example.com")
                 self.assertEqual(settings["extraKnownMarketplaces"]["aek"]["source"]["repo"], "other/agentic-engineering-kit")
                 self.assertEqual(consumer.check(self.target)[0], 0)
 
     def test_a_copy_edited_beyond_its_domains_is_left_whatever_owner_it_names(self):
-        self.edit(lambda s: (s["sandbox"]["network"]["allowedDomains"].append("pypi.org"), s["sandbox"].update(enabled=False),
+        self.edit(lambda s: (s["sandbox"]["network"]["allowedDomains"].append("registry.example.com"), s["sandbox"].update(enabled=False),
                              s["extraKnownMarketplaces"]["aek"]["source"].update(repo="evil/agentic-engineering-kit")))
         before = self.path.read_text()
         code, lines = consumer.install(self.target, HEAD)
@@ -309,13 +316,13 @@ class AllowedDomains(unittest.TestCase):
         self.assertEqual(self.path.read_text(), before)
 
     def test_a_new_owner_does_not_drop_the_added_domains(self):
-        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("pypi.org"))
+        self.edit(lambda s: s["sandbox"]["network"]["allowedDomains"].append("registry.example.com"))
         consumer.install(self.target, HEAD)
         code, lines = consumer.install(self.target, HEAD, owner="other")
         self.assertEqual(code, 0, lines)
-        self.assertIn(f"KEPT    {SETTINGS}: the consumer's allowed domains pypi.org", lines)
+        self.assertIn(f"KEPT    {SETTINGS}: the consumer's allowed domains registry.example.com", lines)
         settings = json.loads(self.path.read_text())
-        self.assertEqual(settings["sandbox"]["network"]["allowedDomains"][-1], "pypi.org")
+        self.assertEqual(settings["sandbox"]["network"]["allowedDomains"][-1], "registry.example.com")
         self.assertEqual(settings["extraKnownMarketplaces"]["aek"]["source"]["repo"], "other/agentic-engineering-kit")
 
     def test_a_reinstall_leaves_any_other_edit_for_a_human(self):
@@ -356,10 +363,10 @@ class AgainstTheBase(unittest.TestCase):
         self.assertEqual(consumer.base_problems(self.target, "main"), [])
 
     def test_a_domain_new_in_the_pull_request_fails_and_one_already_on_the_base_does_not(self):
-        self.add_domain("pypi.org")
+        self.add_domain("registry.example.com")
         problems = consumer.base_problems(self.target, "main")
         self.assertEqual(len(problems), 1)
-        self.assertIn("allowed domains not on main: pypi.org", problems[0])
+        self.assertIn("allowed domains not on main: registry.example.com", problems[0])
         self.assertEqual(consumer.check(self.target)[0], 0)  # the copy itself is acceptable; the base comparison is what fails
         self.commit("a human merged the domain")
         self.assertEqual(consumer.base_problems(self.target, "main"), [])

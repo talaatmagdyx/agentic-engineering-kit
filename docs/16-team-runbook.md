@@ -39,7 +39,7 @@ uv sync --locked --project ~/aek-kit-<first 7 of the SHA>
 uv run --locked --project ~/aek-kit-<first 7 of the SHA> python -I ~/aek-kit-<first 7 of the SHA>/scripts/verify.py --preflight
 ```
 
-The preflight reports whether Gitleaks and OSV-Scanner are the pinned versions; it installs nothing. Tell the agent the path, and set `AEK_KIT` to it for the Stop hook. It is a path on your machine, so do not commit it into `AGENTS.md`. The agent stops before the gates (task-flow step 6) if `<kit>` is missing or at another revision; nothing checks that for it, so say the path when you start a task.
+The preflight reports whether Gitleaks and OSV-Scanner are the pinned versions; it installs nothing. Tell the agent the path, and set `AEK_KIT` to it for the Stop hook. It is a path on your machine, so do not commit it into `AGENTS.md`. Inside the sandbox the agent runs `uv` with `UV_CACHE_DIR="${TMPDIR:-/tmp}/aek-uv"`; on macOS the dependency audit is `blocked` there, so run that gate outside the sandbox (CI always runs it). The agent stops before the gates (task-flow step 6) if `<kit>` is missing or at another revision; nothing checks that for it, so say the path when you start a task.
 
 ## A normal day
 
@@ -48,7 +48,7 @@ The preflight reports whether Gitleaks and OSV-Scanner are the pinned versions; 
 3. The design approver reads the design and adds the approval to `STATE.json` in an editor (the format is in the `README.md` the install wrote in `docs/tasks`). Commit it.
 4. The agent implements test-first, runs the gates, commits the implementation, simplifies through the parity gate, and runs the independent review. For a Medium or higher task the review is R2: `verify.py --review-r2 BASE HEAD --task <ID> --round <n> --target . --ledger docs/tasks/<ID>/FINDINGS-R2-<n>.json`.
 5. The agent asks before pushing. Say yes, and it opens a draft pull request.
-6. CI runs. A merge approver reviews and merges.
+6. CI runs. A merge approver reviews and merges. If the base branch moved since CI last ran, update the branch first (GitHub's "Update branch"): CI then checks the change together with what others merged. Two pull requests that each passed against the old base can still fail together, and nothing checks the base after a merge (`docs/hardening/simulated-team-1.md`).
 
 ## What class is my change
 
@@ -73,6 +73,7 @@ Adding a dependency is therefore a High task. On an advisory repository a High t
 | A gate prints `BLOCKED` | The gate could not run: a tool is missing or the wrong version, there is no `uv.lock`, or `.importlinter` has no contract | Run `verify.py --preflight`; add the missing file. Blocked is never a pass |
 | `project sync` fails | The project's dependencies could not be installed | Check the network (the agent's sandbox allows only the hosts in `.claude/settings.json`; a maintainer may add `pypi.org` and `files.pythonhosted.org`) and that the project supports the kit's Python version |
 | CI: `risk floor high ... the task declares medium` | The change touches a High path | Raise the class in `TASK.md`, or move that part to its own task |
+| Gates: `import contracts` or `tests` blocked, "the project locks other versions of packages the kit's tools also use" | The project pins a package the kit's tools also install, at another version; the tests would run against the kit's | Pin the named packages to the kit's versions in a High task (`pyproject.toml`, `uv.lock`), or wait for a kit release that matches |
 | CI: `has no recorded design approval` | Code changed before the approval was committed | The design approver records it |
 | CI: `has no review ledger` or `requests changes` | No review, or the latest round did not approve | Run the review; fix every blocker and high finding; review again as the next round |
 | CI: `stale: files other than this task's ledgers changed` | Code changed after the review | Run another review round |

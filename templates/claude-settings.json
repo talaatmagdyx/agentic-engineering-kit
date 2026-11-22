@@ -68,7 +68,10 @@
       "allowedDomains": [
         "github.com",
         "api.github.com",
-        "*.githubusercontent.com"
+        "*.githubusercontent.com",
+        "pypi.org",
+        "files.pythonhosted.org",
+        "api.osv.dev"
       ]
     },
     "filesystem": {
@@ -97,5 +100,9 @@
         "~/.claude"
       ]
     }
+  },
+  "attribution": {
+    "commit": "",
+    "pr": ""
   }
 }

@@ -82,6 +82,61 @@ def preflight():
     return code, lines
 
 
+def governing_lock(target, lock_root):
+    """The lock that governs the target: its own, or the nearest one above it inside its repository."""
+    folders = [d for d in (target, *target.parents) if d == lock_root or lock_root in d.parents]
+    return next((d / "uv.lock" for d in folders if (d / "uv.lock").is_file()), target / "uv.lock")
+
+
+def runtime_distributions(lock, target):
+    """The canonical names of the distributions the target needs at run time, from its uv.lock: the target's
+    own entry (its source path relative to the lock's folder; else every workspace member), its
+    `dependencies`, the packages their requested extras add, and everything those reach; no dependency group.
+    An empty set when no entry is the target's (then nothing blocks, a note only); None when the lock cannot
+    be read."""
+    try:
+        data = tomllib.loads(lock.read_text())
+        packages = data["package"]
+        here = target.resolve().relative_to(lock.parent.resolve()).as_posix() or "."
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    entries = {}
+    for p in packages if isinstance(packages, list) else []:
+        if isinstance(p, dict) and isinstance(p.get("name"), str):
+            entries.setdefault(canonical(p["name"]), []).append(p)  # one entry per resolution fork
+
+    def path(p):
+        source = p.get("source") if isinstance(p.get("source"), dict) else {}
+        return source.get("virtual") or source.get("editable")
+
+    # The entry whose folder holds the target, the deepest one (a subfolder target is its project's).
+    holders = [(len(path(p)), p) for ps in entries.values() for p in ps
+               if isinstance(path(p), str) and (path(p) in (here, ".") or here.startswith(path(p).rstrip("/") + "/"))]
+    deepest = max((n for n, _ in holders), default=None)
+    roots = [p for n, p in holders if n == deepest]
+    if not roots:
+        members = {canonical(m) for m in (data.get("manifest") or {}).get("members") or [] if isinstance(m, str)}
+        roots = [p for name in members for p in entries.get(name, [])]
+
+    def requests(deps):
+        return [(canonical(d["name"]), tuple(d.get("extra") or ())) for d in deps or []
+                if isinstance(d, dict) and isinstance(d.get("name"), str)]
+
+    found, seen, todo = set(), set(), [r for p in roots for r in requests(p.get("dependencies"))]
+    while todo:
+        name, extras = todo.pop()
+        if (name, extras) in seen:
+            continue
+        seen.add((name, extras))
+        found.add(name)
+        for p in entries.get(name, []):
+            todo += requests(p.get("dependencies"))
+            optional = p.get("optional-dependencies") if isinstance(p.get("optional-dependencies"), dict) else {}
+            for extra in extras:
+                todo += requests(optional.get(extra))
+    return found
+
+
 def nothing_to_audit(lock, target):
     """Whether a uv.lock leaves the dependency audit nothing to do: it is the target's own lock, the
     `pyproject.toml` beside it has a `[project]` table and declares no dependency of any kind, and the lock
@@ -139,8 +194,7 @@ def gates(target, tools_project, lock_root, files, sources, no_baseline, imports
     from the tools project's locked environment, never from elsewhere on PATH. A gate that loads
     modules from the target runs last and is refused when the target shadows an installed module."""
     # The lock that governs the target: its own, or the nearest one above it inside its repository.
-    folders = [d for d in (target, *target.parents) if d == lock_root or lock_root in d.parents]
-    lock = next((d / "uv.lock" for d in folders if (d / "uv.lock").is_file()), target / "uv.lock")
+    lock = governing_lock(target, lock_root)
     # A project with third-party dependencies gets them installed, exactly as its lock pins them, into an
     # environment outside the project built on the tools' interpreter, for the three gates that import the
     # project's code (`run` adds it after the tools' own packages). Wheels only (`--no-build`), and the
@@ -207,6 +261,75 @@ def entry_point(program):
 def top_names(sites):
     return {entry.name.split(".")[0] for site in sites for entry in pathlib.Path(site).iterdir()
             if not entry.name.endswith("-info") and entry.name != "__pycache__"}
+
+
+def versions(sites):
+    """{top-level import name: {distribution: version}} for the distributions installed in `sites`. Several
+    distributions can share one import name (a namespace package such as `opentelemetry`)."""
+    import importlib.metadata
+
+    found = {}
+    for dist in importlib.metadata.distributions(path=[str(s) for s in sites]):
+        names = set((dist.read_text("top_level.txt") or "").split())
+        names |= {f.parts[0].split(".")[0] for f in dist.files or [] if f.parts and not f.parts[0].endswith((".dist-info", ".data"))
+                  and f.parts[0] not in ("..", "__pycache__")}
+        if not names:  # no file list either: the distribution's own name, normalised as an import name
+            names = {re.sub(r"[-.]+", "_", dist.metadata["Name"]).lower()}
+        for name in names:
+            if name and name != "__pycache__":
+                found.setdefault(name, {})[canonical(dist.metadata["Name"])] = dist.version
+    return found
+
+
+def canonical(name):
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def purelib(python):
+    """The site-packages folder of the tools' interpreter (it may differ from the one running this), or None."""
+    try:
+        out = subprocess.run([str(python), "-I", "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"],
+                             capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return pathlib.Path(out.stdout.strip()) if out.returncode == 0 and out.stdout.strip() else None
+
+
+def same_version(a, b):
+    try:
+        from packaging.version import Version
+
+        return Version(a) == Version(b)
+    except Exception:  # packaging absent, or a version it cannot parse: compare the strings
+        return a == b
+
+
+def differing(project_sites, tool_sites, names, runtime=None):
+    """Each way a shared import name would be served by the kit's tools instead of the project's own
+    distribution, for distributions the project needs at run time (`runtime`; all when None): the same
+    distribution at another version, or another distribution providing the same regular package (a fork or a
+    renamed build). Namespace packages, which several distributions share by design, compare by name only."""
+    ours, theirs = versions(project_sites), versions(tool_sites)
+    found = set()
+    for name in names:
+        mine, kits = ours.get(name, {}), theirs.get(name, {})
+        for dist, version in mine.items():
+            if runtime is not None and dist not in runtime:
+                continue
+            if dist in kits and not same_version(kits[dist], version):
+                found.add(f"{dist} {version} (the kit has {kits[dist]})")
+            elif dist not in kits and kits and not namespace(tool_sites, name):
+                found.add(f"{dist} {version} (the kit imports {name} from {', '.join(sorted(kits))} instead)")
+    return sorted(found)
+
+
+def namespace(sites, name):
+    """Whether `name` is a namespace package in `sites`: a folder without __init__.py, and no module file."""
+    for site in sites:
+        site = pathlib.Path(site)
+        if (site / name / "__init__.py").exists() or any(site.glob(f"{name}.py")) or any(site.glob(f"{name}.*.so")):
+            return False
+    return any((pathlib.Path(site) / name).is_dir() for site in sites)
 
 
 # The gates that import the project's code, and so need the project's own packages.
@@ -384,8 +507,17 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
             run_argv = [str(bin_dir / "python"), "-E", "-P", "-c", BOOT, os.pathsep.join(sites), entry, *argv]
             if tool == "basedpyright":
                 gate_env = {**env, "PYTHONPATH": os.pathsep.join(sites)}
-            shared_names = sorted(project_names & top_names((tools_project / ".venv" / "lib").glob("python*/site-packages")))
-            if shared_names and tool != "basedpyright":
+            tool_sites = [site for site in [purelib(bin_dir / "python")] if site and site.is_dir()]
+            shared_names = sorted(project_names & top_names(tool_sites))
+            # A shared package is imported from the tools' environment. At the same version that is harmless;
+            # at another one the project's code would be judged against a version it does not ship.
+            differ = differing(sites, tool_sites, shared_names, runtime_distributions(governing_lock(target, root), target))
+            if differ and tool != "basedpyright":
+                status_override = ("the project's run-time packages would be imported from the kit's tools instead, "
+                                   f"at another version or from another distribution: {', '.join(differ[:8])}"
+                                   + (" and more" if len(differ) > 8 else "")
+                                   + ". Pin them to the kit's versions, or wait for a kit release that matches")
+            elif shared_names and tool != "basedpyright":
                 from_tools = (f"{len(shared_names)} packages came from the tools' environment, not the project's lock, "
                               f"so their versions may differ: {', '.join(shared_names[:12])}"
                               + (" and more" if len(shared_names) > 12 else ""))
@@ -441,6 +573,13 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
                 status, exit_code = "blocked", None
                 note = ("import-linter found no contracts, so nothing was checked" if contracts_checked(output) == 0
                         else "import-linter did not report its contracts, so nothing is known to be checked")
+            elif (tool == "osv-scanner" and result.returncode >= 127
+                  and re.search(rb"tls: failed to verify certificate: x509:", output)):
+                # No advisory data was read: not a finding about the project. In Claude Code's macOS sandbox Go
+                # programs cannot verify TLS unless the sandbox is weakened, which the kit does not do (docs/07).
+                status, exit_code = "blocked", None
+                note = ("the advisory database could not be reached (TLS could not be verified, as in Claude Code's "
+                        "macOS sandbox): run the dependency audit outside the sandbox; CI always runs it")
             elif status == "fail" and count is not None:
                 note = f"{tool} found problems in {count} checked files; see its output"
 

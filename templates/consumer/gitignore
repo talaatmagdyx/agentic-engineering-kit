@@ -1,0 +1,15 @@
+# Starter written by the AEK install when the repository has none; it is yours to edit. A .gitignore takes
+# files out of the gates' scope, so changes to it are gate definitions (docs/09) and need code-owner review.
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.import_linter_cache/
+.hypothesis/
+.coverage
+htmlcov/
+/dist/
+/build/
+*.egg-info/
+.env

@@ -58,6 +58,10 @@ Nine gaps against what Stripe, Spotify, Anthropic, GitHub, DORA and OWASP publis
 | G8 | Nothing compares the change with the design's scope | **Addressed** in the review brief. CI does not check it. When the task is opened on the same branch the scope list comes from the change itself, and the brief says so |
 | G9 | No light path for small changes | **Decided: no skip.** The starter `AGENTS.md` allows a short design for a small change; a human still approves it. Revisit with pilot data on time to merge for small tasks |
 
+## Simulated team (2026-11-22)
+
+Two agent engineers built an Orders REST API through the whole flow, the owner as tech lead (`docs/hardening/simulated-team-1.md`). Its seven findings are fixed on branch `team-findings`; the eighth, approvals typed by an agent at the tech lead's request, is the known limit of `docs/08`. It is evidence of the flow under parallel work, not a substitute for the two-engineer pilot (T10).
+
 ## Accepted advisories (the kit's own lock)
 
 Each is an owner risk acceptance, ignored in `osv-scanner.toml` beside `uv.lock` until its date; after that the audit fails again. Remove the entry as soon as a fixed version can be locked.

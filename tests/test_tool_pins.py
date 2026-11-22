@@ -98,6 +98,21 @@ class Pins(unittest.TestCase):
         self.assertEqual((audit["status"], audit["exit_code"], audit["artifact_sha256"]), ("blocked", None, None))
         self.assertTrue(audit["notes"].startswith("osv-scanner is 2.7.1, not the pinned 2.7.0"), audit["notes"])
 
+    def test_an_audit_that_cannot_verify_tls_is_blocked_not_failed(self):
+        # Claude Code's macOS sandbox: a Go program cannot verify TLS, so no advisory data is read at all.
+        fake(self.bin, "gitleaks", "8.30.1")
+        scanner = self.bin / "osv-scanner"
+        scanner.write_text("#!/bin/sh\ncase \"$1\" in version|--version) echo 'osv-scanner version: 2.7.0';; *) "
+                           "echo 'request failed: tls: failed to verify certificate: x509: OSStatus -26276' >&2; exit 128;; esac\n")
+        scanner.chmod(0o755)
+        target = pathlib.Path(self.tmp.name) / "svc"
+        shutil.copytree(SERVICE, target, ignore=shutil.ignore_patterns("__pycache__", ".*_cache"))
+        shutil.copy2(ROOT / "uv.lock", target / "uv.lock")
+        result, records = run_profile(target, pathlib.Path(self.tmp.name) / "evidence.json", self.env)
+        audit = records["osv-scanner"]
+        self.assertEqual((audit["status"], audit["exit_code"]), ("blocked", None))
+        self.assertIn("run the dependency audit outside the sandbox", audit["notes"])
+
     def test_a_lock_with_no_third_party_package_is_nothing_to_audit_not_pass(self):
         fake(self.bin, "gitleaks", "8.30.1")  # no osv-scanner at all: an empty lock needs none
         target = pathlib.Path(self.tmp.name) / "svc"
