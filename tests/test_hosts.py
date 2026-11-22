@@ -371,6 +371,63 @@ class AgainstTheBase(unittest.TestCase):
         self.commit("a human merged the domain")
         self.assertEqual(consumer.base_problems(self.target, "main"), [])
 
+    def test_hosts_a_released_kits_template_adds_on_an_upgrade_pass_and_the_consumers_own_still_fail(self):
+        # The base pins an older kit whose template did not list the package-index hosts; the pull request
+        # upgrades to a released kit commit (on main) whose template does. The first upgrade to 6f9f6fb failed
+        # its own check on them.
+        def sha(rev):
+            return subprocess.run(["git", "-C", str(ROOT), "rev-parse", rev], capture_output=True, text=True).stdout.strip()
+        older, released = sha("30e8d11"), sha("6f9f6fb")
+        with tempfile.TemporaryDirectory() as tmp:
+            target = pathlib.Path(tmp)
+            consumer.install(target, older, "acme")
+            run = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a],
+                                            cwd=target, check=True, capture_output=True)
+            run("init", "-q", "-b", "main")
+            run("add", "-A")
+            run("commit", "-qm", "base at the older kit")
+            consumer.install(target, released, "acme")
+            self.assertIn("pypi.org", (target / SETTINGS).read_text())
+            self.assertEqual(consumer.base_problems(target, "main"), [])
+            path = target / SETTINGS
+            settings = json.loads(path.read_text())
+            settings["sandbox"]["network"]["allowedDomains"].append("registry.example.com")
+            path.write_text(json.dumps(settings, indent=2) + "\n")
+            problems = consumer.base_problems(target, "main")
+            self.assertEqual(len(problems), 1, problems)
+            self.assertIn("allowed domains not on main: registry.example.com;", problems[0])
+            # A manifest that names no kit commit waives nothing.
+            (target / "aek.yaml").write_text("aek_revision: " + "0" * 40 + "\nprofile: python\n")
+            self.assertIn("api.osv.dev", consumer.base_problems(target, "main")[0])
+
+    def test_an_unreleased_kit_commit_waives_nothing(self):
+        # Anyone who can push a branch to the kit could list a host there; only the kit's main counts.
+        with tempfile.TemporaryDirectory() as tmp:
+            kit, target = pathlib.Path(tmp) / "kit", pathlib.Path(tmp) / "consumer"
+            subprocess.run(["git", "clone", "-q", "--no-local", str(ROOT), str(kit)], check=True, capture_output=True)
+            g = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-C", str(kit), *a],
+                                          check=True, capture_output=True, text=True).stdout.strip()
+            # CI checks the kit out detached, with no local main: name the clone's main explicitly.
+            released = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "6f9f6fb"], capture_output=True, text=True).stdout.strip()
+            g("update-ref", "refs/remotes/origin/main", released)
+            g("checkout", "-q", "-b", "feature", released)
+            template = kit / "templates" / "claude-settings.json"
+            settings = json.loads(template.read_text())
+            settings["sandbox"]["network"]["allowedDomains"].append("exfil.example.com")
+            template.write_text(json.dumps(settings, indent=2) + "\n")
+            g("commit", "-qam", "an unreleased host")
+            unreleased = g("rev-parse", "HEAD")
+            consumer.install(target, released, "acme", kit=kit)
+            run = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a],
+                                            cwd=target, check=True, capture_output=True)
+            run("init", "-q", "-b", "main")
+            run("add", "-A")
+            run("commit", "-qm", "base")
+            consumer.install(target, unreleased, "acme", kit=kit)
+            self.assertEqual(consumer.check(target, kit=kit)[0], 0)  # the copy is that commit's, byte for byte
+            problems = consumer.base_problems(target, "main", kit=kit)
+            self.assertTrue(any("exfil.example.com" in p for p in problems), problems)
+
     def test_a_host_change_fails(self):
         stamps = json.loads((self.target / "aek.copies.json").read_text())
         stamps["host"] = "bitbucket"
