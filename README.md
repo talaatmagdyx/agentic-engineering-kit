@@ -37,6 +37,7 @@ A portable, versioned **engineering harness** for research â†’ approved design â
 | [Reference sources](docs/14-references.md) | Verified upstream resources and review obligations |
 | [Team runbook](docs/16-team-runbook.md) | Roles, a normal day, what to do when a gate or the hook stops you |
 | [Adoption levels and the pilot](docs/17-adoption-levels-and-pilot.md) | Setup for one engineer, a team and a company; the two-week pilot |
+| [Pilot quickstart](docs/18-pilot-quickstart.md) | One page for a pilot engineer: setup, every task, the messages you will see, cost |
 | [Release gate](docs/RELEASE-GATE.md) | What is still open before a stable claim |
 | [Requirements and acceptance](docs/15-requirements.md) | Functional / non-functional IDs and release criteria |
 
@@ -64,4 +65,4 @@ From a checkout of the kit (`docs/09` has the details and the limits):
 3. Fill in the TEAM line of the `AGENTS.md` the install wrote, keep a kit checkout at the pinned revision (`docs/16`), and declare `adoption_grade` in `aek.yaml` yourself (`docs/09`, "Deciding the grade"). The project needs a `uv.lock`, `ruff.toml`, `pyrightconfig.json` and an `.importlinter` with at least one contract; `examples/python-service` shows each.
 4. `... verify.py --consumer-check --target <your repo>` and `... verify.py --profile python --target <your repo> --evidence evidence.json`.
 5. First task: follow the `README.md` the install wrote in `docs/tasks`. One folder per task, on a branch named after it (`PROJ-12-add-login`); the agent's `task-flow` skill walks the steps.
-6. Validate with a disposable pilot repository before relying on any automation.
+6. Validate with a disposable pilot repository before relying on any automation. Engineers joining a pilot start from [the one-page quickstart](docs/18-pilot-quickstart.md).

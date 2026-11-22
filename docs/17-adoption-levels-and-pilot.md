@@ -43,6 +43,9 @@ Two engineers, one real repository, two weeks, at the team level above.
 - One maintainer installs the kit and declares the grade.
 - Both engineers run `verify.py --preflight` and one full gate run on the repository as it is. Fix what is blocked before any task starts.
 - Agree the four decisions above.
+- Agree a budget for agent sessions and reviews (`docs/18`, "Cost and time to expect": roughly $150–400 for two engineers over two weeks), and who watches it.
+- Pin the pilot to one release (`aek_revision` at a tagged release, e.g. `v0.3.0-rc1`). During the two weeks the kit changes only by patch releases for problems the pilot itself finds.
+- Give each engineer `docs/18`, the one-page quickstart.
 
 ### During
 
