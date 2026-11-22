@@ -2,6 +2,10 @@
 
 The kit has no release yet. Each entry is a completed phase; commit SHAs refer to this repository.
 
+## Unreleased — kit hosts on an upgrade (2026-11-22, branch `kit-hosts-not-consumer-hosts`)
+
+- **An upgrade no longer fails on the kit's own hosts.** The consumer check exempts allowed hosts that the kit's settings template lists at the revision the pull request pins, when that revision is on the kit's main and descends from the base's; a host the consumer adds, or one from an unreleased kit branch or a downgrade, still fails its own pull request once (owner's decision, after the upgrade to 6f9f6fb failed on its three new hosts). ADR-015 decision 3 amended; `docs/09` and `docs/16`. Takes effect for bases on this revision or later, because CI runs the base branch's kit.
+
 ## Unreleased — simulated-team findings (2026-11-22, branch `team-findings`)
 
 - **Simulated team.** Two agent engineers built an Orders REST API in the consumer repository, four tasks through the whole flow, two in parallel (`docs/hardening/simulated-team-1.md`). Seven findings, fixed here after an independent review.

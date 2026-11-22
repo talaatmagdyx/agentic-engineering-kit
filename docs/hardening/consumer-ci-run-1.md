@@ -25,3 +25,7 @@ The consumer upgraded from `6806a2a` to `30e8d11` with `--install`; only the rev
 | 8 | The same upgrade as task `KIT-30e8d11`, Risk high, design approved and risk accepted by the owner, gates run with a kit checkout at the new revision, R2 round 1 approves | Pass, checked by the old kit | Pass, every step (`risk floor high … the task declares high`, `design approved and reviewed`). Merged |
 
 The R2 reviewer's medium finding: both approvals were signed with the role "owner", so nothing shows which person wrote them. `docs/16` now asks for a person's name. The upgrade procedure in `docs/16` and `docs/09` follows pull request 8.
+
+## Second kit upgrade (2026-11-22)
+
+The consumer upgraded from `30e8d11` to `6f9f6fb` as task `KIT-6f9f6fb` (High), with `typing-inspection` pinned to the kit's 0.4.4. The design predicted the CI result before the run, and it matched: every step passed, then `FAIL consumer: .claude/settings.json: allowed domains not on refs/remotes/origin/main: api.osv.dev, files.pythonhosted.org, pypi.org`. The owner approved the hosts (recorded on the pull request) and it merged; the gates passed locally with a kit checkout at `6f9f6fb`, because CI stops at the first failure. The owner then chose to exempt the kit's own hosts from that check (CHANGELOG, "kit hosts on an upgrade").

@@ -52,6 +52,17 @@ def resolve(kit, rev):
     return result.stdout.strip() if result.returncode == 0 else None
 
 
+def is_ancestor(kit, older, newer):
+    return subprocess.run(["git", *NO_HOOKS, "-C", str(kit), "merge-base", "--is-ancestor", older, newer],
+                          capture_output=True).returncode == 0
+
+
+def released_commit(kit, rev):
+    """Whether `rev` is on the kit's main branch, as the checkout knows it (CI's fetches it as origin/main)."""
+    refs = ("refs/remotes/origin/main", "refs/heads/main")
+    return any(resolve(kit, ref) and is_ancestor(kit, rev, ref) for ref in refs)
+
+
 def render(text, rev, owner):
     # KIT_OWNER first: OWNER/... is a substring of it.
     return (text.replace("KIT_REVISION_FULL_40_CHARACTER_SHA", rev)
@@ -308,8 +319,11 @@ def check(target, kit=KIT):
 
 def base_problems(target, base_ref, kit=KIT):
     """What a pull request may not change about the consumer without a human (docs/09), judged against the
-    base branch: the recorded host, and the sandbox's allowed domains. A new domain fails its own pull
-    request once, like a first adoption, so a green build never widens the sandbox."""
+    base branch: the recorded host, and the sandbox's allowed domains. A domain the consumer adds fails its
+    own pull request once, like a first adoption, so a green build never widens the sandbox on the
+    consumer's word. A domain the kit's own settings template lists at the revision the pull request pins
+    does not, when that revision is a released kit commit (on the kit's main) and descends from the base's:
+    it went through the kit's own review, and the upgrade that brings it is a High task (docs/16)."""
     def at_base(rel):
         result = subprocess.run(["git", *NO_HOOKS, "-C", str(target), "cat-file", "blob", f"{base_ref}:{rel}"], capture_output=True)
         return result.stdout if result.returncode == 0 else None
@@ -328,7 +342,19 @@ def base_problems(target, base_ref, kit=KIT):
         problems.append(f"{STAMPS}: the host changed from {before}; that needs an uninstall and a human")
     settings, rel = at_base(".claude/settings.json") or b"{}", ".claude/settings.json"
     if (target / rel).is_file():
-        new = sorted(set(domains((target / rel).read_bytes())) - set(domains(settings)))
+        try:
+            pinned = REVISION.findall((target / MANIFEST).read_text())
+        except OSError:
+            pinned = []
+        before_rev = REVISION.findall((at_base(MANIFEST) or b"").decode(errors="replace"))
+        rev = resolve(kit, pinned[0]) if len(pinned) == 1 else None
+        # Waived only for a released kit commit (on the kit's main) that does not go back from the base's:
+        # a commit on another kit branch, or a downgrade that restores a host the kit later removed, waives nothing.
+        released = bool(rev and released_commit(kit, rev) and len(before_rev) == 1
+                        and resolve(kit, before_rev[0]) and is_ancestor(kit, before_rev[0], rev))
+        template = git_blob(kit, rev, SETTINGS[rel]) if released else None
+        kit_hosts = set(domains(template)) if template else set()
+        new = sorted(set(domains((target / rel).read_bytes())) - set(domains(settings)) - kit_hosts)
         if new:
             problems.append(f"{rel}: allowed domains not on {base_ref}: {', '.join(new)}; a human approves them, "
                             "and this pull request fails its own check once")
