@@ -2,6 +2,15 @@
 
 The kit has no release yet. Each entry is a completed phase; commit SHAs refer to this repository.
 
+## Unreleased — simulated-team findings (2026-11-22, branch `team-findings`)
+
+- **Simulated team.** Two agent engineers built an Orders REST API in the consumer repository, four tasks through the whole flow, two in parallel (`docs/hardening/simulated-team-1.md`). Seven findings, fixed here after an independent review.
+- **Settings template.** The sandbox allows `pypi.org`, `files.pythonhosted.org` and `api.osv.dev`, so agents run the gates and the locked environment themselves, with uv's cache in their temporary folder (owner's decision; `docs/07` gives the cost, including PyPI's public download data). The sandbox still may not write uv's usual cache, and `enableWeakerNetworkIsolation` stays off: on macOS the dependency audit is `blocked` inside the sandbox and runs outside it or in CI. `attribution` is set to empty strings: no co-author line.
+- **Shared packages.** A run-time distribution of the project that the kit's tools would serve at another version, or from another distribution, blocks the import-contract and test gates, naming each (owner's decision); development tools do not count; the same version stays a note.
+- **Install.** A starter `.gitignore` where none exists. The starter state list names the pauses and returns. An upgrade does not carry a consumer's added host twice. The task-flow skill and starter `AGENTS.md` give the sandbox's uv cache.
+- **Merging.** `docs/16` and `docs/09`: update the branch before merging, so CI checks the combined state.
+- **Migration.** The upgrade pull request to this revision fails its own check once: the base's kit sees the three new allowed hosts, which a human approves. A consumer whose run-time packages differ from the kit's sees its import and test gates blocked until it aligns them. Existing consumers get a `.gitignore` only if they have none, and copy the changed steps of the starter `AGENTS.md` (step 5) by hand.
+
 ## Unreleased — upgrade as a task (2026-11-21, branch `upgrade-as-task`)
 
 - **A kit upgrade is a High task.** Its first run on GitHub showed that an upgrade pull request without a task fails at the risk floor, and that the same upgrade as a High task with design approval, risk acceptance and an R2 review passes, checked by the old kit (`docs/hardening/consumer-ci-run-1.md`). `docs/16` and `docs/09` now give that procedure; approvals are signed with a person's name.

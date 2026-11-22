@@ -9,7 +9,7 @@
 # anything later in the job, so it runs last. A first-adoption pull request has no aek.yaml on its base and
 # fails here: it needs human review like any policy change.
 #
-# Not yet run on any consumer repository (docs/phase-10/PHASE.md, B10-1).
+# First run on a consumer repository on 2026-11-21 (docs/hardening/consumer-ci-run-1.md, B10-1).
 #
 # `verify.py --ci` exists from kit 0.2.0. A pull request that upgrades from an older revision runs this file
 # against the old kit, which has no `--ci`, so that one pull request fails here and needs human review, like

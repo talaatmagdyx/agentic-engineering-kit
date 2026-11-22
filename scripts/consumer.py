@@ -26,7 +26,7 @@ COPIES = {**SETTINGS, **CI["github"]}  # the copies of a consumer with no record
 # Starter files the consumer owns from the first install on: written once where absent, never stamped,
 # upgraded or removed. `docs/tasks/` is what switches the design gate on (hooks/design_gate.py).
 STARTERS = {"AGENTS.md": "templates/consumer/AGENTS.md", "CLAUDE.md": "templates/consumer/CLAUDE.md",
-            "docs/tasks/README.md": "templates/consumer/tasks-README.md"}
+            "docs/tasks/README.md": "templates/consumer/tasks-README.md", ".gitignore": "templates/consumer/gitignore"}
 KNOWN = {**SETTINGS, **{rel: template for host in CI.values() for rel, template in host.items()}}
 
 
@@ -68,7 +68,9 @@ def with_domains(rendered, added):
     """The kit's settings copy with `added` appended to the sandbox's allowed domains, in the one byte form
     a consumer's copy must then have: the kit's own formatting."""
     settings = json.loads(rendered)
-    settings["sandbox"]["network"]["allowedDomains"] += added
+    # A host the kit's own template now lists is not carried twice (an upgrade to a template that added it).
+    base = settings["sandbox"]["network"]["allowedDomains"]
+    settings["sandbox"]["network"]["allowedDomains"] += [d for d in added if d not in base]
     return (json.dumps(settings, indent=2) + "\n").encode()
 
 
@@ -192,12 +194,23 @@ def install(target, rev, owner=None, kit=KIT, host=None):
             if path.read_bytes() == made_from:
                 plain.add(rel)  # the consumer took its added domains out again: the kit's copy, whatever the stamp's hash
     # A kit that accepts no added domain refuses the whole move while the settings file allows any host its
-    # own copy does not. That is read from the file as it is, so neither the stamps nor `aek.yaml` can hide it.
+    # own copy does not. A copy that verifies against the kit template its stamp names counts only the hosts
+    # the consumer appended (the move rewrites it); any other copy is read as it is and is not rewritten, so
+    # a missing or changed stamp hides nothing.
     refused = []
     if not carries_domains(kit, full):
         for rel in SETTINGS:
-            extra = sorted(set(allowed_domains((target / rel).read_bytes() if (target / rel).is_file() else b""))
-                           - set(allowed_domains(render(sources[rel].decode(), full, owner).encode())))
+            kept = set(allowed_domains(render(sources[rel].decode(), full, owner).encode()))
+            if rel in plain:
+                extra = []  # exactly the kit's copy it was made from: the move rewrites it, hosts and all
+            elif carried.get(rel) is not None:
+                # The kit's copy plus appended hosts: only those the consumer appended count. The kit's own
+                # hosts (a newer template's) go with the rewrite.
+                extra = sorted(set(carried[rel]) - kept)
+            else:
+                # Read as it is: a copy that does not verify against its stamp is not rewritten by the move, so
+                # every host the older kit would not accept must go first, the newer kit's own included.
+                extra = sorted(set(allowed_domains((target / rel).read_bytes() if (target / rel).is_file() else b"")) - kept)
             if extra:
                 refused.append(f"REPORT  {rel}: allows {', '.join(extra)}, which the kit at {full[:12]} does not accept; "
                                "remove them first; nothing was changed")
@@ -213,8 +226,11 @@ def install(target, rev, owner=None, kit=KIT, host=None):
             # the file itself against the copy it was made from; any other change is a human's.
             added = carried.get(rel)
             if added:
+                listed = set(allowed_domains(new))
                 new = with_domains(new, added)
-                lines.append(f"KEPT    {rel}: the consumer's allowed domains {', '.join(added)}")
+                kept = [d for d in added if d not in listed]
+                lines.append(f"KEPT    {rel}: the consumer's allowed domains {', '.join(kept)}" if kept else
+                             f"NOTE    {rel}: the kit's copy now lists the consumer's allowed domains {', '.join(added)}")
             elif rel not in plain and sha256(path.read_bytes()) != stamp["copy_sha256"]:
                 lines.append(f"REPORT  {rel}: changed since it was copied; left for a human")
                 code = 1
