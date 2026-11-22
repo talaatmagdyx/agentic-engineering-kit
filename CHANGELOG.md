@@ -2,11 +2,17 @@
 
 The kit has no release yet. Each entry is a completed phase; commit SHAs refer to this repository.
 
-## Unreleased — kit hosts on an upgrade (2026-11-22, branch `kit-hosts-not-consumer-hosts`)
+## 0.3.0-rc1 — release candidate for the pilot (2026-11-22, tag `v0.3.0-rc1`)
+
+The revision a two-engineer pilot pins (`docs/17`); during the pilot the kit changes only by patch releases for problems the pilot finds. Beta: the stable claim still waits on `docs/RELEASE-GATE.md`. The plugin manifest is 0.8.0. New: `docs/18-pilot-quickstart.md`, one page for a pilot engineer, with the cost seen in the simulated team. What follows is every change since 0.2.0, newest first, by the branch it came on.
+
+**Migration from 0.2.0.** Run the upgrade as a High task (`docs/16`). Its pull request fails its own check once when the base pins a kit from before this release and the new settings template lists allowed hosts the base lacks: a human approves them. A project whose run-time packages differ from the kit's tools' sees its import and test gates blocked until it pins them to the kit's versions. The install writes a `.gitignore` only where none exists; the starter `AGENTS.md` is never replaced, so copy its changed steps by hand.
+
+### kit hosts on an upgrade (2026-11-22, branch `kit-hosts-not-consumer-hosts`)
 
 - **An upgrade no longer fails on the kit's own hosts.** The consumer check exempts allowed hosts that the kit's settings template lists at the revision the pull request pins, when that revision is on the kit's main and descends from the base's; a host the consumer adds, or one from an unreleased kit branch or a downgrade, still fails its own pull request once (owner's decision, after the upgrade to 6f9f6fb failed on its three new hosts). ADR-015 decision 3 amended; `docs/09` and `docs/16`. Takes effect for bases on this revision or later, because CI runs the base branch's kit.
 
-## Unreleased — simulated-team findings (2026-11-22, branch `team-findings`)
+### simulated-team findings (2026-11-22, branch `team-findings`)
 
 - **Simulated team.** Two agent engineers built an Orders REST API in the consumer repository, four tasks through the whole flow, two in parallel (`docs/hardening/simulated-team-1.md`). Seven findings, fixed here after an independent review.
 - **Settings template.** The sandbox allows `pypi.org`, `files.pythonhosted.org` and `api.osv.dev`, so agents run the gates and the locked environment themselves, with uv's cache in their temporary folder (owner's decision; `docs/07` gives the cost, including PyPI's public download data). The sandbox still may not write uv's usual cache, and `enableWeakerNetworkIsolation` stays off: on macOS the dependency audit is `blocked` inside the sandbox and runs outside it or in CI. `attribution` is set to empty strings: no co-author line.
@@ -15,42 +21,42 @@ The kit has no release yet. Each entry is a completed phase; commit SHAs refer t
 - **Merging.** `docs/16` and `docs/09`: update the branch before merging, so CI checks the combined state.
 - **Migration.** The upgrade pull request to this revision fails its own check once: the base's kit sees the three new allowed hosts, which a human approves. A consumer whose run-time packages differ from the kit's sees its import and test gates blocked until it aligns them. Existing consumers get a `.gitignore` only if they have none, and copy the changed steps of the starter `AGENTS.md` (step 5) by hand.
 
-## Unreleased — upgrade as a task (2026-11-21, branch `upgrade-as-task`)
+### upgrade as a task (2026-11-21, branch `upgrade-as-task`)
 
 - **A kit upgrade is a High task.** Its first run on GitHub showed that an upgrade pull request without a task fails at the risk floor, and that the same upgrade as a High task with design approval, risk acceptance and an R2 review passes, checked by the old kit (`docs/hardening/consumer-ci-run-1.md`). `docs/16` and `docs/09` now give that procedure; approvals are signed with a person's name.
 
-## Unreleased — rehearsal fixes (2026-11-21, branch `rehearsal-fixes`)
+### rehearsal fixes (2026-11-21, branch `rehearsal-fixes`)
 
 - **Dress rehearsal.** Task ORD-1 ran through every step in the consumer repository, agent sessions with the plugin, owner approvals, R2 review, CI on GitHub, and merged (`docs/hardening/rehearsal-ord-1.md`).
 - **Four fixes from it.** A code change is Medium at least (skill and starter `AGENTS.md`); `docs/16` says how to keep a kit checkout at the pinned revision; Semgrep's log and settings files go to the gate's scratch folder, so the sandbox no longer blocks static analysis; the implementation is committed before the simplifier's parity gate, whose consumer command (with the merge base as the task base) is now given, and the parity gate never counts or reverts the task folder. The skill names a database schema as High. The plugin manifest is 0.7.1. The starter `AGENTS.md` is never upgraded in place: existing consumers copy its changed steps 1, 5 and 6 by hand.
 
-## Unreleased — first consumer run (2026-11-21, branch `o5-first-consumer-run`)
+### first consumer run (2026-11-21, branch `o5-first-consumer-run`)
 
 - **O5 and T1 done.** A private GitHub consumer checked out the private kit with `AEK_KIT_TOKEN`, and its first pull request passed `aek-verify`: every step ran, the dependency audit returned `nothing_to_audit`. Four throwaway pull requests then failed at the expected step (code with no task, an unbacked claim with and without a task, an edit of the copied settings), and the claim passed once recorded (`docs/hardening/consumer-ci-run-1.md`). A code change through the whole flow has not run on a host yet.
 
-## Unreleased — release readiness (2026-11-21, branch `release-readiness`)
+### release readiness (2026-11-21, branch `release-readiness`)
 
 - **K1, K2 and K5 approved** by the owner; ADR-015 decisions 3 and 4 accepted.
 - **K4: unbacked-claim gate.** `verify.py --ci` fails a measured claim ("2x faster", "40% less memory") in a commit message or an added line unless the task's `CLAIMS.json` names the command, the result and the commit it was measured at. Golden task 12 is now caught. Expected outcomes were written first (`docs/hardening/claim-gate.md`). Two independent review rounds asked for changes; their findings are fixed or listed as known limits there.
 - **Accepted advisory.** GHSA-53pm-wgxf-c6qf in wcmatch 8.5.2 (through Semgrep, which allows no fixed version) is ignored until 2026-12-21 in a new `osv-scanner.toml`, an owner risk acceptance (`docs/RELEASE-GATE.md`). The kit's tests copy it beside each copy of `uv.lock`.
 
-## Unreleased — O3 and K3 evidence (2026-11-20, branch `o3-k3-evidence`)
+### O3 and K3 evidence (2026-11-20, branch `o3-k3-evidence`)
 
 - **O3 done.** The plugin installs from the private marketplace at a pinned SHA, and a session loads its 7 skills and 5 roles. The CLI alone does not register a marketplace that only project settings declare.
 - **K3 measured.** New `probes/golden_sessions.py` runs golden tasks 1, 2, 6 and 7 as headless sessions, baseline versus kit. Both arms passed every run; the kit's reviews cost about three times as much. The fixtures are too easy to show a difference.
 - **Sandbox temp folder.** `docs/07` notes that the sandbox lets a command write anywhere under `/private/tmp/claude`, other sessions' folders included; the deny-fixture probe says to run outside it.
 
-## Unreleased — review leftovers (2026-11-20, branch `review-leftovers`)
+### review leftovers (2026-11-20, branch `review-leftovers`)
 
 - **Settings template.** `git stash push` no longer asks (the global-option push rules now need an option, `git -* push*`). A force push is denied with the flag anywhere or as a `+` refspec. Reads of `~/.pypirc`, `~/.npmrc` and `.env` files are denied.
 - **Docs.** One upgrade procedure (`--install` with the new SHA); engineers run `claude plugin marketplace update aek` after an upgrade. `docs/09` no longer calls VS Code unverified. The owner's account name is gone from `docs/phase-02/PHASE.md`. Bare `pytest` at the kit root collects `tests/` only.
 
-## Unreleased — team defaults (2026-11-20, branch `team-defaults`)
+### team defaults (2026-11-20, branch `team-defaults`)
 
 - **G7 and G9 defaults** in the starter `AGENTS.md`: agent-written commits end with a neutral `Agent-Assisted: yes` trailer and the requester does not approve alone; no code change skips design approval, but a small change may have a short design. Teams change them in their own `AGENTS.md`.
 - **Dev container under VS Code (O2).** The recipe did not start in VS Code (`${devcontainerId}` is not substituted in `workspaceMount`); the volume moved to `mounts`. VS Code forwarded the host's SSH agent and git login on attach; a `postAttachCommand` now removes them, and `probes/vscode_attach_check.sh` checks it.
 
-## Unreleased — team readiness (2026-11-20, branch `team-readiness-blockers`)
+### team readiness (2026-11-20, branch `team-readiness-blockers`)
 
 Fixes for the six blockers of the 2026-11-19 team-readiness review. Not yet run on a code host or by a second engineer.
 
@@ -86,7 +92,7 @@ Hardening after the first consumer adoption. Audit and plan: `docs/hardening/K01
 
 Not itemised here; each phase's record and review outcome are in its folder under `docs/` (`PHASE.md` and `REVIEW.md`), and what they left open is in `docs/RELEASE-GATE.md`.
 
-## Unreleased
+## Phases 00 to 02 (2026-11-16 to 2026-11-17)
 
 ### Phase 02 — Repository foundation (2026-11-17)
 

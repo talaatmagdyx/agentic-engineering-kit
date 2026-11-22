@@ -1,0 +1,47 @@
+# 18 — Pilot quickstart (one page for engineers)
+
+For an engineer in the two-week pilot (`docs/17`). The full detail is in `docs/16`; this page is what you need on day one. The kit's maintainer has already installed it in your repository.
+
+## Once, on your machine
+
+1. Clone the kit, then make a checkout at the revision your repository pins (`aek_revision` in `aek.yaml`), and check the scanners:
+
+   ```bash
+   git -C <kit clone> fetch && git -C <kit clone> worktree add ~/aek-kit-<first 7 of the SHA> <aek_revision>
+   uv sync --locked --project ~/aek-kit-<first 7 of the SHA>
+   uv run --locked --project ~/aek-kit-<first 7 of the SHA> python -I ~/aek-kit-<first 7 of the SHA>/scripts/verify.py --preflight
+   ```
+
+   That path is your `<kit>`. Set `AEK_KIT` to it in your shell profile (the Stop hook uses it).
+2. Install the plugin: `claude plugin marketplace update aek`, then restart Claude Code. If you work in VS Code, add the three settings in `docs/16`.
+3. Run the gates once on the repository as it is, before any task: `uv run --locked --project <kit> python -I <kit>/scripts/verify.py --profile python --target . --evidence /tmp/first.json`. Tell the maintainer about anything `blocked`.
+
+## Every task
+
+| Step | Who | What |
+|---|---|---|
+| 1 | You | Branch named after the ticket: `PROJ-12-add-login` |
+| 2 | Agent | Ask it to start the task. It writes the task and its design in a `PROJ-12` folder under `docs/tasks` and stops. It cannot edit code yet |
+| 3 | The other engineer | Reads `DESIGN.md`, checks the `- Risk:` line (code is **medium** at least), adds the `design_approved` entry to `STATE.json` in an editor, signed with their name. High risk also needs the security owner's `risk_accepted` |
+| 4 | Agent | Implements test-first, runs the gates, commits, simplifies, runs the R2 review. Tell it your `<kit>` path |
+| 5 | You | Say yes to the push; the agent opens the pull request |
+| 6 | The other engineer | Updates the branch if the base moved, reads the diff and the review ledger, merges |
+
+## Messages you will see
+
+| Message | Means | Do |
+|---|---|---|
+| `no active task: name the branch after its task folder` | The branch has no task ID | Rename the branch or open the task |
+| `risk floor medium … the task declares low` (CI) | Code is medium at least | Raise `- Risk:` in `TASK.md`; a new approval is not needed for raising it |
+| `dependency audit … blocked … run the dependency audit outside the sandbox` (macOS) | Go tools cannot verify TLS in the sandbox | Run the gate command yourself in a normal terminal; CI always runs it |
+| `import contracts`/`tests` blocked, `run-time packages would be imported from the kit's tools instead` | The project pins a package the kit also has, at another version | Pin it to the kit's version in a High task, or tell the maintainer |
+| `has no review ledger` / `requests changes` (CI) | No review, or the latest round asks for changes | The agent fixes and reviews again; after round 3 a person decides |
+| `allowed domains not on main` (CI) | The pull request widens the agent's network | A person approves the hosts on the pull request; it fails this once |
+
+## Cost and time to expect
+
+From the simulated team (`docs/hardening/simulated-team-1.md`): a medium task cost about $3–4 in agent sessions plus the review runs, a High task with new dependencies about $6–8, and each needed a few minutes of a second engineer's time for the design approval and the merge. Two engineers doing two or three tasks a day: roughly $150–400 over the two weeks. The maintainer tracks it against the budget agreed before day one.
+
+## Write down
+
+Every time the kit stopped you, whether it was right to, and how many minutes it cost. That note, with `verify.py --task-metrics --target .`, is the pilot's result (`docs/17`, "Numbers to collect").
