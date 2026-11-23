@@ -1,18 +1,30 @@
-"""Both CI templates run one shared command and download the tools the profile pins.
+"""Every CI template runs one shared command and downloads the tools the profile pins; the Go stub is the GitHub
+stub with only the Go toolchain added, and the Python templates are as they were before the Go profile.
 
 Run: uv run python -P -m unittest discover -s tests
 """
 import pathlib
 import re
+import subprocess
 import sys
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import go_profile  # noqa: E402  # pyright: ignore[reportMissingImports]
 import python_profile  # noqa: E402  # pyright: ignore[reportMissingImports]
 
-TEMPLATES = {name: (ROOT / "templates" / "ci" / name).read_text() for name in ("github-verify.yml", "bitbucket-pipelines.yml")}
+TEMPLATES = {name: (ROOT / "templates" / "ci" / name).read_text()
+             for name in ("github-verify.yml", "bitbucket-pipelines.yml", "github-verify-go.yml")}
+PROFILE = {"github-verify.yml": "python", "bitbucket-pipelines.yml": "python", "github-verify-go.yml": "go"}
 VERIFY = re.compile(r"verify\.py\"?\s+(--[a-z-]+)")
+BEFORE_GO = "6fa0dea6e09e5c6bfccd934a5169316c0119df7b"  # the last kit commit before the Go profile
+SETUP_GO = re.compile(r"(?m)^      - uses: actions/setup-go@[0-9a-f]{40} # v\d+\.\d+\.\d+\n        with:\n"
+                      r"          go-version-file: go\.mod\n          cache: false\n\n")
+
+
+def code_of(text):
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
 
 
 class Templates(unittest.TestCase):
@@ -20,7 +32,7 @@ class Templates(unittest.TestCase):
         for name, text in TEMPLATES.items():
             code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
             self.assertEqual(VERIFY.findall(code), ["--ci"], name)
-            for flag in ("--profile python", "--base-ref", "--target .", "--tools-project", "--evidence", "uv run --locked"):
+            for flag in (f"--profile {PROFILE[name]}", "--base-ref", "--target .", "--tools-project", "--evidence", "uv run --locked"):
                 self.assertIn(flag, code, f"{name}: {flag}")
 
     def test_the_base_branch_is_always_named_by_its_full_ref(self):
@@ -55,8 +67,26 @@ class Templates(unittest.TestCase):
         self.assertNotRegex(bitbucket, r"https://[^\s/]*\$")
         self.assertNotRegex(bitbucket, r"@github\.com")
 
+    def test_the_python_templates_are_byte_for_byte_as_before_the_go_profile(self):
+        for template in ("templates/ci/github-verify.yml", "templates/ci/bitbucket-pipelines.yml", "templates/claude-settings.json"):
+            before = subprocess.run(["git", "-C", str(ROOT), "cat-file", "blob", f"{BEFORE_GO}:{template}"],
+                                    capture_output=True, check=True).stdout
+            self.assertEqual((ROOT / template).read_bytes(), before, template)
+
+    def test_both_profiles_pin_the_same_scanners(self):
+        self.assertEqual(go_profile.PINS, python_profile.PINS)
+        self.assertEqual((ROOT / "profiles" / "go" / "tools.toml").read_text().split("[[tool]]", 1)[1],
+                         (ROOT / "profiles" / "python" / "tools.toml").read_text().split("[[tool]]", 1)[1])
+
+    def test_the_go_stub_is_the_github_stub_with_the_go_toolchain_added(self):
+        python, go = code_of(TEMPLATES["github-verify.yml"]), code_of(TEMPLATES["github-verify-go.yml"])
+        self.assertEqual(len(SETUP_GO.findall(go)), 1, "one actions/setup-go step, pinned by SHA, reading go.mod, no cache")
+        self.assertLess(go.index("actions/setup-go@"), go.index("verify.py"))
+        self.assertEqual(SETUP_GO.sub("", go), python.replace("--ci --profile python", "--ci --profile go"))
+
     def test_both_templates_pin_the_same_uv(self):
         self.assertIn('version: "0.13.8"', TEMPLATES["github-verify.yml"])
+        self.assertIn('version: "0.13.8"', TEMPLATES["github-verify-go.yml"])
         self.assertIn("uv==0.13.8", TEMPLATES["bitbucket-pipelines.yml"])
 
 
