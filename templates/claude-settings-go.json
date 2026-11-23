@@ -24,9 +24,7 @@
       "Bash(go test *)",
       "Bash(go vet)",
       "Bash(go vet *)",
-      "Bash(gofmt *)",
-      "Bash(go mod download)",
-      "Bash(go mod download *)"
+      "Bash(gofmt *)"
     ],
     "ask": [
       "Bash(git push *)",
@@ -38,7 +36,14 @@
       "Bash(sh -c *)",
       "Bash(bash -c *)",
       "Bash(gh pr merge *)",
-      "Bash(gh api *)"
+      "Bash(gh api *)",
+      "Bash(go mod download)",
+      "Bash(go mod download *)",
+      "Bash(*go *-toolexec*)",
+      "Bash(*go *-exec*)",
+      "Bash(*go *-vettool*)",
+      "Bash(*go *-overlay*)",
+      "Bash(*GOFLAGS=*)"
     ],
     "deny": [
       "Edit(/.github/**)",
@@ -82,9 +87,7 @@
         "*.githubusercontent.com",
         "pypi.org",
         "files.pythonhosted.org",
-        "api.osv.dev",
-        "proxy.golang.org",
-        "sum.golang.org"
+        "api.osv.dev"
       ]
     },
     "filesystem": {

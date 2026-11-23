@@ -26,7 +26,9 @@ paths = ["ruff.toml", "*/ruff.toml", ".ruff.toml", "*/.ruff.toml", "pyrightconfi
          ".pytest.toml", "*/.pytest.toml", "setup.cfg", "*/setup.cfg", "tox.ini", "*/tox.ini",
          "third-party.lock.toml",
          # The Go profile's (ADR-016).
-         "go.mod", "*/go.mod", "go.sum", "*/go.sum", ".golangci.yml", "*/.golangci.yml", ".golangci.yaml", "*/.golangci.yaml"]
+         "go.mod", "*/go.mod", "go.sum", "*/go.sum", "go.work", "*/go.work", "go.work.sum", "*/go.work.sum",
+         "vendor/*", "*/vendor/*", ".golangci.yml", "*/.golangci.yml", ".golangci.yaml", "*/.golangci.yaml",
+         ".golangci.toml", "*/.golangci.toml", ".golangci.json", "*/.golangci.json"]
 
 [[floor]]
 class = "high"

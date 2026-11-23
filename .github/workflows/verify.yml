@@ -18,7 +18,8 @@ jobs:
   verify:
     name: verify
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # The unit tests take about four minutes on a workstation, and a runner can take twice as long.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,6 +30,13 @@ jobs:
         with:
           version: "0.13.8"
           enable-cache: false
+
+      # Go for the Go profile's tests and reference module, at the version its go.mod names; the same action SHA
+      # as templates/ci/github-verify-go.yml. No cache, as in the stub.
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: examples/go-service/go.mod
+          cache: false
 
       - name: Lock matches a fresh resolution from PyPI
         # Catches a hand-edited uv.lock whose own dates or sources lie: re-resolving under the
@@ -72,6 +80,11 @@ jobs:
         run: |
           uv run python -P scripts/verify.py --profile python --target examples/python-service --evidence "$RUNNER_TEMP/evidence.json"
           cat "$RUNNER_TEMP/evidence.json"
+
+      - name: Go profile on the reference module
+        run: |
+          uv run python -P scripts/verify.py --profile go --target examples/go-service --evidence "$RUNNER_TEMP/go-evidence.json"
+          cat "$RUNNER_TEMP/go-evidence.json"
 
       - name: Repository checks
         run: uv run python -P scripts/verify.py
