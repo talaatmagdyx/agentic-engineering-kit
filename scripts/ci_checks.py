@@ -133,7 +133,7 @@ def light_problems(repo, base, head, task_id, rules=None, limits=None):
     # as a pathspec (`:!big.py` would exclude big.py, `:(x)` would fail the command), and a failed command
     # is a problem, not zero lines.
     start = (git(repo, "merge-base", base, head) or "").strip() or base
-    stat = git(repo, "diff", "--numstat", "-z", "--no-renames", start, head)
+    stat = git(repo, "diff", "--numstat", "-z", "--no-renames", "--no-textconv", "--no-ext-diff", start, head)
     if stat is None:
         return [f"the light lane cannot be checked: the changes in {base}..{head} could not be measured"]
     matches = lambda name, patterns: any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)  # noqa: E731
@@ -401,23 +401,22 @@ def task_problems(repo, task, base_ref):
     elif rounds and not unreadable:
         latest = max(rounds, key=lambda written: written["round"])
         if latest["verdict"] != "approve" and "escalation" not in latest:
-            # ADR-017: on a light task only an open blocker or high finding blocks; the rest are shown, and
-            # stay in the ledger. A task that claims the lane without fitting it is judged as any other.
-            # Anything not fixed counts: a ledger may change after its review, so a finding the author
-            # marked disputed or deferred is still there. A round that asks for changes and names nothing
-            # gives nothing to weigh, and blocks.
-            still = [f for f in latest["findings"] if f["disposition"] != "fixed"]
-            serious = [f["finding_id"] for f in still if f["severity"] in SERIOUS]
+            # ADR-017: on a light task a round that requests changes blocks only when it names a blocker or
+            # high finding, or names nothing. The finding's disposition is not read: a ledger may change
+            # after its review, so "fixed" or "disputed" is the author's word, and a real fix changes code,
+            # which makes this ledger stale and brings a new round. A task that claims the lane without
+            # fitting it is judged as any other.
+            serious = [f["finding_id"] for f in latest["findings"] if f["severity"] in SERIOUS]
             if not light:
                 problems.append(f"review round {latest['round']} requests changes: fix the findings and review again")
             elif serious:
-                problems.append(f"review round {latest['round']} has blocker or high findings that are not fixed, which "
-                                f"block a light task too: {', '.join(serious)}")
-            elif not still:
-                problems.append(f"review round {latest['round']} requests changes without an unfixed finding to weigh: review again")
+                problems.append(f"review round {latest['round']} has blocker or high findings, which block a light task "
+                                f"too: {', '.join(serious)}; fix them and review again")
+            elif not latest["findings"]:
+                problems.append(f"review round {latest['round']} requests changes without naming a finding: review again")
             else:
-                for f in still:
-                    print(f"NOTE    task {task}: light lane, {f['disposition']} {f['severity']} finding {f['finding_id']} "
+                for f in latest["findings"]:
+                    print(f"NOTE    task {task}: light lane, {f['severity']} finding {f['finding_id']} "
                           f"({f['file']}): {f['assertion'][:120]}")
         # R1 is a subagent of the author's own session; from medium up the review is a separate process
         # (R2). R3's human half is the approval on the pull request, which no ledger can show (docs/08).

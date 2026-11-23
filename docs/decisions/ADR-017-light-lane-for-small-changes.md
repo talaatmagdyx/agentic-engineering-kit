@@ -11,7 +11,7 @@
 
 ## 1. What the light lane changes
 
-- **Decision:** a task may declare `- Lane: light` in `TASK.md`. For such a task CI blocks on the review only when the latest round has a finding of severity `high` or `blocker` that is not `fixed` (or names no unfixed finding, or there is no ledger at all). A round that requests changes with only `low` and `medium` findings passes; CI prints each as a `NOTE`, and the ledger keeps them. The existing rule that round 3 without approval needs a recorded human escalation still applies.
+- **Decision:** a task may declare `- Lane: light` in `TASK.md`. For such a task CI blocks on the review only when the latest round names a finding of severity `high` or `blocker`, whatever disposition the ledger now gives it (or names no finding, or there is no ledger at all). A ledger may change after its review, so a disposition is the author's word; a real fix changes code, which makes the ledger stale and brings a new round. A round that requests changes with only `low` and `medium` findings passes; CI prints each as a `NOTE`, and the ledger keeps them. The existing rule that round 3 without approval needs a recorded human escalation still applies.
 - **Unchanged for a light task:** a human records `design_approved` before code changes (the design may be a few lines, as today); tests first; every gate; the risk class and its floor (code stays `medium`, so the review is still R2, a separate process); the ledger must be schema-valid, bound to the reviewed commit and not stale; the merge approval.
 - **Why:** the cost seen was the review loop on findings that did not concern the change's correctness, not the approval or the gates. Removing the loop for low and medium findings keeps every automated check and every human decision.
 - **Consequences:** a medium finding on a light task can merge unfixed. It is visible in the ledger, in CI's output and in `--task-metrics`.
@@ -23,7 +23,7 @@
   2. changes at most **25 lines** (added plus deleted) in at most **3 files**. Documentation (`*.md`, `*.rst`, images under `docs/`, a task's JSON records) is not counted. In test files (`tests/**`, `test_*.py`, `*_test.py`, `*_test.go`) added lines are not counted up to **200**, and removed lines count toward the 25. Every other file counts, a task folder's files other than its records included.
   Otherwise CI fails with the reason and "remove `- Lane: light`". The limits and patterns live in `profiles/risk-floor.toml` (`[light]`), which is kit-owned.
 - **Why:** both conditions are computed from the diff, so neither the agent nor the author decides whether a change is small. Added test lines are not counted so that the lane never discourages a test; the cap and the counting of removed test lines keep a file that is only named like a test, or the removal of tests, from passing as small.
-- **Consequences:** a change can be split to fit. Each part still needs its own design approval, gates, review and merge approval, and `--task-metrics` reports how many tasks used the lane.
+- **Consequences:** up to 200 lines can be added to a file that is only named like a test, and a line added to a test file can disable tests (`pytest.mark.skip`) without counting; documentation of any size is not counted (`*.md` anywhere, as the risk floor already treats it). The R2 review still reads the whole diff, and the gates still run every test that is left. A change can be split to fit. Each part still needs its own design approval, gates, review and merge approval, and `--task-metrics` reports how many tasks used the lane.
 - **Not decided here:** per-repository thresholds or extra High paths (a consumer cannot yet add its own floor rules).
 
 ## 3. What stays out
@@ -41,7 +41,7 @@ In `tests/test_team_flow.py` (class `LightLane`, beside the fixtures for task do
 3. A light task with no ledger: fails.
 4. A light task over `max_lines`, and one over `max_files`: each fails with the reason.
 5. A light task touching a High path: fails.
-6. Tests, documentation and the task folder are not counted toward the limits.
+6. Added test lines (up to the cap), documentation and the task's own records are not counted toward the limits.
 7. A task without the line behaves exactly as today (the existing tests, unchanged).
 8. A stale or unbound ledger still fails on a light task.
 

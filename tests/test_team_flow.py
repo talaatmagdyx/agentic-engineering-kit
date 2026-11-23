@@ -505,12 +505,12 @@ class LightLane(unittest.TestCase):
             problems = ci_checks.task_problems(self.repo, "T-9", "main")
         self.assertTrue(any("this changes 40 lines" in p for p in problems), problems)
 
-    def test_a_high_finding_marked_disputed_or_deferred_still_blocks(self):
-        for disposition in ("disputed", "deferred", "risk_accepted"):
+    def test_a_high_finding_blocks_whatever_disposition_the_ledger_now_gives_it(self):
+        for disposition in ("disputed", "deferred", "risk_accepted", "fixed"):
             self.run_task({"app.py": "x = 2\n"}, ("high",))
             ledger = self.repo / "docs/tasks/T-9/FINDINGS-R2-1.json"
             written = json.loads(ledger.read_text())
-            written["findings"][0].update(disposition=disposition, risk_acceptance="the author says so")
+            written["findings"][0].update(disposition=disposition, risk_acceptance="the author says so", fix_sha="0" * 40)
             commit(self.repo, {"docs/tasks/T-9/FINDINGS-R2-1.json": json.dumps(written)})
             with mock.patch("builtins.print"):
                 problems = ci_checks.task_problems(self.repo, "T-9", "main")
@@ -519,7 +519,7 @@ class LightLane(unittest.TestCase):
 
     def test_a_round_that_requests_changes_and_names_nothing_blocks(self):
         problems, _ = self.run_task({"app.py": "x = 2\n"}, ())
-        self.assertTrue(any("without an unfixed finding" in p for p in problems), problems)
+        self.assertTrue(any("without naming a finding" in p for p in problems), problems)
 
     def test_a_ledger_for_another_commit_still_fails(self):
         self.run_task({"app.py": "x = 2\n"}, ("low",))

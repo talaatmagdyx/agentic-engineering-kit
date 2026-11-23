@@ -5,7 +5,7 @@ One folder per task: `docs/tasks/<ID>/`, where `<ID>` is the ticket key (letters
 ## Opening a task
 
 1. Create a branch whose name contains the ID as a whole word: `PROJ-12-add-login` for the task folder `PROJ-12`. The branch names the active task, so engineers on separate branches never collide. Do not commit a `CURRENT` file here in a team repository: it is a fallback for working without branches, and every branch would conflict on it.
-2. Create `docs/tasks/<ID>/TASK.md` with the goal, the acceptance criteria and one line `- Risk: low` (or `medium`, `high`, `critical`). A small change may also declare `- Lane: light` (ADR-017): CI accepts it for a change with a risk floor of medium or lower of at most 25 changed lines in at most 3 files; documentation and up to 200 added test lines are not counted, removed test lines are. Its review then blocks only on a blocker or high finding that is not fixed. Lower findings are printed and stay in the ledger. Design approval, tests, gates and the R2 review are unchanged.
+2. Create `docs/tasks/<ID>/TASK.md` with the goal, the acceptance criteria and one line `- Risk: low` (or `medium`, `high`, `critical`). A small change may also declare `- Lane: light` (ADR-017): CI accepts it for a change with a risk floor of medium or lower of at most 25 changed lines in at most 3 files; documentation and up to 200 added test lines are not counted, removed test lines are. Its review then blocks only on a blocker or high finding. Lower findings are printed and stay in the ledger. Design approval, tests, gates and the R2 review are unchanged.
 3. Create `docs/tasks/<ID>/STATE.json`:
 
 ```json
