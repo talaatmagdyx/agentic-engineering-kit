@@ -349,6 +349,33 @@ class GateEnvironment(unittest.TestCase):
         self.assertIn("zz_last.go", result.stdout)
         self.assertEqual(records[0]["command"], "gofmt -l -d <3003 files>")
 
+    def test_an_unwritable_build_cache_blocks_vet_and_tests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            locked = pathlib.Path(tmp) / "locked"
+            locked.mkdir(mode=0o500)
+            env = {**os.environ, "GOCACHE": str(locked / "cache")}
+            try:
+                result, statuses, records = run_profile(copy_service(pathlib.Path(tmp) / "svc"), pathlib.Path(tmp) / "e.json", env=env)
+            finally:
+                locked.chmod(0o700)
+        self.assertEqual((statuses["vet"], statuses["tests"]), ("blocked", "blocked"), result.stdout + result.stderr)
+        self.assertIn("cache cannot be written", records[1]["notes"])
+
+    def test_known_environment_failures_are_recognised_and_code_failures_are_not(self):
+        for line in ("go: go.mod requires go >= 1.99 (running go 1.26.1; GOTOOLCHAIN=local)",
+                     "go: -race requires cgo; enable cgo by setting CGO_ENABLED=1",
+                     "go: example.com/dep@v1.0.0: Get \"https://proxy.golang.org/x\": dial tcp: lookup proxy.golang.org: no such host",
+                     "go: example.com/dep@v1.0.0: module lookup disabled by GOPROXY=off",
+                     "tls: failed to verify certificate: x509: certificate signed by unknown authority",
+                     "go: failed to initialize build cache at /c: mkdir /c: permission denied",
+                     "go: could not create module cache: mkdir /m: read-only file system"):
+            with self.subTest(line=line):
+                self.assertIsNotNone(go_profile.environment_problem(line))
+        for line in ("--- FAIL: TestTotalCents (0.00s)", "orders.go:3:2: self-assignment of n to n",
+                     "missing go.sum entry for module providing package example.com/dep"):
+            with self.subTest(line=line):
+                self.assertIsNone(go_profile.environment_problem(line))
+
     def test_batches_keep_every_name_in_order_under_the_limit(self):
         names = [f"./{'x' * 50}{i}.go" for i in range(10000)]
         found = go_profile.batches(names)
@@ -418,7 +445,7 @@ class GoInstall(unittest.TestCase):
         python = json.loads((ROOT / "templates" / "claude-settings.json").read_text())
         go = json.loads((ROOT / "templates" / "claude-settings-go.json").read_text())
         allow = go["permissions"].pop("allow")
-        self.assertEqual({rule.removesuffix(" *").removeprefix("Bash(").rstrip(")") for rule in allow},
+        self.assertEqual({rule.removeprefix("Bash(").removesuffix(")").removesuffix(" *") for rule in allow},
                          {"go build", "go test", "go vet", "gofmt"})
         self.assertNotIn("allow", python["permissions"])
         ask = go["permissions"]["ask"]
