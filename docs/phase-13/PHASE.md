@@ -12,6 +12,7 @@ Written by the owner, in an editor. An agent writes no entry here.
 |---|---|---|---|---|
 | Design approval of ADR-016 and this phase | `design_approved` | founder (recorded by Claude from the founder's chat answer: "Approve all five") | 2026-11-23 | ADR-016 and this file at commit `9952dd8` |
 | Security exception for a High-risk change on an advisory repository (`docs/07`) | `risk_accepted` | founder (recorded by Claude from the founder's chat answer: "accept both and make sure you create new branch in kit not merge direct") | 2026-11-23 | Risk: new gate definitions, CI and settings templates. Scope: the files below. Expiry: when this phase closes. Mitigating control: R3 review, Python tests unchanged |
+| Scope amendment 1 (below) | `design_approved` | founder (recorded by Claude from the founder's chat answer: "Approve amendment (Recommended)") | 2026-11-23 | Amendment 1 in this file, as put to the owner before implementation started |
 
 ## Entry gate and dependencies
 
@@ -31,10 +32,21 @@ golangci-lint, staticcheck, govulncheck; a Bitbucket stub for Go; any change to 
 - `scripts/go_profile.py` (new)
 - `scripts/verify.py`, `scripts/consumer.py`, `scripts/simplifier_parity.py` (profile dispatch)
 - `profiles/risk-floor.toml`
+- `scripts/ci_checks.py` (amendment 1: `run_ci` takes the profile)
 - `templates/ci/github-verify.yml`, `templates/claude-settings.json`
+- `templates/ci/github-verify-go.yml`, `templates/claude-settings-go.json` (new; amendment 1)
 - `examples/go-service/` (new)
 - `tests/test_go_profile.py` (new), `tests/test_ci_templates.py`
 - `docs/06-engineering-standards.md`, `docs/09-installation.md`, `docs/18-pilot-quickstart.md`, `CHANGELOG.md`, this file, ADR-016
+
+## Amendment 1 (approved 2026-11-23, before implementation)
+
+Found while preparing the implementation: `verify.py --ci` hands off to `ci_checks.run_ci()`, which always runs the Python profile, and `scripts/ci_checks.py` was not in scope.
+
+- `ci_checks.run_ci` takes the profile and runs `go_profile.run` or `python_profile.run`; the Python path is unchanged.
+- The Go stub and settings are two new template files, so the Python templates stay byte for byte as they are. `--install --profile go` creates a new `permissions.allow` list in the settings (the Python settings have none).
+- `simplifier_parity.py` also treats `*_test.go` and `testdata/` as tests, which a simplification may not change.
+- `--install REV --profile go` refuses a revision without the Go profile, and refuses an `aek.yaml` that already says `profile: python` (a profile change is a separate High upgrade task).
 
 ## Contracts changed
 
