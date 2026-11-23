@@ -1,6 +1,6 @@
 # ADR-017: A light lane for small code changes
 
-- **Status:** proposed 2026-11-23. Not accepted: the owner's decisions go in `docs/phase-14/PHASE.md`.
+- **Status:** accepted 2026-11-23 by the owner (`docs/phase-14/PHASE.md`, owner decisions).
 - **Date / owner / approver:** 2026-11-23 / project owner / project owner.
 - **Context and hard constraints:**
   - G9 (`docs/RELEASE-GATE.md`) decided "no skip": no change to code skips design approval, and a small change may have a short design. It also said to revisit with data on time to merge for small tasks.
