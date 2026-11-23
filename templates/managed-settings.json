@@ -1,7 +1,7 @@
 {
   "allowManagedMcpServersOnly": true,
   "allowedMcpServers": [
-    { "serverName": "context7" }
+    { "serverUrl": "https://mcp.context7.com/*" }
   ],
   "deniedMcpServers": [],
   "permissions": {
