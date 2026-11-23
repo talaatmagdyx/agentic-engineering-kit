@@ -38,3 +38,16 @@ reason = "documentation"
 # A task's own bookkeeping (its JSON records and CURRENT) counts as documentation.
 paths = ["*.md", "*.rst", "*.txt", "docs/*.png", "docs/*.svg", "docs/*.jpg", "docs/*.gif",
          "docs/tasks/CURRENT", "docs/tasks/*/*.json"]
+
+# The light lane (ADR-017): a task that declares `- Lane: light` is blocked by its review only on a blocker
+# or high finding. CI accepts the line only for a change with a floor of medium or lower
+# that stays within these limits. `documentation` is not counted. In `tests`, added lines count toward
+# `max_test_lines` and removed lines toward `max_lines`. Everything else counts toward `max_lines` and
+# `max_files`, a task folder's files other than its records included.
+[light]
+max_lines = 25
+max_files = 3
+max_test_lines = 200
+tests = ["tests/*", "*/tests/*", "test_*.py", "*/test_*.py", "*_test.py", "*/*_test.py", "*_test.go", "*/*_test.go"]
+documentation = ["*.md", "*.rst", "docs/*.png", "docs/*.svg", "docs/*.jpg", "docs/*.gif", "docs/tasks/CURRENT",
+                 "docs/tasks/*/*.json"]
