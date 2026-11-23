@@ -33,8 +33,8 @@
 ## 3. What `--install --profile go` writes
 
 - **CI stub:** the GitHub stub runs exactly `verify.py --ci --profile go …`, after `actions/setup-go` pinned by commit SHA and reading the version from `go.mod`. A Bitbucket stub for Go is **out of scope**: `--install --profile go --host bitbucket` refuses with a message.
-- **Claude settings:** the permission allow-list adds `go build`, `go test`, `go vet`, `gofmt` and `go mod download`, and removes nothing. The sandbox's network list adds `proxy.golang.org` and `sum.golang.org`, the two hosts module downloads need.
-- **Risk floor** (`profiles/risk-floor.toml`): `go.mod`, `go.sum`, `.golangci.yml` and `.golangci.yaml` become gate definitions (High), as `pyproject.toml` and `uv.lock` are.
+- **Claude settings:** the permission allow-list adds `go build`, `go test`, `go vet` and `gofmt`, and removes nothing; `go mod download` is an `ask` rule, and so are `-toolexec`, `-exec`, `-vettool` and `-overlay` on any `go` command. The sandbox's network list does **not** add the Go module hosts (revised 2026-11-24, `docs/phase-13/PHASE.md` amendment 2): the module proxy fetches any host for an unknown module path, so it would be a channel out of the sandbox. Module downloads run after a prompt, outside the sandbox; the gates need no network once modules are cached.
+- **Risk floor** (`profiles/risk-floor.toml`): `go.mod`, `go.sum`, `go.work`, `go.work.sum`, `vendor/**`, `.golangci.yml` and `.golangci.yaml` become gate definitions (High), as `pyproject.toml` and `uv.lock` are.
 
 ## 4. Tests
 

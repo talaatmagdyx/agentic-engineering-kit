@@ -13,6 +13,8 @@ Written by the owner, in an editor. An agent writes no entry here.
 | Design approval of ADR-016 and this phase | `design_approved` | founder (recorded by the agent from the founder's chat answer: "Approve all five") | 2026-11-23 | ADR-016 and this file at commit `9952dd8` |
 | Security exception for a High-risk change on an advisory repository (`docs/07`) | `risk_accepted` | founder (recorded by the agent from the founder's chat answer: "accept both and make sure you create new branch in kit not merge direct") | 2026-11-23 | Risk: new gate definitions, CI and settings templates. Scope: the files below. Expiry: when this phase closes. Mitigating control: R3 review, Python tests unchanged |
 | Scope amendment 1 (below) | `design_approved` | founder (recorded by the agent from the founder's chat answer: "Approve amendment (Recommended)") | 2026-11-23 | Amendment 1 in this file, as put to the owner before implementation started |
+| Module downloads run outside the sandbox (ADR-016 §3 revised) | `design_approved` | founder (recorded by the agent from the founder's chat answer, 2026-11-24: "Downloads outside sandbox (Recommended)") | 2026-11-24 | R3 round 1 security finding: the Go hosts on the sandbox list are a channel to any host |
+| Scope amendment 2 (below) | `design_approved` | founder (recorded by the agent from the founder's chat answer, 2026-11-24: "Approve amendment 2 (Recommended)") | 2026-11-24 | Amendment 2 in this file, as put to the owner after R3 round 1 |
 
 ## Entry gate and dependencies
 
@@ -35,6 +37,7 @@ golangci-lint, staticcheck, govulncheck; a Bitbucket stub for Go; any change to 
 - `scripts/ci_checks.py` (amendment 1: `run_ci` takes the profile)
 - `templates/ci/github-verify.yml`, `templates/claude-settings.json`
 - `templates/ci/github-verify-go.yml`, `templates/claude-settings-go.json` (new; amendment 1)
+- `docs/07-security.md`, `.github/workflows/verify.yml` (amendment 2)
 - `examples/go-service/` (new)
 - `tests/test_go_profile.py` (new), `tests/test_ci_templates.py`
 - `docs/06-engineering-standards.md`, `docs/09-installation.md`, `docs/18-pilot-quickstart.md`, `CHANGELOG.md`, this file, ADR-016
@@ -47,6 +50,15 @@ Found while preparing the implementation: `verify.py --ci` hands off to `ci_chec
 - The Go stub and settings are two new template files, so the Python templates stay byte for byte as they are. `--install --profile go` creates a new `permissions.allow` list in the settings (the Python settings have none).
 - `simplifier_parity.py` also treats `*_test.go` and `testdata/` as tests, which a simplification may not change.
 - `--install REV --profile go` refuses a revision without the Go profile, and refuses an `aek.yaml` that already says `profile: python` (a profile change is a separate High upgrade task).
+
+## Amendment 2 (approved 2026-11-24, after R3 round 1)
+
+- **Module downloads leave the sandbox.** `proxy.golang.org` and `sum.golang.org` are not on the sandbox's network list, and `go mod download` moves from `allow` to `ask`, so it runs only after a prompt and outside the sandbox. The gates need no network once modules are cached. Reason: the module proxy fetches `<any host>/<path>?go-get=1` for an unknown module path, so either host on the list is a private channel to any host.
+- `docs/07-security.md` records the Go profile's allow list (an allowed `go test` runs code), the `ask` rules for `-toolexec`, `-exec`, `-vettool` and `-overlay`, and that `go` and `gofmt` come from `PATH`.
+- The kit's own CI (`.github/workflows/verify.yml`) installs a pinned Go and runs the Go profile on `examples/go-service`.
+- The risk floor also names `go.work`, `go.work.sum` and `vendor/**`.
+- The format gate leaves out `vendor/` and `testdata/`, which `go vet` and `go test` skip as well.
+- Acknowledged deviations from ADR-016's text: `gofmt -l -d` (so a listed file exits non-zero), tests run last, the extra `blocked` cases, and an unknown profile name is refused.
 
 ## Contracts changed
 
