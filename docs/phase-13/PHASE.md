@@ -75,3 +75,15 @@ Every test passes; a disposable Go consumer installs, passes `--consumer-check` 
 ## Human decision before next phase
 
 Merge, and whether to tag a release that includes the profile.
+
+## Notes during implementation
+
+Written by the implementing agent; none of these is an approval.
+
+- **Not pinned yet: `actions/setup-go` in `templates/ci/github-verify-go.yml`.** The step holds the placeholder `SETUP_GO_FULL_40_CHARACTER_SHA`, because the release's commit SHA could not be looked up without network access, and a SHA written from memory would be unverified. `tests/test_ci_templates.py` fails until a full SHA and its version comment are written in; the phase cannot close before that.
+- **Run order.** The gates run format, vet, secrets, dependency audit, then tests: ADR-016's table lists tests third, but the tests run the target's code, so they come last, as in the Python profile.
+- **`gofmt -l -d`, not `gofmt -l`.** `gofmt -l` exits 0 when it lists a file, and a `fail` record needs a non-zero exit; with `-d` gofmt exits 1 and shows the change. A listing with exit 0 is recorded `blocked`.
+- **Added `blocked` cases, in the spirit of the ADR's rules:** no `_test.go` file blocks the tests; a nested `go.mod` (outside `testdata/` and `.`/`_` folders, which the go command skips) blocks vet and tests, because `./...` does not reach it; no `go.mod` blocks every gate except secrets.
+- **`GOTOOLCHAIN=local`.** A `go.mod` that asks for a newer Go fails vet and tests instead of making the gate download and run another toolchain. CI's `actions/setup-go` installs the version `go.mod` names.
+- **Python consumers, edge cases only.** An `aek.yaml` whose `profile:` line names something unknown, or names it twice, now fails `--consumer-check`, `--install`, `--ci` and `--simplifier-parity`; before, the line was not read. A consumer whose manifest says `profile: python` or nothing behaves as before, and the simplifier's new `testdata/` rule applies to every profile, as amendment 1 says.
+- **Found, not acted on (outside the approved scope):** the Go settings allow `go test *` and `go build *`, which also permit `-exec` and `-toolexec`, so an allowed command can start any program inside the sandbox without a prompt; `ask` rules for those flags would close it. `go.work`, `go.work.sum` and `vendor/modules.txt` also change what the gates build and are not on the risk floor. The kit's own CI (`.github/workflows/verify.yml`) runs `tests/test_go_profile.py` and installs no Go: it relies on the Go that GitHub's Ubuntu image provides, which was not checked here.

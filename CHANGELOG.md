@@ -4,6 +4,7 @@ The kit has no release yet. Each entry is a completed phase; commit SHAs refer t
 
 ## Unreleased
 
+- **Go profile** (phase 13, ADR-016, branch `go-profile`): `verify.py --profile go` runs `gofmt -l -d`, `go vet`, Gitleaks, OSV-Scanner on `go.mod` and `go test -race`, with the Python profile's evidence and rules; `examples/go-service` is its reference module. `aek.yaml` names the profile (none means `python`), and `--ci`, `--simplifier-parity` and `--consumer-check` read it; a disagreeing `--profile` fails. `--install REV --profile go` writes the Go GitHub stub and settings (two new templates); there is no Bitbucket stub for Go. `go.mod`, `go.sum` and `.golangci.y(a)ml` are gate definitions (High). The simplifier treats `*_test.go` and `testdata/` as tests. The Python templates are byte for byte unchanged.
 - `docs/18`: the plugin install for a new machine (add the marketplace at the pinned revision, then install), and the stale-review message. Documentation only; the pinned revision does not need to move.
 - From running `docs/18` end to end on a fresh clone: step 2 now restores `.claude/settings.json`, which `claude plugin install --scope project` rewrites with its keys reordered, and the messages table explains the tools-environment `NOTE`. The consumer starter `gitignore` ignores `.claude/settings.local.json`, which the marketplace step writes; it reaches only repositories installed from now on, since a starter is written once.
 

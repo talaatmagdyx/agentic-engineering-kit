@@ -44,11 +44,11 @@ Never impose a Repository or Factory when one clear query function suffices. Avo
 
 **Python:** Python 3.12+, `uv` lock, Ruff format/lint, Pyright (or approved equivalent) on a supported Node LTS, pytest, Hypothesis, Testcontainers where applicable, import-linter contracts for architecture boundaries, OSV-Scanner on `uv.lock` for dependency audit, Gitleaks for secrets; async cancellation and pool ownership verified. Python tools are pinned in the consumer's lockfile and uv's `required-version` is set. Semgrep is a Python package and is locked with them. Tools that are not Python packages, such as Gitleaks and OSV-Scanner, are pinned by version and by the `sha256` of their release archive (`docs/03`), and `verify` checks both. CI runs `uv sync --locked`. Prefer `Protocol` for small ports, dataclasses/Pydantic only where they earn their complexity. One SQL transaction owns one business atomicity boundary. Tests that need Docker, including Testcontainers, run in CI: Docker does not work inside the agent's sandbox.
 
-The three profiles below are planned, not built: only the Python profile exists (`docs/08`), and a repository with no Python files has its code gates blocked.
+**Go** (built, ADR-016): `gofmt -l -d` on every `.go` file in scope, `go vet ./...`, `go test -race -count=1 ./...`, Gitleaks for secrets and OSV-Scanner on `go.mod` for dependency audit, with the same evidence and the same rules as Python: a missing tool or nothing to check is `blocked`. The Go toolchain is pinned by the consumer's `go.mod` (`go` and `toolchain` lines), and the gates run it with `GOTOOLCHAIN=local`, so `go.mod` cannot make them download another toolchain. golangci-lint, staticcheck and govulncheck are not part of it yet: each needs its own owner decision. Prefer table tests and context propagation.
+
+The two profiles below are planned, not built: a repository whose language has no profile has its code gates blocked.
 
 **Ruby/Rails:** RuboCop, RSpec/Minitest, Brakeman, Bundler audit, service-specific test/contracts. Avoid importing Python conventions as rules.
-
-**Go:** gofmt, go vet, golangci-lint when approved, go test -race, table tests, context propagation.
 
 **TypeScript:** ESLint, typecheck, test runner, dependency checks. Run Code Simplifier with stack-aware guidance.
 
