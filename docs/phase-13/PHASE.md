@@ -1,0 +1,65 @@
+# Phase 13 — A Go language profile
+
+- **Status:** proposed 2026-11-23. No code is written until the owner records both decisions below.
+- **Requested by:** the owner, 2026-11-23: "add any thing in kit for any thing related to go to can use kit", so that LoopNook (Go) can adopt the kit.
+- **Note on the pilot:** the pilot is pinned at `v0.3.0-rc1`, and the kickoff note limits kit changes to patch fixes during the pilot. This phase is a feature. It lands on `main` only; a pinned consumer is unaffected (ADR-016, constraints).
+
+## Owner decisions
+
+Written by the owner, in an editor. An agent writes no entry here.
+
+| Decision | Token | By | At | Evidence |
+|---|---|---|---|---|
+| Design approval of ADR-016 and this phase | `design_approved` | | | ADR-016 and this file at commit `<sha>` |
+| Security exception for a High-risk change on an advisory repository (`docs/07`) | `risk_accepted` | | | Risk: new gate definitions, CI and settings templates. Scope: the files below. Expiry: when this phase closes. Mitigating control: R3 review, Python tests unchanged |
+
+## Entry gate and dependencies
+
+Both decisions above recorded and committed. Phases 00–12 closed; 0.3.0-rc1 released.
+
+## Scope (one small deliverable)
+
+The `go` profile of ADR-016: its gates, its selection in `aek.yaml`, `--install --profile go` for GitHub, the risk-floor paths, a Go fixture and its tests, and the documentation.
+
+## Explicit non-scope
+
+golangci-lint, staticcheck, govulncheck; a Bitbucket stub for Go; any change to the Python profile's behaviour; a release tag.
+
+## File/module ownership
+
+- `profiles/go/tools.toml` (new)
+- `scripts/go_profile.py` (new)
+- `scripts/verify.py`, `scripts/consumer.py`, `scripts/simplifier_parity.py` (profile dispatch)
+- `profiles/risk-floor.toml`
+- `templates/ci/github-verify.yml`, `templates/claude-settings.json`
+- `examples/go-service/` (new)
+- `tests/test_go_profile.py` (new), `tests/test_ci_templates.py`
+- `docs/06-engineering-standards.md`, `docs/09-installation.md`, `docs/18-pilot-quickstart.md`, `CHANGELOG.md`, this file, ADR-016
+
+## Contracts changed
+
+`aek.yaml` gains `profile`. The GitHub stub's command line gains `--profile go` for Go consumers only. The Python stub, settings and evidence are unchanged.
+
+## Tests (unit/integration/failure/security/performance)
+
+ADR-016 §4, plus the whole existing suite (`uv run --locked pytest`), which must pass unchanged.
+
+## Command and evidence list
+
+`uv run --locked python -I scripts/verify.py` (the kit's own checks); `uv run --locked pytest`; `verify.py --profile go --target examples/go-service --evidence <file>`; a disposable consumer installed with `--install <sha> --profile go`, then `--consumer-check`.
+
+## Rollback / revert
+
+Revert the phase's merge commit. No consumer pins it until a release.
+
+## Review roles and risk class
+
+High (gate definitions, CI and settings templates). R3: independent code, security and reliability reviews by fresh-context reviewers.
+
+## Exit criteria
+
+Every test passes; a disposable Go consumer installs, passes `--consumer-check` and runs `--profile go` green; reviews approve; the owner approves the merge.
+
+## Human decision before next phase
+
+Merge, and whether to tag a release that includes the profile.
