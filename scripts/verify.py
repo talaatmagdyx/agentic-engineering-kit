@@ -565,6 +565,8 @@ if __name__ == "__main__":
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
         import consumer  # pyright: ignore[reportMissingImports]
         target = args.target.resolve()
+        if args.consumer_check and args.profile:
+            installed_profile(target, args.profile)
         if args.install:
             code, lines = consumer.install(target, args.install, args.owner, host=args.host, profile=args.profile)
         else:
@@ -575,6 +577,17 @@ if __name__ == "__main__":
         if not (args.profile and args.base_ref and args.target and args.evidence):
             parser.error("--ci needs --profile, --base-ref, --target and --evidence")
         profile = installed_profile(args.target.resolve(), args.profile)
+        # The profile CI runs is the base branch's, read as the kit revision is: a pull request cannot pick another.
+        import consumer  # pyright: ignore[reportMissingImports]
+        base = subprocess.run(["git", *consumer.NO_HOOKS, "-C", str(args.target), "cat-file", "blob", f"{args.base_ref}:aek.yaml"],
+                              capture_output=True)
+        if base.returncode == 0:
+            before, problem = consumer.profile_in(base.stdout.decode(errors="replace"))
+            if problem:
+                sys.exit(f"FAIL    profile: on {args.base_ref}, {problem}")
+            if before != profile:
+                sys.exit(f"FAIL    profile: the base branch's aek.yaml names {before} and the pull request's names {profile}; "
+                         "changing a consumer's profile is a separate High upgrade task")
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
         import ci_checks  # pyright: ignore[reportMissingImports]
         sys.exit(ci_checks.run_ci(args.target.resolve(), args.base_ref, args.evidence, (args.tools_project or ci_checks.KIT).resolve(),

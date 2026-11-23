@@ -34,7 +34,9 @@ KNOWN = {**SETTINGS, **{rel: template for host in CI.values() for rel, template 
 # The go profile's own templates, for the same paths (ADR-016). It has no Bitbucket stub.
 GO = {".claude/settings.json": "templates/claude-settings-go.json", ".github/workflows/aek-verify.yml": "templates/ci/github-verify-go.yml"}
 PROFILES = ("python", "go")
-PROFILE = re.compile(r"^profile:[ \t]*(.*?)[ \t]*(?:#.*)?$", re.M)
+PROFILE = re.compile(r"^profile:.*$", re.M)  # every profile line, read or not
+# One profile line: a plain, single- or double-quoted name, an optional comment, and a CR from a CRLF file.
+PROFILE_VALUE = re.compile(r"profile:[ \t]*(?:\"([\w-]+)\"|'([\w-]+)'|([\w-]+))[ \t]*(?:#.*)?\r?")
 
 
 def copies(host, profile="python"):
@@ -42,18 +44,26 @@ def copies(host, profile="python"):
     return {rel: GO[rel] for rel in wanted} if profile == "go" else wanted
 
 
-def manifest_profile(target):
-    """(profile, problem): the profile `aek.yaml` names, python when it names none (or there is no aek.yaml);
-    a problem when it names one more than once or one the kit does not have."""
-    try:
-        found = PROFILE.findall((target / MANIFEST).read_text())
-    except OSError:
-        found = []
-    if not found:
+def profile_in(text):
+    """(profile, problem) from an aek.yaml's text: python when it names none; a problem when a profile line cannot
+    be read, or names a profile more than once or one the kit does not have."""
+    lines = PROFILE.findall(text)
+    if not lines:
         return "python", None
-    if len(found) > 1 or found[0] not in PROFILES:
+    read = [PROFILE_VALUE.fullmatch(line) for line in lines]
+    found = [next(filter(None, m.groups())) if m else line.strip() for m, line in zip(read, lines)]
+    if len(lines) > 1 or not all(read) or found[0] not in PROFILES:
         return "python", f"{MANIFEST} must name the profile once as {' or '.join(PROFILES)}, found {found}"
     return found[0], None
+
+
+def manifest_profile(target):
+    """(profile, problem) for the consumer's aek.yaml (`profile_in`); python when there is none."""
+    try:
+        text = (target / MANIFEST).read_bytes().decode(errors="replace")
+    except OSError:
+        text = ""
+    return profile_in(text)
 STAMPS, MANIFEST = "aek.copies.json", "aek.yaml"
 OWNER, SHA, FULL = re.compile(r"[A-Za-z0-9-]+"), re.compile(r"[0-9a-f]{64}"), re.compile(r"[0-9a-f]{40}")
 REVISION = re.compile(r"^aek_revision:\s*\"?([0-9a-f]{40})\"?\s*(?:#.*)?$", re.M)
@@ -338,7 +348,10 @@ def check(target, kit=KIT):
         problems.append(f"{STAMPS} names no owner")
     profile, problem = manifest_profile(target)
     problems += [problem] if problem else []
-    for rel, template in copies(stamps["host"], profile).items():
+    if profile == "go" and stamps["host"] != "github":
+        problems.append(f"the go profile has no Bitbucket stub (ADR-016), but {STAMPS} records {stamps['host']}")
+        profile = None
+    for rel, template in (copies(stamps["host"], profile) if profile else {}).items():
         path, source = target / rel, git_blob(kit, revision, template) if revision else None
         if unsafe(target, rel) or not path.is_file():
             problems.append(f"{rel}: missing or not a plain file")
@@ -350,7 +363,7 @@ def check(target, kit=KIT):
                 notes.append(f"{rel} allows the consumer's own domains: {', '.join(added)}")
             else:
                 problems.append(f"{rel}: not the kit's copy at {revision[:12]} (changed, or the consumer's own)")
-    for rel in KNOWN.keys() - copies(stamps["host"], profile).keys():
+    for rel in KNOWN.keys() - copies(stamps["host"]).keys():
         if (target / rel).exists() or (target / rel).is_symlink():
             problems.append(f"{rel}: the CI stub of another host is present, but the consumer is recorded as {stamps['host']}")
     if problems:
