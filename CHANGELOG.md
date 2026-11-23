@@ -6,6 +6,8 @@ The kit has no release yet. Each entry is a completed phase; commit SHAs refer t
 
 - `docs/18`: the plugin install for a new machine (add the marketplace at the pinned revision, then install), and the stale-review message. Documentation only; the pinned revision does not need to move.
 - From running `docs/18` end to end on a fresh clone: step 2 now restores `.claude/settings.json`, which `claude plugin install --scope project` rewrites with its keys reordered, and the messages table explains the tools-environment `NOTE`. The consumer starter `gitignore` ignores `.claude/settings.local.json`, which the marketplace step writes; it reaches only repositories installed from now on, since a starter is written once.
+- Release gate O4: `probes/review_r2_probe.py --user-level` plants hooks, an env block, a `CLAUDE.md` and a plugin in a throwaway `HOME` (the reviewer's environment allowlist passes `HOME`, not `CLAUDE_CONFIG_DIR`), with the owner's `claude setup-token` token. Not run yet.
+- G2: `templates/managed-settings.json` allows Context7 by `serverUrl` instead of by name, which the Claude Code docs say is not a security control; `docs/16` gives the install paths and a check. Not deployed yet.
 
 ## 0.3.0-rc1 — release candidate for the pilot (2026-11-22, tag `v0.3.0-rc1`)
 
