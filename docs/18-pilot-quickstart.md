@@ -37,7 +37,7 @@ For an engineer in the two-week pilot (`docs/17`). The full detail is in `docs/1
 
 ## A small change
 
-For a change of at most 25 lines in at most 3 files (tests and documentation not counted, no policy or gate file), add `- Lane: light` under `- Risk:` in `TASK.md`. Everything in the table above still happens, but the review blocks the merge only on a blocker or high finding: lower ones are printed by CI and kept in the ledger, so the task does not go round the review again for them.
+For a change of at most 25 changed lines in at most 3 files; documentation and up to 200 added test lines are not counted, removed test lines are, and with no policy or gate file, add `- Lane: light` under `- Risk:` in `TASK.md`. Everything in the table above still happens, but the review blocks the merge only on a blocker or high finding: lower ones are printed by CI and kept in the ledger, so the task does not go round the review again for them. A third round without approval still needs a person's decision.
 
 ## Messages you will see
 

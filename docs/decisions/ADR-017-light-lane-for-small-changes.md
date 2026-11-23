@@ -11,7 +11,7 @@
 
 ## 1. What the light lane changes
 
-- **Decision:** a task may declare `- Lane: light` in `TASK.md`. For such a task CI blocks on the review only when the latest round has an open finding of severity `high` or `blocker` (or when there is no ledger at all). A round that requests changes with only `low` and `medium` findings passes; CI prints each open finding as a `NOTE`, and the ledger keeps them.
+- **Decision:** a task may declare `- Lane: light` in `TASK.md`. For such a task CI blocks on the review only when the latest round has a finding of severity `high` or `blocker` that is not `fixed` (or names no unfixed finding, or there is no ledger at all). A round that requests changes with only `low` and `medium` findings passes; CI prints each as a `NOTE`, and the ledger keeps them. The existing rule that round 3 without approval needs a recorded human escalation still applies.
 - **Unchanged for a light task:** a human records `design_approved` before code changes (the design may be a few lines, as today); tests first; every gate; the risk class and its floor (code stays `medium`, so the review is still R2, a separate process); the ledger must be schema-valid, bound to the reviewed commit and not stale; the merge approval.
 - **Why:** the cost seen was the review loop on findings that did not concern the change's correctness, not the approval or the gates. Removing the loop for low and medium findings keeps every automated check and every human decision.
 - **Consequences:** a medium finding on a light task can merge unfixed. It is visible in the ledger, in CI's output and in `--task-metrics`.
@@ -20,9 +20,9 @@
 
 - **Decision:** CI accepts `- Lane: light` only when the pull request, against its base:
   1. has a risk floor of `medium` or lower (no policy file, gate definition, CI configuration or schema), and a declared class no higher than `medium`;
-  2. changes at most **25 lines** (added plus deleted) in at most **3 files**, counting neither tests (`tests/**`, `test_*.py`, `*_test.py`, `*_test.go`), nor documentation (the floor's `low` paths), nor the task's own folder.
-  Otherwise CI fails with the reason and "remove `- Lane: light`". The two numbers live in `profiles/risk-floor.toml` (`[light]`, `max_lines`, `max_files`), which is kit-owned.
-- **Why:** both conditions are computed from the diff, so neither the agent nor the author decides whether a change is small. Tests are not counted so that the lane never discourages a test.
+  2. changes at most **25 lines** (added plus deleted) in at most **3 files**. Documentation (`*.md`, `*.rst`, images under `docs/`, a task's JSON records) is not counted. In test files (`tests/**`, `test_*.py`, `*_test.py`, `*_test.go`) added lines are not counted up to **200**, and removed lines count toward the 25. Every other file counts, a task folder's files other than its records included.
+  Otherwise CI fails with the reason and "remove `- Lane: light`". The limits and patterns live in `profiles/risk-floor.toml` (`[light]`), which is kit-owned.
+- **Why:** both conditions are computed from the diff, so neither the agent nor the author decides whether a change is small. Added test lines are not counted so that the lane never discourages a test; the cap and the counting of removed test lines keep a file that is only named like a test, or the removal of tests, from passing as small.
 - **Consequences:** a change can be split to fit. Each part still needs its own design approval, gates, review and merge approval, and `--task-metrics` reports how many tasks used the lane.
 - **Not decided here:** per-repository thresholds or extra High paths (a consumer cannot yet add its own floor rules).
 
@@ -34,7 +34,7 @@
 
 ## 4. Tests
 
-In `tests/test_ci_checks.py`, each with a throwaway repository:
+In `tests/test_team_flow.py` (class `LightLane`, beside the fixtures for task dossiers and ledgers), each with a throwaway repository:
 
 1. A light task under both limits whose latest round requests changes with medium and low findings: passes, and the output names the open findings.
 2. The same with one high finding: fails.
@@ -44,6 +44,8 @@ In `tests/test_ci_checks.py`, each with a throwaway repository:
 6. Tests, documentation and the task folder are not counted toward the limits.
 7. A task without the line behaves exactly as today (the existing tests, unchanged).
 8. A stale or unbound ledger still fails on a light task.
+
+Added after the independent review of the implementation (round 1): a file name git would read as a pathspec cannot hide lines; code cannot hide as a test, as a task-folder file or as a `.txt` file; removing tests counts; a high finding marked disputed, deferred or risk-accepted still blocks; a round that requests changes and names nothing blocks; round 3 without approval still needs an escalation.
 
 ## 5. Rollback
 

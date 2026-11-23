@@ -13,7 +13,7 @@
 | Secrets/security scanning | Yes | Yes | Security |
 | Dependency audit / license check | Yes | Yes | Security |
 | Code Simplifier & re-tests | Yes | Not checked: the parity gate runs locally only (L1 in CI) | Code |
-| Design approval and independent review | Yes | For a change above the documentation floor: the task's `STATE.json` is valid and records `design_approved`, and its latest ledger approves or carries a human escalation, is schema-valid and bound to the reviewed SHA. An R1 ledger is refused for a Medium or higher task; R3's human half is the pull-request approval. On a task that declares `- Lane: light` and fits its limits (ADR-017; `profiles/risk-floor.toml`, `[light]`), a round that requests changes passes unless it has an open blocker or high finding; the others are printed as `NOTE` | Fresh reviewer |
+| Design approval and independent review | Yes | For a change above the documentation floor: the task's `STATE.json` is valid and records `design_approved`, and its latest ledger approves or carries a human escalation, is schema-valid and bound to the reviewed SHA. An R1 ledger is refused for a Medium or higher task; R3's human half is the pull-request approval. On a task that declares `- Lane: light` and fits its limits (ADR-017; `profiles/risk-floor.toml`, `[light]`), a round that requests changes passes unless it has a blocker or high finding that is not fixed, or names no unfixed finding; the others are printed as `NOTE`, and round 3 without approval still needs an escalation | Fresh reviewer |
 | Performance regression | Hot paths | Risk based | Performance |
 | Human approval | No substitute | Protected rule | Human |
 

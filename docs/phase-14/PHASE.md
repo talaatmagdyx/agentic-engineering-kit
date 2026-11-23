@@ -25,7 +25,7 @@ Any change to design approval, the gates, the risk floor's classes, R1/R2 levels
 
 - `scripts/ci_checks.py` (the lane check and the review rule in `task_problems`; a count in `task_metrics`)
 - `profiles/risk-floor.toml` (`[light]`)
-- `tests/test_ci_checks.py`
+- `tests/test_team_flow.py`
 - `docs/05-workflow.md`, `docs/08-quality-gates.md`, `docs/18-pilot-quickstart.md`, `docs/RELEASE-GATE.md` (G9), `templates/consumer/tasks-README.md`, `skills/task-flow/SKILL.md`, `CHANGELOG.md`, this file, ADR-017
 
 ## Contracts changed

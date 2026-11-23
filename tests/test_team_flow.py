@@ -459,9 +459,9 @@ class LightLane(unittest.TestCase):
         self.assertTrue(any("light" in p and "high" in p for p in problems), problems)
 
     def test_6_tests_documentation_and_the_task_folder_are_not_counted(self):
-        big = "".join(f"assert {n}\n" for n in range(200))
-        problems, _ = self.run_task({"app.py": "x = 2\n", "tests/test_app.py": big, "pkg/test_more.py": big,
-                                     "docs/guide.md": big, "docs/tasks/T-9/DESIGN.md": big, "pkg/util_test.go": big}, ("medium",))
+        big, tests = "".join(f"assert {n}\n" for n in range(500)), "".join(f"assert {n}\n" for n in range(60))
+        problems, _ = self.run_task({"app.py": "x = 2\n", "tests/test_app.py": tests, "pkg/test_more.py": tests,
+                                     "docs/guide.md": big, "docs/tasks/T-9/DESIGN.md": big, "pkg/util_test.go": tests}, ("medium",))
         self.assertEqual(problems, [])
 
     def test_7_without_the_line_a_round_that_requests_changes_blocks_as_before(self):
@@ -471,6 +471,70 @@ class LightLane(unittest.TestCase):
     def test_8_a_stale_ledger_still_fails(self):
         self.run_task({"app.py": "x = 2\n"}, ("low",))
         commit(self.repo, {"app.py": "x = 3\n"})
+        with mock.patch("builtins.print"):
+            self.assertIn("is not a ledger CI can accept", ci_checks.task_problems(self.repo, "T-9", "main")[0])
+
+    def again(self):
+        git(self.repo, "checkout", "-q", "main")
+        git(self.repo, "branch", "-q", "-D", "T-9-work")
+
+    def test_a_file_name_git_would_read_as_a_pathspec_does_not_hide_lines(self):
+        big = "".join(f"x{n} = {n}\n" for n in range(500))
+        for odd in (":!big.py", ":(x)y.py"):
+            problems, _ = self.run_task({"big.py": big, odd: "y = 1\n"}, ("low",))
+            self.assertTrue(any("this changes 501 lines" in p for p in problems), (odd, problems))
+            self.again()
+
+    def test_code_cannot_hide_as_a_test_as_a_task_file_or_as_text(self):
+        big = "".join(f"x{n} = {n}\n" for n in range(300))
+        for hidden, reason in (("docs/tasks/T-9/pkg/impl.py", "changed lines"), ("src/test_billing.py", "added test lines"),
+                               ("src/tests/handler.py", "added test lines"), ("requirements.txt", "changed lines")):
+            problems, _ = self.run_task({"app.py": "x = 2\n", hidden: big}, ("low",))
+            self.assertTrue(any("light" in p and reason in p for p in problems), (hidden, problems))
+            self.again()
+
+    def test_removing_tests_counts_as_changed_lines(self):
+        commit(self.repo, {"tests/test_old.py": "".join(f"assert {n}\n" for n in range(40))})
+        git(self.repo, "checkout", "-q", "-b", "T-9-work")
+        opened = dossier("T-9", "implementing")
+        opened["docs/tasks/T-9/TASK.md"] += "- Lane: light\n"
+        commit(self.repo, opened)
+        git(self.repo, "rm", "-q", "tests/test_old.py")
+        git(self.repo, *IDENT, "commit", "-qm", "drop tests")
+        with mock.patch("builtins.print"):
+            problems = ci_checks.task_problems(self.repo, "T-9", "main")
+        self.assertTrue(any("this changes 40 lines" in p for p in problems), problems)
+
+    def test_a_high_finding_marked_disputed_or_deferred_still_blocks(self):
+        for disposition in ("disputed", "deferred", "risk_accepted"):
+            self.run_task({"app.py": "x = 2\n"}, ("high",))
+            ledger = self.repo / "docs/tasks/T-9/FINDINGS-R2-1.json"
+            written = json.loads(ledger.read_text())
+            written["findings"][0].update(disposition=disposition, risk_acceptance="the author says so")
+            commit(self.repo, {"docs/tasks/T-9/FINDINGS-R2-1.json": json.dumps(written)})
+            with mock.patch("builtins.print"):
+                problems = ci_checks.task_problems(self.repo, "T-9", "main")
+            self.assertTrue(any("F-high" in p for p in problems), (disposition, problems))
+            self.again()
+
+    def test_a_round_that_requests_changes_and_names_nothing_blocks(self):
+        problems, _ = self.run_task({"app.py": "x = 2\n"}, ())
+        self.assertTrue(any("without an unfixed finding" in p for p in problems), problems)
+
+    def test_a_ledger_for_another_commit_still_fails(self):
+        self.run_task({"app.py": "x = 2\n"}, ("low",))
+        ledger = self.repo / "docs/tasks/T-9/FINDINGS-R2-1.json"
+        written = json.loads(ledger.read_text())
+        written["reviewed_sha"] = self.base
+        commit(self.repo, {"docs/tasks/T-9/FINDINGS-R2-1.json": json.dumps(written)})
+        with mock.patch("builtins.print"):
+            self.assertIn("is not a ledger CI can accept", ci_checks.task_problems(self.repo, "T-9", "main")[0])
+
+    def test_round_three_without_approval_still_needs_an_escalation(self):
+        self.run_task({"app.py": "x = 2\n"}, ("low",))
+        ledger = self.repo / "docs/tasks/T-9/FINDINGS-R2-1.json"
+        written = {**json.loads(ledger.read_text()), "round": 3}
+        commit(self.repo, {"docs/tasks/T-9/FINDINGS-R2-1.json": json.dumps(written)})
         with mock.patch("builtins.print"):
             self.assertIn("is not a ledger CI can accept", ci_checks.task_problems(self.repo, "T-9", "main")[0])
 

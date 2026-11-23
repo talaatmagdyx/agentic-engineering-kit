@@ -129,27 +129,40 @@ def light_problems(repo, base, head, task_id, rules=None, limits=None):
     declared = declared_class(repo, head, task_id)
     if declared and CLASSES.index(declared) > CLASSES.index("medium"):
         problems.append(f"the light lane is not for a task that declares {declared}")
-    low = [pattern for rule in rules if rule["class"] == "low" for pattern in rule["paths"]]
-    skip = [*limits["uncounted"], *low, f"docs/tasks/{task_id}/*"]
-    counted = [n for n in names if not any(fnmatch.fnmatchcase(n, pattern) for pattern in skip)]
+    # Counted here, from one numstat of the whole range: a changed file's name is never handed back to git
+    # as a pathspec (`:!big.py` would exclude big.py, `:(x)` would fail the command), and a failed command
+    # is a problem, not zero lines.
     start = (git(repo, "merge-base", base, head) or "").strip() or base
-    stat = git(repo, "diff", "--numstat", "-z", "--no-renames", start, head, "--", *counted) if counted else ""
-    lines, binary = 0, []
-    for record in (stat or "").split("\0"):
+    stat = git(repo, "diff", "--numstat", "-z", "--no-renames", start, head)
+    if stat is None:
+        return [f"the light lane cannot be checked: the changes in {base}..{head} could not be measured"]
+    matches = lambda name, patterns: any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)  # noqa: E731
+    lines, test_added, files, binary = 0, 0, [], []
+    for record in stat.split("\0"):
         added, _, rest = record.partition("\t")
         deleted, _, name = rest.partition("\t")
-        if not name:
+        if not name or matches(name, limits["documentation"]):
             continue
         if added == "-":
             binary.append(name)
+        elif matches(name, limits["tests"]):
+            # A new test line is free up to its own cap, so the lane never discourages a test; a removed
+            # one is a changed line like any other, and a file only named like a test cannot hide much.
+            test_added += int(added)
+            lines += int(deleted)
         else:
             lines += int(added) + int(deleted)
+            files.append(name)
     if binary:
         problems.append(f"the light lane cannot measure a binary file: {', '.join(binary[:3])}")
     if lines > limits["max_lines"]:
-        problems.append(f"the light lane allows {limits['max_lines']} changed lines outside tests and documentation; this changes {lines} lines")
-    if len(counted) > limits["max_files"]:
-        problems.append(f"the light lane allows {limits['max_files']} changed files outside tests and documentation; this changes {len(counted)} files")
+        problems.append(f"the light lane allows {limits['max_lines']} changed lines (documentation and added test lines "
+                        f"not counted); this changes {lines} lines")
+    if len(files) > limits["max_files"]:
+        problems.append(f"the light lane allows {limits['max_files']} changed files outside tests and documentation; "
+                        f"this changes {len(files)} files")
+    if test_added > limits["max_test_lines"]:
+        problems.append(f"the light lane allows {limits['max_test_lines']} added test lines; this adds {test_added} test lines")
     return [f"{problem}: remove `- Lane: light` from TASK.md" for problem in problems]
 
 
@@ -390,16 +403,21 @@ def task_problems(repo, task, base_ref):
         if latest["verdict"] != "approve" and "escalation" not in latest:
             # ADR-017: on a light task only an open blocker or high finding blocks; the rest are shown, and
             # stay in the ledger. A task that claims the lane without fitting it is judged as any other.
-            still = [f for f in latest["findings"] if f["disposition"] == "open"]
+            # Anything not fixed counts: a ledger may change after its review, so a finding the author
+            # marked disputed or deferred is still there. A round that asks for changes and names nothing
+            # gives nothing to weigh, and blocks.
+            still = [f for f in latest["findings"] if f["disposition"] != "fixed"]
             serious = [f["finding_id"] for f in still if f["severity"] in SERIOUS]
             if not light:
                 problems.append(f"review round {latest['round']} requests changes: fix the findings and review again")
             elif serious:
-                problems.append(f"review round {latest['round']} has open blocker or high findings, which block a light "
-                                f"task too: {', '.join(serious)}")
+                problems.append(f"review round {latest['round']} has blocker or high findings that are not fixed, which "
+                                f"block a light task too: {', '.join(serious)}")
+            elif not still:
+                problems.append(f"review round {latest['round']} requests changes without an unfixed finding to weigh: review again")
             else:
                 for f in still:
-                    print(f"NOTE    task {task}: light lane, open {f['severity']} finding {f['finding_id']} "
+                    print(f"NOTE    task {task}: light lane, {f['disposition']} {f['severity']} finding {f['finding_id']} "
                           f"({f['file']}): {f['assertion'][:120]}")
         # R1 is a subagent of the author's own session; from medium up the review is a separate process
         # (R2). R3's human half is the approval on the pull request, which no ledger can show (docs/08).
