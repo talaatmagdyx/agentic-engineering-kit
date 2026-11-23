@@ -18,9 +18,10 @@ For an engineer in the two-week pilot (`docs/17`). The full detail is in `docs/1
    ```bash
    claude plugin marketplace add "talaatmagdyx/agentic-engineering-kit#<aek_revision>" --scope local
    claude plugin install aek@aek --scope project
+   git restore .claude/settings.json
    ```
 
-   The repository's `.claude/settings.json` already names the marketplace, but the CLI does not register a marketplace from project settings alone, so the first command is needed once per clone. Restart Claude Code. After a kit upgrade, run `claude plugin marketplace update aek` instead. If you work in VS Code, add the three settings in `docs/16`.
+   The repository's `.claude/settings.json` already names the marketplace, but the CLI does not register a marketplace from project settings alone, so the first command is needed once per clone. The install rewrites `.claude/settings.json` with its keys reordered; `git restore` puts the committed file back and the plugin stays installed. Committing the rewrite would make your first task a policy change. The first command writes `.claude/settings.local.json`, which is yours and is never committed. Restart Claude Code. After a kit upgrade, run `claude plugin marketplace update aek` instead. If you work in VS Code, add the three settings in `docs/16`.
 3. Run the gates once on the repository as it is, before any task: `uv run --locked --project <kit> python -I <kit>/scripts/verify.py --profile python --target . --evidence /tmp/first.json`. Tell the maintainer about anything `blocked`.
 
 ## Every task
@@ -41,6 +42,7 @@ For an engineer in the two-week pilot (`docs/17`). The full detail is in `docs/1
 | `no active task: name the branch after its task folder` | The branch has no task ID | Rename the branch or open the task |
 | `risk floor medium … the task declares low` (CI) | Code is medium at least | Raise `- Risk:` in `TASK.md`; a new approval is not needed for raising it |
 | `dependency audit … blocked … run the dependency audit outside the sandbox` (macOS) | Go tools cannot verify TLS in the sandbox | Run the gate command yourself in a normal terminal; CI always runs it |
+| `NOTE … packages came from the tools' environment, not the project's lock` | Information: those packages were imported from the kit's tools. A run-time package at another version would have blocked the gate instead (next row) | Nothing |
 | `import contracts`/`tests` blocked, `run-time packages would be imported from the kit's tools instead` | The project pins a package the kit also has, at another version | Pin it to the kit's version in a High task, or tell the maintainer |
 | `stale: files other than this task's ledgers changed` (CI) | Code changed after the review | The agent runs another review round; after a review, only the task's ledgers, evidence and `STATE.json` may change |
 | `has no review ledger` / `requests changes` (CI) | No review, or the latest round asks for changes | The agent fixes and reviews again; after round 3 a person decides |
