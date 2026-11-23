@@ -23,7 +23,7 @@
   2. changes at most **25 lines** (added plus deleted) in at most **3 files**. Documentation (`*.md`, `*.rst`, images under `docs/`, a task's JSON records) is not counted. In test files (`tests/**`, `test_*.py`, `*_test.py`, `*_test.go`) added lines are not counted up to **200**, and removed lines count toward the 25. Every other file counts, a task folder's files other than its records included.
   Otherwise CI fails with the reason and "remove `- Lane: light`". The limits and patterns live in `profiles/risk-floor.toml` (`[light]`), which is kit-owned.
 - **Why:** both conditions are computed from the diff, so neither the agent nor the author decides whether a change is small. Added test lines are not counted so that the lane never discourages a test; the cap and the counting of removed test lines keep a file that is only named like a test, or the removal of tests, from passing as small.
-- **Consequences:** up to 200 lines can be added to a file that is only named like a test, and a line added to a test file can disable tests (`pytest.mark.skip`) without counting; documentation of any size is not counted (`*.md` anywhere, as the risk floor already treats it). The R2 review still reads the whole diff, and the gates still run every test that is left. A change can be split to fit. Each part still needs its own design approval, gates, review and merge approval, and `--task-metrics` reports how many tasks used the lane.
+- **Consequences:** up to 200 lines can be added to files that are only named like tests (such files are outside the 3-file limit, so the 200 lines can be spread over any number of them), and a line added to a test file can disable tests (`pytest.mark.skip`) without counting; documentation of any size is not counted (`*.md` anywhere, as the risk floor already treats it). The R2 review still reads the whole diff, and the gates still run every test that is left. A change can be split to fit. Each part still needs its own design approval, gates, review and merge approval, and `--task-metrics` reports how many tasks used the lane.
 - **Not decided here:** per-repository thresholds or extra High paths (a consumer cannot yet add its own floor rules).
 
 ## 3. What stays out
@@ -36,7 +36,7 @@
 
 In `tests/test_team_flow.py` (class `LightLane`, beside the fixtures for task dossiers and ledgers), each with a throwaway repository:
 
-1. A light task under both limits whose latest round requests changes with medium and low findings: passes, and the output names the open findings.
+1. A light task under both limits whose latest round requests changes with medium and low findings: passes, and the output names the findings.
 2. The same with one high finding: fails.
 3. A light task with no ledger: fails.
 4. A light task over `max_lines`, and one over `max_files`: each fails with the reason.
