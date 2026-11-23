@@ -80,7 +80,7 @@ Merge, and whether to tag a release that includes the profile.
 
 Written by the implementing agent; none of these is an approval.
 
-- **Not pinned yet: `actions/setup-go` in `templates/ci/github-verify-go.yml`.** The step holds the placeholder `SETUP_GO_FULL_40_CHARACTER_SHA`, because the release's commit SHA could not be looked up without network access, and a SHA written from memory would be unverified. `tests/test_ci_templates.py` fails until a full SHA and its version comment are written in; the phase cannot close before that.
+- **`actions/setup-go` pin.** Pinned to `b7ad1dad31e06c5925ef5d2fc7ad053ef454303e` (v7.0.0, released 2026-07-16), looked up with `git ls-remote https://github.com/actions/setup-go refs/tags/v7.0.0` and the GitHub API (a commit, not an annotated tag). v7.1.0 (2026-11-17) was skipped as too recent.
 - **Run order.** The gates run format, vet, secrets, dependency audit, then tests: ADR-016's table lists tests third, but the tests run the target's code, so they come last, as in the Python profile.
 - **`gofmt -l -d`, not `gofmt -l`.** `gofmt -l` exits 0 when it lists a file, and a `fail` record needs a non-zero exit; with `-d` gofmt exits 1 and shows the change. A listing with exit 0 is recorded `blocked`.
 - **Added `blocked` cases, in the spirit of the ADR's rules:** no `_test.go` file blocks the tests; a nested `go.mod` (outside `testdata/` and `.`/`_` folders, which the go command skips) blocks vet and tests, because `./...` does not reach it; no `go.mod` blocks every gate except secrets.

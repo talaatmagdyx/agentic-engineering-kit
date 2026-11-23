@@ -71,7 +71,7 @@ jobs:
       # The Go version comes from the pull request's go.mod (its toolchain line when there is one), so the
       # toolchain is code-owner reviewed like the rest of go.mod; the gates run it with GOTOOLCHAIN=local.
       # No cache: a cache another branch wrote could hand this job a poisoned build or module cache.
-      - uses: actions/setup-go@SETUP_GO_FULL_40_CHARACTER_SHA # vX.Y.Z: to be pinned, see docs/phase-13/PHASE.md
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
           cache: false
