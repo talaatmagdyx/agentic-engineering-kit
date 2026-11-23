@@ -11,7 +11,7 @@
 
 ## 1. What the light lane changes
 
-- **Decision:** a task may declare `- Lane: light` in `TASK.md`. For such a task CI blocks on the review only when the latest round has a finding of severity `high` or `critical` (or carries no ledger at all). A round that requests changes with only `low` and `medium` findings passes; CI prints each open finding as a `NOTE`, and the ledger keeps them.
+- **Decision:** a task may declare `- Lane: light` in `TASK.md`. For such a task CI blocks on the review only when the latest round has an open finding of severity `high` or `blocker` (or when there is no ledger at all). A round that requests changes with only `low` and `medium` findings passes; CI prints each open finding as a `NOTE`, and the ledger keeps them.
 - **Unchanged for a light task:** a human records `design_approved` before code changes (the design may be a few lines, as today); tests first; every gate; the risk class and its floor (code stays `medium`, so the review is still R2, a separate process); the ledger must be schema-valid, bound to the reviewed commit and not stale; the merge approval.
 - **Why:** the cost seen was the review loop on findings that did not concern the change's correctness, not the approval or the gates. Removing the loop for low and medium findings keeps every automated check and every human decision.
 - **Consequences:** a medium finding on a light task can merge unfixed. It is visible in the ledger, in CI's output and in `--task-metrics`.

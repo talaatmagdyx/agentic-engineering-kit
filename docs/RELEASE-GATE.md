@@ -56,7 +56,7 @@ Nine gaps against what Stripe, Spotify, Anthropic, GitHub, DORA and OWASP publis
 | G6 | One global rules file | **Documented** in the runbook: path-scoped rule files |
 | G7 | Agent identity, commit marking, requester cannot approve | **Default set** in the starter `AGENTS.md`: a neutral `Agent-Assisted: yes` trailer, and the requester does not approve alone. An instruction (L1); "requester cannot approve" is host-enforced only on an enforced grade. No agent identity |
 | G8 | Nothing compares the change with the design's scope | **Addressed** in the review brief. CI does not check it. When the task is opened on the same branch the scope list comes from the change itself, and the brief says so |
-| G9 | No light path for small changes | **Decided: no skip.** The starter `AGENTS.md` allows a short design for a small change; a human still approves it. Revisit with pilot data on time to merge for small tasks |
+| G9 | No light path for small changes | **Decided: no skip.** The starter `AGENTS.md` allows a short design for a small change; a human still approves it. Revisit with pilot data on time to merge for small tasks Revisited 2026-11-23 (ADR-017, Phase 14): still no skip of design approval, but a small change may declare a light lane in which only blocker and high review findings block. The pilot confirms or changes its two limits |
 
 ## Simulated team (2026-11-22)
 

@@ -35,6 +35,10 @@ For an engineer in the two-week pilot (`docs/17`). The full detail is in `docs/1
 | 5 | You | Say yes to the push; the agent opens the pull request |
 | 6 | The other engineer | Updates the branch if the base moved, reads the diff and the review ledger, merges |
 
+## A small change
+
+For a change of at most 25 lines in at most 3 files (tests and documentation not counted, no policy or gate file), add `- Lane: light` under `- Risk:` in `TASK.md`. Everything in the table above still happens, but the review blocks the merge only on a blocker or high finding: lower ones are printed by CI and kept in the ledger, so the task does not go round the review again for them.
+
 ## Messages you will see
 
 | Message | Means | Do |
@@ -45,6 +49,8 @@ For an engineer in the two-week pilot (`docs/17`). The full detail is in `docs/1
 | `NOTE … packages came from the tools' environment, not the project's lock` | Information: those packages were imported from the kit's tools. A run-time package at another version would have blocked the gate instead (next row) | Nothing |
 | `import contracts`/`tests` blocked, `run-time packages would be imported from the kit's tools instead` | The project pins a package the kit also has, at another version | Pin it to the kit's version in a High task, or tell the maintainer |
 | `stale: files other than this task's ledgers changed` (CI) | Code changed after the review | The agent runs another review round; after a review, only the task's ledgers, evidence and `STATE.json` may change |
+| `the light lane allows … changed lines` or `… is for changes with a risk floor of medium or lower` (CI) | The change is too big, or touches a policy file, for the light lane | Remove the line from `TASK.md`; the task then follows the normal review rule |
+| `NOTE … light lane, open medium finding` (CI) | A light task's review left a finding that does not block | Read it; fix it now or open a task for it |
 | `has no review ledger` / `requests changes` (CI) | No review, or the latest round asks for changes | The agent fixes and reviews again; after round 3 a person decides |
 | `allowed domains not on main` (CI) | The pull request widens the agent's network | A person approves the hosts on the pull request; it fails this once |
 
