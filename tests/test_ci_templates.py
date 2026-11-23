@@ -84,6 +84,21 @@ class Templates(unittest.TestCase):
         self.assertLess(go.index("actions/setup-go@"), go.index("verify.py"))
         self.assertEqual(SETUP_GO.sub("", go), python.replace("--ci --profile python", "--ci --profile go"))
 
+    def test_the_go_stub_pins_the_same_actions_as_the_kits_own_ci(self):
+        kit_ci = (ROOT / ".github" / "workflows" / "verify.yml").read_text()
+        uses = re.findall(r"(?m)^\s*- uses: (\S+ # \S+)$", TEMPLATES["github-verify-go.yml"])
+        self.assertIn("actions/setup-go", " ".join(uses))
+        for action in uses:
+            self.assertIn(action, kit_ci)
+
+    def test_the_kits_own_ci_runs_the_go_profile_on_the_reference_module(self):
+        kit_ci = (ROOT / ".github" / "workflows" / "verify.yml").read_text()
+        self.assertIn("go-version-file: examples/go-service/go.mod", kit_ci)
+        self.assertIn("scripts/verify.py --profile go --target examples/go-service --evidence", kit_ci)
+        self.assertLess(kit_ci.index("actions/setup-go@"), kit_ci.index("Unit tests"))
+        # The suite takes about four minutes on a workstation; a CI runner can take twice that.
+        self.assertGreaterEqual(int(re.search(r"timeout-minutes: (\d+)", kit_ci)[1]), 20)
+
     def test_both_templates_pin_the_same_uv(self):
         self.assertIn('version: "0.13.8"', TEMPLATES["github-verify.yml"])
         self.assertIn('version: "0.13.8"', TEMPLATES["github-verify-go.yml"])

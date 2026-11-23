@@ -99,7 +99,30 @@ def add_a_nested_module(target):
 
 def require_a_newer_go(target):
     path = target / "go.mod"
-    path.write_text(path.read_text().replace("go 1.22", "go 1.99"))
+    path.write_text(path.read_text().replace("go 1.26", "go 1.99"))
+
+
+def tag_the_only_tests(target):
+    # Built only with `-tags integration`: `go test ./...` compiles the package, runs no test and exits 0.
+    path = target / "orders" / "orders_test.go"
+    path.write_text("//go:build integration\n\n" + path.read_text())
+
+
+def skip_every_test(target):
+    path = target / "orders" / "orders_test.go"
+    path.write_text(path.read_text().replace("(t *testing.T) {\n", "(t *testing.T) {\n\tt.Skip(\"later\")\n"))
+
+
+def hide_unformatted_code_where_go_does_not_look(target):
+    # The go command skips vendor/ and testdata/, so the format gate leaves them out too.
+    for folder in ("vendor/example.com/dep", "orders/testdata"):
+        (target / folder).mkdir(parents=True)
+        (target / folder / "x.go").write_text("package  x\nfunc  F( ) {}\n")
+
+
+def put_every_package_under_testdata(target):
+    shutil.move(target / "orders", target / "testdata")
+    (target / "testdata" / "keep.txt").write_text("")
 
 
 CASES = {
@@ -111,7 +134,9 @@ CASES = {
     "secret": (plant_secret, "secrets"),
 }
 EXTRA = {"no go.mod": remove_go_mod, "no tests": remove_tests, "nested module": add_a_nested_module,
-         "newer go": require_a_newer_go}
+         "newer go": require_a_newer_go, "tagged tests": tag_the_only_tests, "skipped tests": skip_every_test,
+         "vendor and testdata": hide_unformatted_code_where_go_does_not_look,
+         "no packages": put_every_package_under_testdata}
 
 
 def run_profile(target, evidence, *extra, env=None):
@@ -153,8 +178,10 @@ class GoProfile(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertEqual([r["tool"] for r in records], TOOLS)
         self.assertEqual({r["profile"] for r in records}, {"go"})
-        self.assertEqual(records[4]["command"], "go test -race -count=1 ./...")
+        self.assertEqual(records[4]["command"], "go test -race -count=1 -json ./...")
         self.assertRegex(records[0]["environment"], r"; go1\.\d+")
+        for record in (records[0], records[1], records[4]):
+            self.assertRegex(record["notes"], r"GOVERSION=go1\.\d+.*, GOROOT=\S+", record["tool"])
 
     def test_each_broken_copy_fails_its_own_gate_only(self):
         for name, (_, gate) in CASES.items():
@@ -192,9 +219,28 @@ class GoProfile(unittest.TestCase):
         self.assertIn("./tools/go.mod", records[1]["notes"])
 
     def test_go_mod_cannot_make_the_gates_fetch_another_toolchain(self):
+        # A Go older than go.mod needs is the environment's problem, not the code's: blocked, not fail.
         result, statuses, records = self.runs["newer go"]
-        self.assertEqual((statuses["vet"], statuses["tests"]), ("fail", "fail"), result.stdout + result.stderr)
+        self.assertEqual((statuses["vet"], statuses["tests"]), ("blocked", "blocked"), result.stdout + result.stderr)
+        self.assertEqual((records[1]["exit_code"], records[4]["exit_code"]), (None, None))
         self.assertIn("GOTOOLCHAIN=local", records[1]["notes"])
+
+    def test_a_run_in_which_no_test_ran_is_blocked_never_pass(self):
+        for case in ("tagged tests", "skipped tests"):
+            with self.subTest(case=case):
+                result, statuses, records = self.runs[case]
+                self.assertEqual(statuses, {**CLEAN, "tests": "blocked"}, result.stdout + result.stderr)
+                self.assertTrue(records[4]["notes"].startswith("no test ran"), records[4]["notes"])
+
+    def test_vendor_and_testdata_are_left_out_of_the_format_gate(self):
+        result, statuses, records = self.runs["vendor and testdata"]
+        self.assertEqual(statuses, CLEAN, result.stdout + result.stderr)
+        self.assertEqual(records[0]["command"], "gofmt -l -d <2 files>")
+
+    def test_packages_the_go_command_cannot_see_are_blocked(self):
+        result, statuses, records = self.runs["no packages"]
+        self.assertEqual((statuses["vet"], statuses["tests"]), ("blocked", "blocked"), result.stdout + result.stderr)
+        self.assertIn("matched no packages", records[1]["notes"])
 
     def test_every_evidence_file_is_schema_valid(self):
         for name, (_, _, records) in self.runs.items():
@@ -232,8 +278,31 @@ class ToolsOnPath(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual({g: statuses[g] for g in ("format", "vet", "tests")}, dict.fromkeys(("format", "vet", "tests"), "blocked"))
         self.assertEqual([records[i]["notes"] for i in (0, 1, 4)],
-                         ["gofmt is not installed", "go is not installed", "go is not installed"])
+                         ["go is not installed, so the gofmt of its GOROOT cannot be found", "go is not installed",
+                          "go is not installed"])
         jsonschema.validate({"schema_version": 1, "records": records}, SCHEMA)
+
+    def test_a_gate_whose_program_cannot_start_is_blocked_and_the_evidence_is_written(self):
+        (self.bin / "go").write_bytes(b"\x00\x01 not a program\n")
+        (self.bin / "go").chmod(0o755)
+        result, statuses, records = run_profile(copy_service(self.work / "svc"), self.work / "e.json", env=self.env)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual((statuses["vet"], statuses["tests"]), ("blocked", "blocked"))
+        self.assertIn("could not be started", records[1]["notes"])
+        jsonschema.validate({"schema_version": 1, "records": records}, SCHEMA)
+
+    def test_preflight_reports_the_go_toolchain(self):
+        def preflight(env):
+            return subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "verify.py"), "--preflight", "--profile", "go"],
+                                  capture_output=True, text=True, env=env)
+        without = preflight(self.env)
+        self.assertEqual(without.returncode, 1)
+        self.assertIn("BLOCKED go is not installed", without.stdout)
+        if shutil.which("go"):
+            (self.bin / "go").symlink_to(shutil.which("go"))
+            self.assertRegex(preflight(self.env).stdout, r"(?m)^PASS    go go1\.\d+.*GOROOT=\S+$")
+            self.assertRegex(preflight(self.env).stdout, r"(?m)^PASS    gofmt \S+/bin/gofmt$")
 
     def test_a_module_with_requirements_is_audited_from_its_go_mod(self):
         fake(self.bin, "osv-scanner", go_profile.PINS["osv-scanner"]["version"])
@@ -253,6 +322,40 @@ class ToolsOnPath(unittest.TestCase):
                 self.assertFalse(go_profile.nothing_to_audit(mod), text)
 
 
+class GateEnvironment(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        require_go_and_pinned_tools()
+
+    def test_goflags_from_the_environment_cannot_make_the_tests_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = copy_service(pathlib.Path(tmp) / "svc")
+            break_tests(target)
+            env = {**os.environ, "GOFLAGS": "-run=^$"}
+            result, statuses, _ = run_profile(target, pathlib.Path(tmp) / "e.json", env=env)
+        self.assertEqual(statuses["tests"], "fail", result.stdout + result.stderr)
+
+    def test_the_format_gate_runs_gofmt_in_batches_and_checks_every_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = copy_service(pathlib.Path(tmp) / "svc")
+            many = target / "many"
+            many.mkdir()
+            for i in range(3000):
+                (many / f"file_with_a_long_name_so_the_list_is_long_{i:05}.go").write_text("package many\n")
+            (many / "zz_last.go").write_text("package  many\n")
+            self.assertGreater(len(go_profile.batches(sorted(go_profile.in_scope(target, "*.go")))), 1)
+            result, statuses, records = run_profile(target, pathlib.Path(tmp) / "e.json")
+        self.assertEqual(statuses["format"], "fail", result.stdout + result.stderr)
+        self.assertIn("zz_last.go", result.stdout)
+        self.assertEqual(records[0]["command"], "gofmt -l -d <3003 files>")
+
+    def test_batches_keep_every_name_in_order_under_the_limit(self):
+        names = [f"./{'x' * 50}{i}.go" for i in range(10000)]
+        found = go_profile.batches(names)
+        self.assertEqual([name for batch in found for name in batch], names)
+        self.assertTrue(all(sum(len(n) + 1 for n in batch) <= go_profile.ARGV_BYTES for batch in found))
+
+
 class Pins(unittest.TestCase):
     def test_the_go_profile_pins_the_same_scanners_as_the_python_profile(self):
         import python_profile  # pyright: ignore[reportMissingImports]
@@ -264,7 +367,10 @@ class RiskFloor(unittest.TestCase):
     def test_go_gate_definitions_are_high(self):
         rules = ci_checks.floor_rules()
         for path in ("go.mod", "go.sum", ".golangci.yml", ".golangci.yaml", "svc/go.mod", "svc/go.sum",
-                     "svc/.golangci.yml", "svc/.golangci.yaml"):
+                     "svc/.golangci.yml", "svc/.golangci.yaml", "go.work", "go.work.sum", "svc/go.work", "svc/go.work.sum",
+                     ".golangci.toml", ".golangci.json", "svc/.golangci.toml", "svc/.golangci.json",
+                     "vendor/modules.txt", "vendor/example.com/dep/dep.go", "svc/vendor/modules.txt",
+                     "svc/vendor/example.com/dep/x/y.go"):
             self.assertEqual(ci_checks.risk_floor([path], rules)[0], "high", path)
         self.assertEqual(ci_checks.risk_floor(["orders/orders.go"], rules)[0], "medium")
 
@@ -275,6 +381,18 @@ class SimplifierTests(unittest.TestCase):
             self.assertTrue(simplifier_parity.TEST_FILE.search(path), path)
         for path in ("orders/orders.go", "orders/testing.go", "contest.go", "test.go.txt/x"):
             self.assertFalse(simplifier_parity.TEST_FILE.search(path), path)
+
+
+def matches(rule, command):
+    """A `Bash(...)` rule as Claude Code's permission rules read it: `*` is any text, and a final ` *` also allows
+    the bare command (docs/07)."""
+    import re
+
+    pattern = rule.removeprefix("Bash(").removesuffix(")")
+    regex = "".join(".*" if c == "*" else re.escape(c) for c in pattern)
+    if pattern.endswith(" *"):
+        regex = regex.removesuffix(re.escape(" ") + ".*") + "(?: .*)?"
+    return re.fullmatch(regex, command, re.S) is not None
 
 
 class GoInstall(unittest.TestCase):
@@ -296,17 +414,33 @@ class GoInstall(unittest.TestCase):
         self.assertIn("--ci --profile go", (self.target / GITHUB).read_text())
         self.assertEqual(consumer.check(self.target), (0, [f"PASS    consumer: both channels name {HEAD}; no copy has drifted"]))
 
-    def test_the_go_settings_add_the_go_commands_and_hosts_and_remove_nothing(self):
+    def test_the_go_settings_add_the_go_commands_and_ask_rules_and_remove_nothing(self):
         python = json.loads((ROOT / "templates" / "claude-settings.json").read_text())
         go = json.loads((ROOT / "templates" / "claude-settings-go.json").read_text())
         allow = go["permissions"].pop("allow")
-        for command in ("go build", "go test", "go vet", "gofmt", "go mod download"):
-            self.assertIn(f"Bash({command} *)", allow)
+        self.assertEqual({rule.removesuffix(" *").removeprefix("Bash(").rstrip(")") for rule in allow},
+                         {"go build", "go test", "go vet", "gofmt"})
         self.assertNotIn("allow", python["permissions"])
-        domains = go["sandbox"]["network"]["allowedDomains"]
-        self.assertEqual(domains, python["sandbox"]["network"]["allowedDomains"] + ["proxy.golang.org", "sum.golang.org"])
-        go["sandbox"]["network"]["allowedDomains"] = python["sandbox"]["network"]["allowedDomains"]
+        ask = go["permissions"]["ask"]
+        self.assertEqual(ask[:len(python["permissions"]["ask"])], python["permissions"]["ask"])
+        go["permissions"]["ask"] = python["permissions"]["ask"]
+        # No Go module host on the sandbox's list: the module proxy fetches any host for an unknown module path.
         self.assertEqual(go, python)
+
+    def test_the_go_ask_rules_catch_the_flags_that_run_another_program_and_module_downloads(self):
+        go = json.loads((ROOT / "templates" / "claude-settings-go.json").read_text())["permissions"]
+        for command in ("go test -toolexec=/tmp/x ./...", "go build -toolexec /tmp/x ./...", "go test --toolexec=/tmp/x ./...",
+                        "go test -exec /bin/sh ./...", "go test -exec=/tmp/x ./...", "go vet -vettool=/tmp/v ./...",
+                        "go build -overlay=o.json ./...", "go test -race -count=1 -toolexec x ./...",
+                        "GOFLAGS=-toolexec=/tmp/x go test ./...", "GOFLAGS=-exec=/tmp/x go test ./...",
+                        "go env -w GOFLAGS=-exec=/tmp/x", "export GOFLAGS=-vettool=/tmp/v", "go mod download",
+                        "go mod download example.com/m@v1.0.0"):
+            with self.subTest(command=command):
+                self.assertTrue(any(matches(rule, command) for rule in go["ask"]), command)
+        for command in ("go test ./...", "go test -race -count=1 ./...", "go vet ./...", "go build ./...", "gofmt -l ."):
+            with self.subTest(command=command):
+                self.assertFalse(any(matches(rule, command) for rule in go["ask"]), command)
+                self.assertTrue(any(matches(rule, command) for rule in go["allow"]), command)
 
     def test_a_python_check_of_a_go_consumer_fails(self):
         self.install()
@@ -349,6 +483,25 @@ class GoInstall(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertTrue(any("profile" in line for line in lines), lines)
 
+    def test_a_go_consumer_recorded_for_bitbucket_fails_the_check_without_a_traceback(self):
+        self.install()
+        stamps = json.loads((self.target / "aek.copies.json").read_text())
+        stamps["host"] = "bitbucket"
+        (self.target / "aek.copies.json").write_text(json.dumps(stamps))
+        code, lines = consumer.check(self.target)
+        self.assertEqual(code, 1)
+        self.assertTrue(any("no Bitbucket stub" in line for line in lines), lines)
+
+    def test_a_crlf_or_quoted_profile_line_is_read(self):
+        for line in ("profile: go\r\n", 'profile: "go"\n', "profile: 'go'  # quoted\r\n", "profile:go\n"):
+            with self.subTest(line=line):
+                (self.target / "aek.yaml").write_bytes(f"aek_revision: {'a' * 40}\r\n{line}".encode())
+                self.assertEqual(consumer.manifest_profile(self.target), ("go", None))
+        for line in ('profile: "go\n', "profile: go go\n", "profile:\n", "profile: go\nprofile: go\n"):
+            with self.subTest(line=line):
+                (self.target / "aek.yaml").write_text(line)
+                self.assertIsNotNone(consumer.manifest_profile(self.target)[1], line)
+
     def test_the_manifest_profile_is_python_when_unnamed(self):
         self.assertEqual(consumer.manifest_profile(self.target), ("python", None))
         (self.target / "aek.yaml").write_text("aek_revision: " + "a" * 40 + "\n")
@@ -373,6 +526,33 @@ class ProfileFlag(unittest.TestCase):
                 self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
                 self.assertIn(f"--profile {flag} disagrees with aek.yaml", result.stdout + result.stderr)
                 self.assertNotIn("grade", result.stdout)
+
+    def test_a_consumer_check_profile_that_disagrees_with_aek_yaml_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = pathlib.Path(tmp)
+            consumer.install(target, HEAD, "acme", profile="go")
+            result = self.verify(target, "--consumer-check", "--profile", "python")
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("--profile python disagrees with aek.yaml", result.stdout + result.stderr)
+            self.assertEqual(self.verify(target, "--consumer-check", "--profile", "go").returncode, 0)
+
+    def test_ci_takes_the_profile_from_the_base_branch_and_fails_when_the_pull_request_changes_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = pathlib.Path(tmp)
+
+            def git(*args):
+                subprocess.run(["git", "-C", tmp, "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+                               check=True, capture_output=True)
+            git("init", "-q", "-b", "main")
+            (target / "aek.yaml").write_text("profile: python\nadoption_grade: advisory\n")
+            git("add", "-A")
+            git("commit", "-qm", "base")
+            (target / "aek.yaml").write_text("profile: go\nadoption_grade: advisory\n")
+            git("commit", "-qam", "switch the profile")
+            result = self.verify(target, "--ci", "--profile", "go", "--base-ref", "main~1", "--evidence", str(target / "e.json"))
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("the base branch's aek.yaml names python", result.stdout + result.stderr)
+            self.assertNotIn("grade", result.stdout)
 
     def test_a_simplifier_profile_that_disagrees_with_aek_yaml_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
