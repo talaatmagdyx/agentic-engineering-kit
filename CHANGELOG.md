@@ -2,6 +2,10 @@
 
 The kit has no release yet. Each entry is a completed phase; commit SHAs refer to this repository.
 
+## Unreleased
+
+- `docs/18`: the plugin install for a new machine (add the marketplace at the pinned revision, then install), and the stale-review message. Documentation only; the pinned revision does not need to move.
+
 ## 0.3.0-rc1 — release candidate for the pilot (2026-11-22, tag `v0.3.0-rc1`)
 
 The revision a two-engineer pilot pins (`docs/17`); during the pilot the kit changes only by patch releases for problems the pilot finds. Beta: the stable claim still waits on `docs/RELEASE-GATE.md`. The plugin manifest is 0.8.0. New: `docs/18-pilot-quickstart.md`, one page for a pilot engineer, with the cost seen in the simulated team. What follows is every change since 0.2.0, newest first, by the branch it came on.
