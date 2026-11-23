@@ -10,9 +10,9 @@ Written by the owner, in an editor. An agent writes no entry here.
 
 | Decision | Token | By | At | Evidence |
 |---|---|---|---|---|
-| Design approval of ADR-016 and this phase | `design_approved` | founder (recorded by Claude from the founder's chat answer: "Approve all five") | 2026-11-23 | ADR-016 and this file at commit `9952dd8` |
-| Security exception for a High-risk change on an advisory repository (`docs/07`) | `risk_accepted` | founder (recorded by Claude from the founder's chat answer: "accept both and make sure you create new branch in kit not merge direct") | 2026-11-23 | Risk: new gate definitions, CI and settings templates. Scope: the files below. Expiry: when this phase closes. Mitigating control: R3 review, Python tests unchanged |
-| Scope amendment 1 (below) | `design_approved` | founder (recorded by Claude from the founder's chat answer: "Approve amendment (Recommended)") | 2026-11-23 | Amendment 1 in this file, as put to the owner before implementation started |
+| Design approval of ADR-016 and this phase | `design_approved` | founder (recorded by the agent from the founder's chat answer: "Approve all five") | 2026-11-23 | ADR-016 and this file at commit `9952dd8` |
+| Security exception for a High-risk change on an advisory repository (`docs/07`) | `risk_accepted` | founder (recorded by the agent from the founder's chat answer: "accept both and make sure you create new branch in kit not merge direct") | 2026-11-23 | Risk: new gate definitions, CI and settings templates. Scope: the files below. Expiry: when this phase closes. Mitigating control: R3 review, Python tests unchanged |
+| Scope amendment 1 (below) | `design_approved` | founder (recorded by the agent from the founder's chat answer: "Approve amendment (Recommended)") | 2026-11-23 | Amendment 1 in this file, as put to the owner before implementation started |
 
 ## Entry gate and dependencies
 
