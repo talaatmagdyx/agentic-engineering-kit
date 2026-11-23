@@ -1,6 +1,6 @@
 # ADR-016: A Go language profile
 
-- **Status:** proposed 2026-11-23. Takes effect when the owner approves it in `docs/phase-13/PHASE.md`.
+- **Status:** accepted 2026-11-23 by the owner (`docs/phase-13/PHASE.md`, owner decisions).
 - **Date / owner / approver:** 2026-11-23 / project owner / project owner.
 - **Context and hard constraints:**
   - The first Go consumer (LoopNook, a Go 1.26 command-line tool) cannot use the kit's gates: `verify.py --profile` accepts only `python`, and `--install` writes a Python CI stub and Python tool permissions.

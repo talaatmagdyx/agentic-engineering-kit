@@ -1,6 +1,6 @@
 # Phase 13 — A Go language profile
 
-- **Status:** proposed 2026-11-23. No code is written until the owner records both decisions below.
+- **Status:** approved 2026-11-23 (both decisions below). Work happens on the branch `go-profile` and reaches `main` only through a pull request the owner merges (owner, 2026-11-23: "make sure you create new branch in kit not merge direct").
 - **Requested by:** the owner, 2026-11-23: "add any thing in kit for any thing related to go to can use kit", so that LoopNook (Go) can adopt the kit.
 - **Note on the pilot:** the pilot is pinned at `v0.3.0-rc1`, and the kickoff note limits kit changes to patch fixes during the pilot. This phase is a feature. It lands on `main` only; a pinned consumer is unaffected (ADR-016, constraints).
 
@@ -10,8 +10,8 @@ Written by the owner, in an editor. An agent writes no entry here.
 
 | Decision | Token | By | At | Evidence |
 |---|---|---|---|---|
-| Design approval of ADR-016 and this phase | `design_approved` | | | ADR-016 and this file at commit `<sha>` |
-| Security exception for a High-risk change on an advisory repository (`docs/07`) | `risk_accepted` | | | Risk: new gate definitions, CI and settings templates. Scope: the files below. Expiry: when this phase closes. Mitigating control: R3 review, Python tests unchanged |
+| Design approval of ADR-016 and this phase | `design_approved` | founder (recorded by Claude from the founder's chat answer: "Approve all five") | 2026-11-23 | ADR-016 and this file at commit `9952dd8` |
+| Security exception for a High-risk change on an advisory repository (`docs/07`) | `risk_accepted` | founder (recorded by Claude from the founder's chat answer: "accept both and make sure you create new branch in kit not merge direct") | 2026-11-23 | Risk: new gate definitions, CI and settings templates. Scope: the files below. Expiry: when this phase closes. Mitigating control: R3 review, Python tests unchanged |
 
 ## Entry gate and dependencies
 
