@@ -334,9 +334,12 @@ class GoInstall(unittest.TestCase):
         self.assertEqual({p.name: p.read_bytes() for p in self.target.rglob("*") if p.is_file()}, before)
 
     def test_a_reinstall_keeps_the_go_profile_without_the_flag(self):
-        self.install()
+        self.assertEqual(self.install()[0], 0)
         code, lines = consumer.install(self.target, HEAD, "acme")
         self.assertEqual(code, 0, lines)
+        self.assertRegex((self.target / "aek.yaml").read_text(), r"(?m)^profile: go$")
+        stamps = json.loads((self.target / "aek.copies.json").read_text())["copies"]
+        self.assertEqual(stamps[SETTINGS]["template"], "templates/claude-settings-go.json")
         self.assertEqual(consumer.check(self.target)[0], 0)
 
     def test_an_unknown_profile_in_aek_yaml_fails_the_check(self):

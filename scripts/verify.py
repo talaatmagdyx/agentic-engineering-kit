@@ -1,11 +1,11 @@
 """Deterministic checks for the kit repository.
 
 Usage: uv run python -P scripts/verify.py [--root PATH]
-       uv run python -P scripts/verify.py --profile python --target DIR --evidence FILE
+       uv run python -P scripts/verify.py --profile python|go --target DIR --evidence FILE
        uv run python -P scripts/verify.py --simplifier-parity TASK_BASE --target DIR --evidence FILE
        uv run python -P scripts/verify.py --risk-floor BASE HEAD [--task ID] | --grade-check --base-ref REF
-       uv run python -P scripts/verify.py --ci --profile python --base-ref REF --target DIR --evidence FILE
-       uv run python -P scripts/verify.py --preflight
+       uv run python -P scripts/verify.py --ci --profile python|go --base-ref REF --target DIR --evidence FILE
+       uv run python -P scripts/verify.py --preflight [--profile go]
 
 Exit code 0 when every check passes, 1 when any check fails. A check that cannot run
 (for example a missing tool) fails; it is never reported as passing.
@@ -182,7 +182,7 @@ def check_grade(root, _files):
 # ponytail: allowlist per folder; widen it when a new script or test helper is added.
 IMPORT_PATH_ALLOWLIST = {
     "tests": (re.compile(r"test_\w+\.py"), {"fixtures", "__pycache__"}),
-    "scripts": (re.compile(r"(verify|python_profile|simplifier_parity|review|ci_checks|consumer)\.py"), {"__pycache__"}),
+    "scripts": (re.compile(r"(verify|python_profile|go_profile|simplifier_parity|review|ci_checks|consumer)\.py"), {"__pycache__"}),
 }
 
 
@@ -506,7 +506,7 @@ def run(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Deterministic checks for the kit repository.")
     parser.add_argument("--root", type=pathlib.Path, default=pathlib.Path(__file__).resolve().parent.parent)
-    parser.add_argument("--profile", choices=["python"], help="run a language profile's gates instead of the repository checks")
+    parser.add_argument("--profile", choices=["python", "go"], help="run a language profile's gates instead of the repository checks")
     parser.add_argument("--target", type=pathlib.Path, help="with --profile: the folder the gates run on")
     parser.add_argument("--evidence", type=pathlib.Path, help="with --profile: where to write the evidence file")
     parser.add_argument("--tools-project", type=pathlib.Path, help="with --profile: the uv project whose lock pins the tools")
@@ -535,10 +535,28 @@ if __name__ == "__main__":
     parser.add_argument("--preflight", action="store_true",
                         help="report whether the profile's PATH tools are the pinned versions; installs nothing")
     args = parser.parse_args()
-    if args.preflight:
+
+    def profile_module(name):
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+        if name == "go":
+            import go_profile  # pyright: ignore[reportMissingImports]
+            return go_profile
         import python_profile  # pyright: ignore[reportMissingImports]
-        code, lines = python_profile.preflight()
+        return python_profile
+
+    def installed_profile(repo, flag):
+        """The profile aek.yaml names for `repo` (python when it names none); exits when `flag` disagrees (ADR-016)."""
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+        import consumer  # pyright: ignore[reportMissingImports]
+        declared, problem = consumer.manifest_profile(repo)
+        if problem:
+            sys.exit(f"FAIL    profile: {problem}")
+        if flag and flag != declared:
+            sys.exit(f"FAIL    profile: --profile {flag} disagrees with aek.yaml, which names {declared}")
+        return declared
+
+    if args.preflight:
+        code, lines = profile_module(args.profile).preflight()
         print("\n".join(lines))
         sys.exit(code)
     if args.install or args.consumer_check or args.uninstall:
@@ -548,7 +566,7 @@ if __name__ == "__main__":
         import consumer  # pyright: ignore[reportMissingImports]
         target = args.target.resolve()
         if args.install:
-            code, lines = consumer.install(target, args.install, args.owner, host=args.host)
+            code, lines = consumer.install(target, args.install, args.owner, host=args.host, profile=args.profile)
         else:
             code, lines = consumer.check(target) if args.consumer_check else consumer.uninstall(target)
         print("\n".join(lines))
@@ -556,9 +574,11 @@ if __name__ == "__main__":
     if args.ci:
         if not (args.profile and args.base_ref and args.target and args.evidence):
             parser.error("--ci needs --profile, --base-ref, --target and --evidence")
+        profile = installed_profile(args.target.resolve(), args.profile)
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
         import ci_checks  # pyright: ignore[reportMissingImports]
-        sys.exit(ci_checks.run_ci(args.target.resolve(), args.base_ref, args.evidence, (args.tools_project or ci_checks.KIT).resolve()))
+        sys.exit(ci_checks.run_ci(args.target.resolve(), args.base_ref, args.evidence, (args.tools_project or ci_checks.KIT).resolve(),
+                                  profile))
     if args.task_metrics:
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
         import ci_checks  # pyright: ignore[reportMissingImports]
@@ -595,14 +615,15 @@ if __name__ == "__main__":
     if args.simplifier_parity:
         if not args.target or not args.evidence:
             parser.error("--simplifier-parity needs --target and --evidence")
+        top = subprocess.run(["git", "-C", str(args.target), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+        profile = installed_profile(pathlib.Path(top.stdout.strip()) if top.returncode == 0 else args.target.resolve(), args.profile)
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
         import simplifier_parity  # pyright: ignore[reportMissingImports]
         sys.exit(simplifier_parity.run(args.target, args.simplifier_parity, args.evidence,
-                                       args.tools_project or simplifier_parity.profile.KIT))
+                                       args.tools_project or simplifier_parity.profile.KIT, profile))
     if args.profile:
         if not args.target or not args.evidence:
             parser.error("--profile needs --target and --evidence")
-        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-        import python_profile  # pyright: ignore[reportMissingImports]
-        sys.exit(python_profile.run(args.target, args.evidence, args.tools_project or python_profile.KIT, args.task))
+        module = profile_module(args.profile)
+        sys.exit(module.run(args.target, args.evidence, args.tools_project or module.KIT, args.task))
     sys.exit(run(args.root.resolve()))

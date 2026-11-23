@@ -24,7 +24,9 @@ paths = ["ruff.toml", "*/ruff.toml", ".ruff.toml", "*/.ruff.toml", "pyrightconfi
          "typings/*", "*/typings/*", ".basedpyright/*", "*/.basedpyright/*", "conftest.py", "*/conftest.py",
          "pytest.ini", "*/pytest.ini", ".pytest.ini", "*/.pytest.ini", "pytest.toml", "*/pytest.toml",
          ".pytest.toml", "*/.pytest.toml", "setup.cfg", "*/setup.cfg", "tox.ini", "*/tox.ini",
-         "third-party.lock.toml"]
+         "third-party.lock.toml",
+         # The Go profile's (ADR-016).
+         "go.mod", "*/go.mod", "go.sum", "*/go.sum", ".golangci.yml", "*/.golangci.yml", ".golangci.yaml", "*/.golangci.yaml"]
 
 [[floor]]
 class = "high"

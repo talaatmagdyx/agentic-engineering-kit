@@ -379,13 +379,17 @@ def task_metrics(repo):
     return rows
 
 
-def run_ci(repo, base_ref, evidence, tools_project):
+def run_ci(repo, base_ref, evidence, tools_project, profile="python"):
     """The one sequence every CI host runs on a pull request (docs/08, docs/09), stopping at the first failure:
     the grade and the risk floor against the base branch, the task's design approval and review ledgers
-    when the change is more than documentation, a record behind each measured claim, the consumer's channels and copies, then the Python profile.
+    when the change is more than documentation, a record behind each measured claim, the consumer's channels and copies, then the
+    language profile (`python`, or `go` for a Go consumer, ADR-016).
     The profile runs the pull request's tests, which can alter anything after them, so it is last."""
     import consumer  # pyright: ignore[reportMissingImports]
-    import python_profile  # pyright: ignore[reportMissingImports]
+    if profile == "go":
+        import go_profile as language  # pyright: ignore[reportMissingImports]
+    else:
+        import python_profile as language  # pyright: ignore[reportMissingImports]
 
     code, line = check_grade(repo, base_ref)
     print(line)
@@ -414,4 +418,4 @@ def run_ci(repo, base_ref, evidence, tools_project):
     # The profile runs the pull request's tests: no token the earlier steps used stays in their environment.
     for name in ("GH_TOKEN", "GITHUB_TOKEN", "AEK_KIT_TOKEN"):
         os.environ.pop(name, None)
-    return python_profile.run(repo, evidence, tools_project, task)
+    return language.run(repo, evidence, tools_project, task)

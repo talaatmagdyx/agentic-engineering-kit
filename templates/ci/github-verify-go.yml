@@ -1,0 +1,108 @@
+# AEK consumer CI for GitHub, Go profile (ADR-016; docs/08, docs/09). `verify.py --install REV --profile go`
+# copies it to .github/workflows/aek-verify.yml. It is the Python profile's stub (templates/ci/github-verify.yml)
+# with one step added, the Go toolchain at the version the pull request's go.mod names, and `--profile go`;
+# tests/test_ci_templates.py fails when the two differ in anything else.
+#
+# The kit revision and the adoption grade are read from the BASE branch's aek.yaml, never from the pull
+# request, and the kit is checked out at that revision into .aek-kit: the kit's scripts, schemas, Semgrep
+# rules and risk-floor map never come from the pull request. Everything else does, and only required code
+# owner review (docs/09) keeps it honest: this workflow file, the consumer's own tool configuration
+# (go.mod, go.sum), its tests, docs/tasks/CURRENT, each TASK.md's
+# declared class and the review ledgers. The Go profile runs the pull request's tests, which can alter
+# anything later in the job, so it runs last. A first-adoption pull request has no aek.yaml on its base and
+# fails here: it needs human review like any policy change.
+#
+# First run on a consumer repository on 2026-11-21 (docs/hardening/consumer-ci-run-1.md, B10-1).
+#
+# `verify.py --ci` exists from kit 0.2.0. A pull request that upgrades from an older revision runs this file
+# against the old kit, which has no `--ci`, so that one pull request fails here and needs human review, like
+# a first adoption.
+#
+# Replace KIT_OWNER. A private kit needs AEK_KIT_TOKEN: a repository secret holding a read-only token for the
+# kit repository alone; without it the workflow's own token is used, which reads a public kit. Secrets are not
+# used anywhere else. A branch in this repository can edit this file and print the secret, so the token must
+# read the kit and nothing more; pull requests from forks get no secret, so with a private kit they fail here. Pinned to the same action SHAs as the kit's own CI.
+name: aek-verify
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aek-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Kit revision from the base branch
+        id: base
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          manifest="$(git show "refs/remotes/origin/$BASE_REF:aek.yaml")" || { echo "no aek.yaml on $BASE_REF: first adoption needs human review" >&2; exit 1; }
+          revision="$(printf '%s\n' "$manifest" | sed -n 's/^aek_revision:[[:space:]]*"\{0,1\}\([0-9a-f]\{40\}\).*/\1/p')"
+          [ -n "$revision" ] || { echo "aek.yaml on $BASE_REF has no aek_revision" >&2; exit 1; }
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: KIT_OWNER/agentic-engineering-kit
+          ref: ${{ steps.base.outputs.revision }}
+          path: .aek-kit
+          token: ${{ secrets.AEK_KIT_TOKEN || github.token }}
+          fetch-depth: 0  # the consumer check renders the templates at the pull request's revision too
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.8"
+          enable-cache: false
+
+      # The Go version comes from the pull request's go.mod (its toolchain line when there is one), so the
+      # toolchain is code-owner reviewed like the rest of go.mod; the gates run it with GOTOOLCHAIN=local.
+      # No cache: a cache another branch wrote could hand this job a poisoned build or module cache.
+      - uses: actions/setup-go@SETUP_GO_FULL_40_CHARACTER_SHA # vX.Y.Z: to be pinned, see docs/phase-13/PHASE.md
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Kit tools (locked)
+        run: uv sync --locked --project .aek-kit
+
+      - name: Gitleaks 8.30.1 and OSV-Scanner 2.7.0 (checksum verified)
+        run: |
+          mkdir "$RUNNER_TEMP/profile-tools"
+          curl -fsSLo "$RUNNER_TEMP/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check --strict -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/profile-tools" gitleaks
+          curl -fsSLo "$RUNNER_TEMP/profile-tools/osv-scanner" https://github.com/google/osv-scanner/releases/download/v2.7.0/osv-scanner_linux_amd64
+          echo "160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b  $RUNNER_TEMP/profile-tools/osv-scanner" | sha256sum --check --strict -
+          chmod +x "$RUNNER_TEMP/profile-tools/osv-scanner"
+          echo "$RUNNER_TEMP/profile-tools" >> "$GITHUB_PATH"
+
+      # The base branch is named as refs/remotes/origin/..., which a tag or branch called origin/<name> cannot
+      # stand in for. GH_TOKEN is for the grade check; verify.py takes it out of the environment the pull request's tests get.
+      # The kit checkout is inside the workspace because the checkout action requires it; the kit declares
+      # itself a uv workspace root (from 0.2.0), so the pull request's own pyproject.toml cannot adopt it.
+      # One command runs every check, the same one the Bitbucket template calls: the grade and the risk floor
+      # against the base branch, the review ledgers, the channels and copied files, then the Go profile.
+      - name: Pull-request checks (the profile runs the pull request's tests, so it is last)
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          AEK_BRANCH: ${{ github.base_ref }}
+          AEK_CHECK: verify  # this job's name, which the enforced grade requires as a status check
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          uv run --locked --project .aek-kit python -P .aek-kit/scripts/verify.py --ci --profile go \
+            --base-ref "refs/remotes/origin/$BASE_REF" --target . --tools-project .aek-kit --evidence "$RUNNER_TEMP/evidence.json" || { cat "$RUNNER_TEMP/evidence.json" 2>/dev/null; exit 1; }
+          cat "$RUNNER_TEMP/evidence.json"
