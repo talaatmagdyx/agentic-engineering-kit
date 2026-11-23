@@ -389,5 +389,172 @@ class ProjectDependencies(unittest.TestCase):
         self.assertNotIn("project sync", [name for name, _ in self.names("[]", "")])
 
 
+def finding(severity):
+    return {"finding_id": f"F-{severity}", "severity": severity, "category": "evidence", "file": "app.py", "line": 1,
+            "assertion": "a", "reproduction": "r", "confidence": "high"}
+
+
+class LightLane(unittest.TestCase):
+    """ADR-017: a small change may declare `- Lane: light`; only an open high or blocker finding then blocks."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = pathlib.Path(self.tmp.name).resolve()
+        git(self.repo, "init", "-q", "-b", "main")
+        self.base = commit(self.repo, {"app.py": "x = 1\n", "b.py": "b = 1\n", "c.py": "c = 1\n", "d.py": "d = 1\n",
+                                       "docs/tasks/README.md": "# tasks\n"})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_task(self, files, severities=(), verdict="request_changes", lane=True, ledger=True, risk="medium"):
+        """Open T-9 (light or not), change `files`, review with findings of `severities`: (problems, printed)."""
+        git(self.repo, "checkout", "-q", "-b", "T-9-work")
+        opened = dossier("T-9", "implementing", risk)
+        if lane:
+            opened["docs/tasks/T-9/TASK.md"] += "- Lane: light\n"
+        commit(self.repo, opened)
+        head = commit(self.repo, files)
+        if ledger:
+            written = review.ledger({"verdict": verdict, "findings": [finding(s) for s in severities]},
+                                    self.base, head, "R2", 1, "reviewer", "T-9")
+            commit(self.repo, {"docs/tasks/T-9/FINDINGS-R2-1.json": json.dumps(written)})
+        with mock.patch("builtins.print") as printed:
+            problems = ci_checks.task_problems(self.repo, "T-9", "main")
+        return problems, "\n".join(str(call.args[0]) for call in printed.call_args_list if call.args)
+
+    def test_1_medium_and_low_findings_do_not_block_and_are_named(self):
+        problems, printed = self.run_task({"app.py": "x = 2\n"}, ("medium", "low"))
+        self.assertEqual(problems, [])
+        self.assertIn("NOTE", printed)
+        self.assertIn("F-medium", printed)
+        self.assertIn("F-low", printed)
+
+    def test_2_a_high_or_blocker_finding_blocks(self):
+        problems, _ = self.run_task({"app.py": "x = 2\n"}, ("medium", "high"))
+        self.assertTrue(any("F-high" in p for p in problems), problems)
+        git(self.repo, "checkout", "-q", "main")
+        git(self.repo, "branch", "-q", "-D", "T-9-work")
+        problems, _ = self.run_task({"app.py": "x = 2\n"}, ("blocker",))
+        self.assertTrue(any("F-blocker" in p for p in problems), problems)
+
+    def test_3_no_ledger_fails(self):
+        problems, _ = self.run_task({"app.py": "x = 2\n"}, ledger=False)
+        self.assertIn("no review ledger", problems[0])
+
+    def test_4_over_the_line_or_file_limit_fails_with_the_reason(self):
+        problems, _ = self.run_task({"app.py": "".join(f"x{n} = {n}\n" for n in range(26))}, ("low",))
+        self.assertTrue(any("light" in p and "lines" in p for p in problems), problems)
+        git(self.repo, "checkout", "-q", "main")
+        git(self.repo, "branch", "-q", "-D", "T-9-work")
+        problems, _ = self.run_task({"app.py": "x = 2\n", "b.py": "b = 2\n", "c.py": "c = 2\n", "d.py": "d = 2\n"}, ("low",))
+        self.assertTrue(any("light" in p and "files" in p for p in problems), problems)
+
+    def test_5_a_high_path_or_a_high_task_cannot_be_light(self):
+        problems, _ = self.run_task({"AGENTS.md": "# rules\n"}, ("low",), risk="high")
+        self.assertTrue(any("light" in p and "AGENTS.md" in p for p in problems), problems)
+        git(self.repo, "checkout", "-q", "main")
+        git(self.repo, "branch", "-q", "-D", "T-9-work")
+        problems, _ = self.run_task({"app.py": "x = 2\n"}, ("low",), risk="high")
+        self.assertTrue(any("light" in p and "high" in p for p in problems), problems)
+
+    def test_6_tests_documentation_and_the_task_folder_are_not_counted(self):
+        big, tests = "".join(f"assert {n}\n" for n in range(500)), "".join(f"assert {n}\n" for n in range(60))
+        problems, _ = self.run_task({"app.py": "x = 2\n", "tests/test_app.py": tests, "pkg/test_more.py": tests,
+                                     "docs/guide.md": big, "docs/tasks/T-9/DESIGN.md": big, "pkg/util_test.go": tests}, ("medium",))
+        self.assertEqual(problems, [])
+
+    def test_7_without_the_line_a_round_that_requests_changes_blocks_as_before(self):
+        problems, _ = self.run_task({"app.py": "x = 2\n"}, ("medium",), lane=False)
+        self.assertIn("requests changes", problems[0])
+
+    def test_8_a_stale_ledger_still_fails(self):
+        self.run_task({"app.py": "x = 2\n"}, ("low",))
+        commit(self.repo, {"app.py": "x = 3\n"})
+        with mock.patch("builtins.print"):
+            self.assertIn("is not a ledger CI can accept", ci_checks.task_problems(self.repo, "T-9", "main")[0])
+
+    def again(self):
+        git(self.repo, "checkout", "-q", "main")
+        git(self.repo, "branch", "-q", "-D", "T-9-work")
+
+    def test_a_file_name_git_would_read_as_a_pathspec_does_not_hide_lines(self):
+        big = "".join(f"x{n} = {n}\n" for n in range(500))
+        for odd in (":!big.py", ":(x)y.py"):
+            problems, _ = self.run_task({"big.py": big, odd: "y = 1\n"}, ("low",))
+            self.assertTrue(any("this changes 501 lines" in p for p in problems), (odd, problems))
+            self.again()
+
+    def test_code_cannot_hide_as_a_test_as_a_task_file_or_as_text(self):
+        big = "".join(f"x{n} = {n}\n" for n in range(300))
+        for hidden, reason in (("docs/tasks/T-9/pkg/impl.py", "changed lines"), ("src/test_billing.py", "added test lines"),
+                               ("src/tests/handler.py", "added test lines"), ("requirements.txt", "changed lines")):
+            problems, _ = self.run_task({"app.py": "x = 2\n", hidden: big}, ("low",))
+            self.assertTrue(any("light" in p and reason in p for p in problems), (hidden, problems))
+            self.again()
+
+    def test_removing_tests_counts_as_changed_lines(self):
+        commit(self.repo, {"tests/test_old.py": "".join(f"assert {n}\n" for n in range(40))})
+        git(self.repo, "checkout", "-q", "-b", "T-9-work")
+        opened = dossier("T-9", "implementing")
+        opened["docs/tasks/T-9/TASK.md"] += "- Lane: light\n"
+        commit(self.repo, opened)
+        git(self.repo, "rm", "-q", "tests/test_old.py")
+        git(self.repo, *IDENT, "commit", "-qm", "drop tests")
+        with mock.patch("builtins.print"):
+            problems = ci_checks.task_problems(self.repo, "T-9", "main")
+        self.assertTrue(any("this changes 40 lines" in p for p in problems), problems)
+
+    def test_a_high_finding_blocks_whatever_disposition_the_ledger_now_gives_it(self):
+        for disposition in ("disputed", "deferred", "risk_accepted", "fixed"):
+            self.run_task({"app.py": "x = 2\n"}, ("high",))
+            ledger = self.repo / "docs/tasks/T-9/FINDINGS-R2-1.json"
+            written = json.loads(ledger.read_text())
+            written["findings"][0].update(disposition=disposition, risk_acceptance="the author says so", fix_sha="0" * 40)
+            commit(self.repo, {"docs/tasks/T-9/FINDINGS-R2-1.json": json.dumps(written)})
+            with mock.patch("builtins.print"):
+                problems = ci_checks.task_problems(self.repo, "T-9", "main")
+            self.assertTrue(any("F-high" in p for p in problems), (disposition, problems))
+            self.again()
+
+    def test_a_round_that_requests_changes_and_names_nothing_blocks(self):
+        problems, _ = self.run_task({"app.py": "x = 2\n"}, ())
+        self.assertTrue(any("without naming a finding" in p for p in problems), problems)
+
+    def test_a_ledger_for_another_commit_still_fails(self):
+        self.run_task({"app.py": "x = 2\n"}, ("low",))
+        ledger = self.repo / "docs/tasks/T-9/FINDINGS-R2-1.json"
+        written = json.loads(ledger.read_text())
+        written["reviewed_sha"] = self.base
+        commit(self.repo, {"docs/tasks/T-9/FINDINGS-R2-1.json": json.dumps(written)})
+        with mock.patch("builtins.print"):
+            self.assertIn("is not a ledger CI can accept", ci_checks.task_problems(self.repo, "T-9", "main")[0])
+
+    def test_round_three_without_approval_still_needs_an_escalation(self):
+        self.run_task({"app.py": "x = 2\n"}, ("low",))
+        ledger = self.repo / "docs/tasks/T-9/FINDINGS-R2-1.json"
+        written = {**json.loads(ledger.read_text()), "round": 3}
+        commit(self.repo, {"docs/tasks/T-9/FINDINGS-R2-1.json": json.dumps(written)})
+        with mock.patch("builtins.print"):
+            self.assertIn("is not a ledger CI can accept", ci_checks.task_problems(self.repo, "T-9", "main")[0])
+
+    def test_an_approving_round_on_a_light_task_passes_and_the_metrics_name_the_lane(self):
+        problems, _ = self.run_task({"app.py": "x = 2\n"}, ("low",), verdict="approve")
+        self.assertEqual(problems, [])
+        self.assertEqual([row["lane"] for row in ci_checks.task_metrics(self.repo)], ["light"])
+
+    def test_a_binary_file_is_over_the_limit(self):
+        git(self.repo, "checkout", "-q", "-b", "T-9-work")
+        opened = dossier("T-9", "implementing")
+        opened["docs/tasks/T-9/TASK.md"] += "- Lane: light\n"
+        commit(self.repo, opened)
+        (self.repo / "blob.bin").write_bytes(bytes(range(256)) * 4)
+        git(self.repo, "add", "-A")
+        git(self.repo, *IDENT, "commit", "-qm", "binary")
+        with mock.patch("builtins.print"):
+            problems = ci_checks.task_problems(self.repo, "T-9", "main")
+        self.assertTrue(any("light" in p and "binary" in p for p in problems), problems)
+
+
 if __name__ == "__main__":
     unittest.main()

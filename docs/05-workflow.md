@@ -6,6 +6,8 @@
 
 Alternate paths: `blocked`, `changes_requested`, `escalated`, `cancelled`. Only humans/approved external policies can authorize `design_approved`, `risk_accepted`, `push_approved`, `merge_approved`, `release_approved`. An agent's statement is not an approval token.
 
+A small change may declare `- Lane: light` in `TASK.md` (ADR-017). The states and approvals are the same; only the review rule in CI differs (`docs/08`).
+
 | Approval | Authorises | Given by |
 |---|---|---|
 | `design_approved` | Start of implementation | Human design owner |

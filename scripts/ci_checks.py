@@ -24,6 +24,8 @@ GRADE = re.compile(r"^adoption_grade:\s*(\S+)\s*(?:#.*)?$", re.M)
 REVISION = re.compile(r"^aek_revision:\s*\"?([0-9a-f]{40})\"?\s*(?:#.*)?$", re.M)
 # The class must end the line, so the unfilled template line `low | medium | high | critical` declares nothing.
 DECLARED = re.compile(r"^- Risk:\s*(low|medium|high|critical)\s*$", re.M | re.I)
+LANE = re.compile(r"^- Lane:\s*light\s*$", re.M | re.I)
+SERIOUS = ("blocker", "high")  # the severities that block a light task (ADR-017)
 DOSSIER = re.compile(r"^docs/tasks/([^/]+)/")
 DONE = ("merged", "released", "cancelled")
 # A measured claim: a number and a comparison (docs/hardening/claim-gate.md). Words alone are not matched, and
@@ -102,6 +104,66 @@ def risk_floor(paths, rules):
 def declared_class(repo, rev, task_id):
     found = DECLARED.search(git(repo, "cat-file", "blob", f"{rev}:docs/tasks/{task_id}/TASK.md") or "")
     return found[1].lower() if found else None
+
+
+def light_limits(kit=KIT):
+    return tomllib.loads((kit / "profiles" / "risk-floor.toml").read_text())["light"]
+
+
+def is_light(repo, rev, task_id):
+    return bool(LANE.search(git(repo, "cat-file", "blob", f"{rev}:docs/tasks/{task_id}/TASK.md") or ""))
+
+
+def light_problems(repo, base, head, task_id, rules=None, limits=None):
+    """Why this pull request may not use the light lane (ADR-017 §2); empty when it may. Everything is
+    computed from the diff against the merge base: nobody decides that a change is small."""
+    rules, limits = rules or floor_rules(), limits or light_limits()
+    names = changed_paths(repo, base, head)
+    if names is None:
+        return [f"the light lane cannot be checked: {base}..{head} is not a range of commits"]
+    problems = []
+    floor, reasons = risk_floor(names, rules)
+    if CLASSES.index(floor) > CLASSES.index("medium"):
+        problems.append(f"the light lane is for changes with a risk floor of medium or lower; this one is {floor} "
+                        f"({'; '.join(reasons[:3])})")
+    declared = declared_class(repo, head, task_id)
+    if declared and CLASSES.index(declared) > CLASSES.index("medium"):
+        problems.append(f"the light lane is not for a task that declares {declared}")
+    # Counted here, from one numstat of the whole range: a changed file's name is never handed back to git
+    # as a pathspec (`:!big.py` would exclude big.py, `:(x)` would fail the command), and a failed command
+    # is a problem, not zero lines.
+    start = (git(repo, "merge-base", base, head) or "").strip() or base
+    stat = git(repo, "diff", "--numstat", "-z", "--no-renames", "--no-textconv", "--no-ext-diff", start, head)
+    if stat is None:
+        return [f"the light lane cannot be checked: the changes in {base}..{head} could not be measured"]
+    matches = lambda name, patterns: any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)  # noqa: E731
+    lines, test_added, files, binary = 0, 0, [], []
+    for record in stat.split("\0"):
+        added, _, rest = record.partition("\t")
+        deleted, _, name = rest.partition("\t")
+        if not name or matches(name, limits["documentation"]):
+            continue
+        if added == "-":
+            binary.append(name)
+        elif matches(name, limits["tests"]):
+            # A new test line is free up to its own cap, so the lane never discourages a test; a removed
+            # one is a changed line like any other, and a file only named like a test cannot hide much.
+            test_added += int(added)
+            lines += int(deleted)
+        else:
+            lines += int(added) + int(deleted)
+            files.append(name)
+    if binary:
+        problems.append(f"the light lane cannot measure a binary file: {', '.join(binary[:3])}")
+    if lines > limits["max_lines"]:
+        problems.append(f"the light lane allows {limits['max_lines']} changed lines (documentation and added test lines "
+                        f"not counted); this changes {lines} lines")
+    if len(files) > limits["max_files"]:
+        problems.append(f"the light lane allows {limits['max_files']} changed files outside tests and documentation; "
+                        f"this changes {len(files)} files")
+    if test_added > limits["max_test_lines"]:
+        problems.append(f"the light lane allows {limits['max_test_lines']} added test lines; this adds {test_added} test lines")
+    return [f"{problem}: remove `- Lane: light` from TASK.md" for problem in problems]
 
 
 def check_risk(repo, base, head, task_id=None, rules=None, report_only=False):
@@ -291,7 +353,8 @@ def task_problems(repo, task, base_ref):
     broken = gate.problems(state, task)
     if broken:
         return [f"docs/tasks/{task}/STATE.json: {problem}" for problem in broken]
-    problems = []
+    problems = light_problems(repo, base_ref, "HEAD", task) if is_light(repo, "HEAD", task) else []
+    light = is_light(repo, "HEAD", task) and not problems
     # The same rule as the design gate: approved and not yet merged or cancelled. A finished task's old
     # approval does not cover new work on a branch named after it.
     if not any(step["to"] == "design_approved" for step in state["history"]):
@@ -338,7 +401,23 @@ def task_problems(repo, task, base_ref):
     elif rounds and not unreadable:
         latest = max(rounds, key=lambda written: written["round"])
         if latest["verdict"] != "approve" and "escalation" not in latest:
-            problems.append(f"review round {latest['round']} requests changes: fix the findings and review again")
+            # ADR-017: on a light task a round that requests changes blocks only when it names a blocker or
+            # high finding, or names nothing. The finding's disposition is not read: a ledger may change
+            # after its review, so "fixed" or "disputed" is the author's word, and a real fix changes code,
+            # which makes this ledger stale and brings a new round. A task that claims the lane without
+            # fitting it is judged as any other.
+            serious = [f["finding_id"] for f in latest["findings"] if f["severity"] in SERIOUS]
+            if not light:
+                problems.append(f"review round {latest['round']} requests changes: fix the findings and review again")
+            elif serious:
+                problems.append(f"review round {latest['round']} has blocker or high findings, which block a light task "
+                                f"too: {', '.join(serious)}; fix them and review again")
+            elif not latest["findings"]:
+                problems.append(f"review round {latest['round']} requests changes without naming a finding: review again")
+            else:
+                for f in latest["findings"]:
+                    print(f"NOTE    task {task}: light lane, {f['severity']} finding {f['finding_id']} "
+                          f"({f['file']}): {f['assertion'][:120]}")
         # R1 is a subagent of the author's own session; from medium up the review is a separate process
         # (R2). R3's human half is the approval on the pull request, which no ledger can show (docs/08).
         declared = declared_class(repo, "HEAD", task) or "medium"
@@ -372,6 +451,7 @@ def task_metrics(repo):
         steps = [step.get("to") for step in history if isinstance(step, dict)]
         rows.append({"task": dossier.name, "state": state.get("state"),
                      "risk": (DECLARED.search((dossier / "TASK.md").read_text(errors="replace")) or [None, None])[1] if (dossier / "TASK.md").is_file() else None,
+                     "lane": "light" if (dossier / "TASK.md").is_file() and LANE.search((dossier / "TASK.md").read_text(errors="replace")) else None,
                      "days": days, "review_rounds": rounds, "findings": len(findings),
                      "findings_open": sum(1 for f in findings if isinstance(f, dict) and f.get("disposition") == "open"),
                      "blocked": steps.count("blocked"), "changes_requested": steps.count("changes_requested"),
