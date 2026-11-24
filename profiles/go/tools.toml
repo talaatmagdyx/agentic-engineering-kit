@@ -1,7 +1,7 @@
 # The external binaries the Go profile runs from PATH besides the Go toolchain, and the one version of each
 # it accepts (ADR-016). The same pins as profiles/python/tools.toml: tests/test_ci_templates.py fails when the
-# two files disagree. The Go toolchain is not pinned here: the consumer's go.mod `go` and `toolchain` lines
-# pin it, CI installs that version, and the evidence records the version that ran.
+# two files disagree. The Go toolchain is not pinned here: the consumer's go.mod decides it (its `go` line is a
+# floor, a `toolchain` line pins the version CI installs), and the evidence records the version that ran.
 
 [[tool]]
 name = "gitleaks"

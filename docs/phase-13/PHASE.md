@@ -123,3 +123,12 @@ Deferred to a later task, at the owner's direction:
 - OSV-Scanner's audit of the Go standard library version.
 - Per-gate wall-clock timeouts.
 - A separate CI step for `go mod download`, with retry, before the gates.
+
+After R3 round 3 ("please fix all and merge all once"):
+
+- **Whose output is read.** The environment messages are matched only in lines that start like the go command's own messages (`go:`, `verifying`, `cannot find module`, `failed to initialize build cache`, each with what follows on the line), taken from stderr, stdout lines that are not JSON events, and build-output events. Package-level output from the test binary (a `TestMain`, an `init`, a `log.Fatal` before `m.Run`) is the code's, so such a package fails. The build-cache message has no `go:` prefix, so it is listed by its own start.
+- **Per package.** A package with tests that concluded none (all skipped, or a `TestMain` that never calls `m.Run`) blocks the tests gate and is named, even when other packages ran tests. A package that fails with no failed test is named in the note.
+- **Unreadable files.** An unreadable file in scope (`go.mod` among them) blocks the secrets gate, and an unreadable `go.mod` the dependency audit, with the evidence written. The file list for Gitleaks is read by the Python profile's helper, which is unchanged; the Go profile catches its error.
+- **Download command.** The documented and blocked-note command is `GOENV=off GOWORK=off GOTOOLCHAIN=local GOFLAGS= go mod download`, after a review of the `go.mod` and `go.sum` diff. The `go mod download` ask rule is unchanged.
+- **`toolchain go1.26.1`** was added to `examples/go-service/go.mod`; local runs with go1.26.1 and `GOTOOLCHAIN=local` pass, and the kit's CI now installs go1.26.1 exactly.
+- **ADR-016 §1** still says the `go` and `toolchain` lines "pin" the toolchain; only §3 was open for wording changes. `docs/06`, `docs/07` and `profiles/go/tools.toml` now say the `go` line is a floor and a `toolchain` line pins CI's version.
