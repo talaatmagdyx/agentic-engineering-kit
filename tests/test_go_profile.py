@@ -113,6 +113,28 @@ def skip_every_test(target):
     path.write_text(path.read_text().replace("(t *testing.T) {\n", "(t *testing.T) {\n\tt.Skip(\"later\")\n"))
 
 
+def skip_every_subtest(target):
+    # The suite's own test passes, but every subtest inside it skips: nothing was tested.
+    (target / "orders" / "orders_test.go").write_text(
+        "package orders\n\nimport \"testing\"\n\nfunc TestSuite(t *testing.T) {\n"
+        "\tt.Run(\"total\", func(t *testing.T) { t.Skip(\"later\") })\n}\n")
+
+
+def log_a_network_error_beside_a_failure(target):
+    # A test's own output is not the go command's: a passing test that logs "dial tcp" must not turn a failure
+    # beside it into an environment problem.
+    break_tests(target)
+    (target / "orders" / "log_test.go").write_text(
+        "package orders\n\nimport \"testing\"\n\nfunc TestLogsANetworkError(t *testing.T) {\n"
+        "\tt.Log(\"dial tcp 192.0.2.1:443: connect: no such host; x509: certificate signed by unknown authority\")\n}\n")
+
+
+def exit_zero_after_a_failed_test(target):
+    break_tests(target)
+    (target / "orders" / "main_test.go").write_text(
+        "package orders\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestMain(m *testing.M) {\n\tm.Run()\n\tos.Exit(0)\n}\n")
+
+
 def hide_unformatted_code_where_go_does_not_look(target):
     # The go command skips vendor/ and testdata/, so the format gate leaves them out too.
     for folder in ("vendor/example.com/dep", "orders/testdata"):
@@ -136,7 +158,8 @@ CASES = {
 EXTRA = {"no go.mod": remove_go_mod, "no tests": remove_tests, "nested module": add_a_nested_module,
          "newer go": require_a_newer_go, "tagged tests": tag_the_only_tests, "skipped tests": skip_every_test,
          "vendor and testdata": hide_unformatted_code_where_go_does_not_look,
-         "no packages": put_every_package_under_testdata}
+         "no packages": put_every_package_under_testdata, "skipped subtests": skip_every_subtest,
+         "logged network error": log_a_network_error_beside_a_failure, "TestMain exits 0": exit_zero_after_a_failed_test}
 
 
 def run_profile(target, evidence, *extra, env=None):
@@ -226,11 +249,28 @@ class GoProfile(unittest.TestCase):
         self.assertIn("GOTOOLCHAIN=local", records[1]["notes"])
 
     def test_a_run_in_which_no_test_ran_is_blocked_never_pass(self):
-        for case in ("tagged tests", "skipped tests"):
+        for case in ("tagged tests", "skipped tests", "skipped subtests"):
             with self.subTest(case=case):
                 result, statuses, records = self.runs[case]
                 self.assertEqual(statuses, {**CLEAN, "tests": "blocked"}, result.stdout + result.stderr)
                 self.assertTrue(records[4]["notes"].startswith("no test ran"), records[4]["notes"])
+
+    def test_a_tests_output_never_reads_as_the_environment(self):
+        result, statuses, records = self.runs["logged network error"]
+        self.assertEqual(statuses, {**CLEAN, "tests": "fail"}, result.stdout + result.stderr)
+        self.assertEqual(records[4]["exit_code"], 1)
+
+    def test_a_failed_test_fails_the_gate_even_when_the_binary_exits_0(self):
+        result, statuses, records = self.runs["TestMain exits 0"]
+        self.assertEqual(statuses, {**CLEAN, "tests": "fail"}, result.stdout + result.stderr)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(records[4]["exit_code"], 1)
+
+    def test_the_failure_shown_is_the_failing_tests_and_the_note_names_them(self):
+        result, _, records = self.runs["test"]
+        self.assertIn("TestTotalCents", records[4]["notes"])
+        self.assertIn("--- FAIL: TestTotalCents", result.stdout)
+        self.assertNotIn("TestTotalCentsRefusesNoItems", result.stdout)
 
     def test_vendor_and_testdata_are_left_out_of_the_format_gate(self):
         result, statuses, records = self.runs["vendor and testdata"]
@@ -271,7 +311,17 @@ class ToolsOnPath(unittest.TestCase):
         for tool in ("git", "uv", "gitleaks"):
             if shutil.which(tool):
                 (self.bin / tool).symlink_to(shutil.which(tool))
-        self.env = {**os.environ, "PATH": os.pathsep.join([str(self.bin), "/usr/bin", "/bin"])}
+        # Only these tools: a distribution's Go in /usr/bin must not stand in for a missing one.
+        self.env = {**os.environ, "PATH": str(self.bin)}
+
+    def fake_go(self, gofmt):
+        """A `go` that reports a GOROOT whose bin/gofmt is `gofmt` (bytes), and does nothing for anything else."""
+        root = self.work / "goroot"
+        (root / "bin").mkdir(parents=True)
+        (root / "bin" / "gofmt").write_bytes(gofmt)
+        (root / "bin" / "gofmt").chmod(0o755)
+        (self.bin / "go").write_text(f"#!/bin/sh\ncase \"$1\" in env) printf 'go1.26.1\\n{root}\\n';; esac\n")
+        (self.bin / "go").chmod(0o755)
 
     def test_go_missing_from_path_blocks_its_gates(self):
         result, statuses, records = run_profile(copy_service(self.work / "svc"), self.work / "e.json", env=self.env)
@@ -282,15 +332,31 @@ class ToolsOnPath(unittest.TestCase):
                           "go is not installed"])
         jsonschema.validate({"schema_version": 1, "records": records}, SCHEMA)
 
-    def test_a_gate_whose_program_cannot_start_is_blocked_and_the_evidence_is_written(self):
+    def test_a_go_that_does_not_report_its_toolchain_runs_no_gate(self):
         (self.bin / "go").write_bytes(b"\x00\x01 not a program\n")
         (self.bin / "go").chmod(0o755)
         result, statuses, records = run_profile(copy_service(self.work / "svc"), self.work / "e.json", env=self.env)
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertNotIn("Traceback", result.stderr)
-        self.assertEqual((statuses["vet"], statuses["tests"]), ("blocked", "blocked"))
-        self.assertIn("could not be started", records[1]["notes"])
+        self.assertEqual((statuses["format"], statuses["vet"], statuses["tests"]), ("blocked",) * 3)
+        self.assertTrue(records[1]["notes"].startswith("go did not report its GOVERSION and GOROOT"), records[1]["notes"])
+        self.assertEqual((records[1]["exit_code"], records[4]["exit_code"]), (None, None))
         jsonschema.validate({"schema_version": 1, "records": records}, SCHEMA)
+
+    def test_a_gate_whose_program_cannot_start_is_blocked_and_the_evidence_is_written(self):
+        self.fake_go(b"\x00\x01 not a program\n")
+        result, statuses, records = run_profile(copy_service(self.work / "svc"), self.work / "e.json", env=self.env)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(statuses["format"], "blocked")
+        self.assertIn("could not be started", records[0]["notes"])
+        jsonschema.validate({"schema_version": 1, "records": records}, SCHEMA)
+
+    def test_a_gofmt_batch_killed_by_a_signal_is_blocked_never_pass(self):
+        self.fake_go(b"#!/bin/sh\nkill -KILL $$\n")
+        result, statuses, records = run_profile(copy_service(self.work / "svc"), self.work / "e.json", env=self.env)
+        self.assertEqual(statuses["format"], "blocked", result.stdout + result.stderr)
+        self.assertIn("signal 9", records[0]["notes"])
 
     def test_preflight_reports_the_go_toolchain(self):
         def preflight(env):
@@ -349,6 +415,7 @@ class GateEnvironment(unittest.TestCase):
         self.assertIn("zz_last.go", result.stdout)
         self.assertEqual(records[0]["command"], "gofmt -l -d <3003 files>")
 
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root can write a folder whatever its mode")
     def test_an_unwritable_build_cache_blocks_vet_and_tests(self):
         with tempfile.TemporaryDirectory() as tmp:
             locked = pathlib.Path(tmp) / "locked"
@@ -368,7 +435,10 @@ class GateEnvironment(unittest.TestCase):
                      "go: example.com/dep@v1.0.0: module lookup disabled by GOPROXY=off",
                      "tls: failed to verify certificate: x509: certificate signed by unknown authority",
                      "go: failed to initialize build cache at /c: mkdir /c: permission denied",
-                     "go: could not create module cache: mkdir /m: read-only file system"):
+                     "go: could not create module cache: mkdir /m: read-only file system",
+                     "go: writing stat cache: open /c/x: operation not permitted",
+                     "go: example.com/dep@v1.0.0: reading https://proxy.golang.org/x: 403 Forbidden",
+                     "go: example.com/dep@v1.0.0: proxyconnect tcp: dial tcp 127.0.0.1:9: connect: connection refused"):
             with self.subTest(line=line):
                 self.assertIsNotNone(go_profile.environment_problem(line))
         for line in ("--- FAIL: TestTotalCents (0.00s)", "orders.go:3:2: self-assignment of n to n",
@@ -589,6 +659,24 @@ class ProfileFlag(unittest.TestCase):
             result = self.verify(target, "--simplifier-parity", "HEAD", "--profile", "go", "--evidence", str(target / "e.json"))
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("--profile go disagrees with aek.yaml", result.stdout + result.stderr)
+
+    def test_an_unknown_profile_name_is_refused_not_run_as_python(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("python_profile.run") as python:
+            with self.assertRaises(ValueError):
+                ci_checks.run_ci(pathlib.Path(tmp), "main", pathlib.Path(tmp) / "e.json", pathlib.Path(tmp), "rust")
+            with self.assertRaises(ValueError):
+                simplifier_parity.run(pathlib.Path(tmp), "HEAD", pathlib.Path(tmp) / "e.json", pathlib.Path(tmp), "rust")
+            python.assert_not_called()
+
+    def test_ci_fails_when_the_base_branch_has_no_readable_aek_yaml(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = pathlib.Path(tmp)
+            subprocess.run(["git", "-C", tmp, "init", "-q"], check=True)
+            (target / "aek.yaml").write_text("profile: go\n")
+            result = self.verify(target, "--ci", "--profile", "go", "--base-ref", "refs/remotes/origin/main",
+                                 "--evidence", str(target / "e.json"))
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("aek.yaml cannot be read on refs/remotes/origin/main", result.stdout + result.stderr)
 
     def test_run_ci_runs_the_go_profile_for_a_go_consumer_and_python_by_default(self):
         for profile, runs in (("go", "go_profile.run"), (None, "python_profile.run")):
