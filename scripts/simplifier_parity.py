@@ -242,8 +242,10 @@ def write_evidence(evidence_file, records):
 def run(target, task_base, evidence_file, tools_project=profile.KIT, profile_name="python"):
     if profile_name == "go":
         import go_profile as language  # pyright: ignore[reportMissingImports]
-    else:
+    elif profile_name == "python":
         language = profile
+    else:
+        raise ValueError(f"unknown profile {profile_name!r}")
     target, tools_project = target.resolve(), tools_project.resolve()
     repo = pathlib.Path(git(target, "rev-parse", "--show-toplevel").strip())
     inner = target.relative_to(repo)

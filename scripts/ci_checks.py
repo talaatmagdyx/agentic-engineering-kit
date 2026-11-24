@@ -388,8 +388,10 @@ def run_ci(repo, base_ref, evidence, tools_project, profile="python"):
     import consumer  # pyright: ignore[reportMissingImports]
     if profile == "go":
         import go_profile as language  # pyright: ignore[reportMissingImports]
-    else:
+    elif profile == "python":
         import python_profile as language  # pyright: ignore[reportMissingImports]
+    else:
+        raise ValueError(f"unknown profile {profile!r}")
 
     code, line = check_grade(repo, base_ref)
     print(line)

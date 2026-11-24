@@ -581,13 +581,15 @@ if __name__ == "__main__":
         import consumer  # pyright: ignore[reportMissingImports]
         base = subprocess.run(["git", *consumer.NO_HOOKS, "-C", str(args.target), "cat-file", "blob", f"{args.base_ref}:aek.yaml"],
                               capture_output=True)
-        if base.returncode == 0:
-            before, problem = consumer.profile_in(base.stdout.decode(errors="replace"))
-            if problem:
-                sys.exit(f"FAIL    profile: on {args.base_ref}, {problem}")
-            if before != profile:
-                sys.exit(f"FAIL    profile: the base branch's aek.yaml names {before} and the pull request's names {profile}; "
-                         "changing a consumer's profile is a separate High upgrade task")
+        if base.returncode != 0:
+            sys.exit(f"FAIL    profile: aek.yaml cannot be read on {args.base_ref}, so the profile CI must run is unknown "
+                     "(a first adoption has no aek.yaml on its base and needs human review)")
+        before, problem = consumer.profile_in(base.stdout.decode(errors="replace"))
+        if problem:
+            sys.exit(f"FAIL    profile: on {args.base_ref}, {problem}")
+        if before != profile:
+            sys.exit(f"FAIL    profile: the base branch's aek.yaml names {before} and the pull request's names {profile}; "
+                     "changing a consumer's profile is a separate High upgrade task")
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
         import ci_checks  # pyright: ignore[reportMissingImports]
         sys.exit(ci_checks.run_ci(args.target.resolve(), args.base_ref, args.evidence, (args.tools_project or ci_checks.KIT).resolve(),
