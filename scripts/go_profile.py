@@ -42,16 +42,19 @@ ENVIRONMENT = [
     (r"requires go >= \S+ \(running go \S+; GOTOOLCHAIN=local\)",
      "this Go is older than go.mod needs, and the gates do not fetch another (GOTOOLCHAIN=local): install the version go.mod names"),
     (r"-race requires cgo", "the race detector needs cgo: install a C compiler, or run with CGO_ENABLED=1"),
-    (r"dial tcp|x509:|module lookup disabled|GOPROXY=off|no such host|TLS handshake timeout",
-     "a module could not be downloaded (no network, as in the agent's sandbox): download the modules outside the sandbox "
-     "(`go mod download`, after a prompt) or in CI, then run the gates again"),
-    (r"failed to initialize build cache|could not create module cache|(?:go-build|GOCACHE|pkg/mod)\S*: (?:permission denied|read-only file system)",
+    (r"dial tcp|proxyconnect|x509:|module lookup disabled|GOPROXY=off|no such host|TLS handshake timeout|Forbidden"
+     r"|connect: operation not permitted",
+     "a module could not be downloaded (no network, as in the agent's sandbox): a human runs `GOENV=off GOFLAGS= go mod "
+     "download` in their own terminal, so the module cache the gates read is filled, or the gates run in CI"),
+    (r"failed to initialize build cache|could not create module cache|operation not permitted"
+     r"|(?:go-build|GOCACHE|pkg/mod)\S*: (?:permission denied|read-only file system)",
      "the Go build or module cache cannot be written: point GOCACHE and GOMODCACHE at a folder the gates may write"),
 ]
 
 
 def environment_problem(text):
-    """What in the environment stopped a go command, from its output (ENVIRONMENT), or None."""
+    """What in the environment stopped a go command, from the go command's own output (ENVIRONMENT), or None.
+    Never given a test's output: a test may print anything."""
     return next((why for pattern, why in ENVIRONMENT if re.search(pattern, text)), None)
 
 
@@ -147,21 +150,41 @@ def batches(names, limit=ARGV_BYTES):
     return found if found[0] else []
 
 
-def test_report(stdout):
-    """(text, ran) from `go test -json`: the output a person would have seen, and whether any test passed or failed.
-    A line that is not a JSON event (a build message) is kept as it is."""
-    text, ran = [], False
-    for line in stdout.decode(errors="replace").splitlines(keepends=True):
-        try:
-            event = json.loads(line)
-        except ValueError:
-            event = None
-        if not isinstance(event, dict):
-            text.append(line)
-            continue
-        text.append(event.get("Output") or "" if isinstance(event.get("Output"), str) else "")
-        ran = ran or (bool(event.get("Test")) and event.get("Action") in ("pass", "fail"))
-    return "".join(text).encode(), ran
+class TestReport:
+    """What `go test -json` reported. `own` is what the go command printed itself (lines that are not JSON events,
+    and events of no test: build output, package results); `shown` is the output of what failed and the build
+    output; `failed` names the failed tests; `ran` says whether a test with no subtests passed or failed."""
+
+    def __init__(self, stdout):
+        events, own = [], []
+        for line in stdout.decode(errors="replace").splitlines(keepends=True):
+            try:
+                event = json.loads(line)
+            except ValueError:
+                event = None
+            if isinstance(event, dict):
+                events.append(event)
+            else:
+                own.append(line)
+        final = {}
+        for event in events:
+            if event.get("Action") in ("pass", "fail", "skip"):
+                final[(event.get("Package"), event.get("Test"))] = event["Action"]
+        tests = {key for key in final if key[1]}
+        parents = {(pkg, test.rsplit("/", 1)[0]) for pkg, test in tests if "/" in test}
+        self.failed = sorted(test for (pkg, test), action in final.items() if test and action == "fail")
+        self.ran = any(final[key] in ("pass", "fail") for key in tests - parents)
+        failing = {key for key, action in final.items() if action == "fail"}
+        shown = []
+        for event in events:
+            text = event.get("Output") if isinstance(event.get("Output"), str) else ""
+            if not event.get("Test"):
+                own.append(text)
+            if ((event.get("Package"), event.get("Test")) in failing or event.get("Action") == "build-output"
+                    or not event.get("Test") and (event.get("Package"), None) in failing):
+                shown.append(text)
+        self.own = "".join(own)
+        self.shown = ("".join(own if not events else []) + "".join(shown)).encode()
 
 
 def gates(target, files):
@@ -177,21 +200,25 @@ def gates(target, files):
 
 
 def execute(program, argv, tool, cwd, env, stream):
-    """(exit code, output, text): gofmt in batches, `go test -json` read back into text, any other tool once."""
+    """(exit code, output, shown, own, report): gofmt in batches (the first non-zero exit code; a negative one, a
+    batch stopped by a signal, is kept as negative), `go test -json` read back (`TestReport`), any other tool once.
+    `own` is the output the tool printed itself, which is all of it except a test's."""
     if tool == "gofmt":
         codes, output = [], b""
         for batch in batches(argv[3:]):
             result = subprocess.run([program, *argv[1:3], *batch], cwd=cwd, env=env, capture_output=True)
             codes.append(result.returncode)
             output += result.stdout + result.stderr
-        return max(codes, default=0), output, output
+        code = min(codes) if any(c < 0 for c in codes) else next((c for c in codes if c), 0)
+        return code, output, output, output.decode(errors="replace"), None
     result = subprocess.run([program, *argv[1:]], cwd=cwd, env=env, capture_output=True,
                             input=stream if tool == "gitleaks" else None)
     output = result.stdout + result.stderr
     if argv[1:2] == ["test"]:
-        text, _ = test_report(result.stdout)
-        return result.returncode, output, text + result.stderr
-    return result.returncode, output, output
+        report = TestReport(result.stdout)
+        stderr = result.stderr.decode(errors="replace")
+        return result.returncode, output, report.shown + result.stderr, report.own + stderr, report
+    return result.returncode, output, output, output.decode(errors="replace"), None
 
 
 def run(target, evidence_file, tools_project=KIT, task_id=None):
@@ -222,7 +249,9 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
         exit_code = digest = None
         shown_output = ""
         ran = False
-        if tool != "gitleaks" and not has_mod:
+        if tool in ("go", "gofmt") and shutil.which("go") and not version:
+            status, note = "blocked", "go did not report its GOVERSION and GOROOT (`go env` failed), so no go gate runs"
+        elif tool != "gitleaks" and not has_mod:
             status, note = "blocked", "the target has no go.mod, so it is not a Go module and there is nothing to check"
         elif tool == "gofmt" and not files:
             status, note = "blocked", "the target has no Go files outside vendor/ and testdata/, so there is nothing to format"
@@ -248,28 +277,36 @@ def run(target, evidence_file, tools_project=KIT, task_id=None):
             ran = True
             try:
                 # Gitleaks reads the stream from a folder outside the target, so no target config applies.
-                code, output, text = execute(program, argv, tool, scratch.name if tool == "gitleaks" else target, env, stream)
+                code, output, text, own, report = execute(program, argv, tool, scratch.name if tool == "gitleaks" else target,
+                                                          env, stream)
             except OSError as error:
-                code = output = text = None
+                code = output = text = own = report = None
                 status, note = "blocked", f"{argv[0]} could not be started: {error.strerror or error}"
         if ran and output is not None:
-            status = "pass" if code == 0 else "fail"
+            # A failed test fails the gate whatever the exit code: a TestMain can exit 0 after one.
+            failed = bool(report and report.failed)
+            status = "pass" if code == 0 and not failed else "fail"
             shown_output = "" if status == "pass" else base.tail(text, folders)
-            exit_code, digest = code, hashlib.sha256(output).hexdigest()
+            exit_code, digest = (code or 1) if failed else code, hashlib.sha256(output).hexdigest()
             lines = [line for line in text.decode(errors="replace").splitlines() if line.strip()]
             note = "" if status == "pass" or not lines else base.redact(lines[-1], *folders)[:200]
-            plain = text.decode(errors="replace")
-            problem = environment_problem(plain) if tool == "go" else None
-            if tool == "gofmt" and status == "pass" and output.strip():
+            if failed:
+                note = f"failed: {', '.join(report.failed[:12])}" + (" and more" if len(report.failed) > 12 else "")
+            # Judged on the go command's own output only, never on a test's, and never over a test that failed.
+            problem = environment_problem(own) if tool == "go" and not failed else None
+            if tool == "gofmt" and code < 0:
+                status, exit_code = "blocked", None
+                note = f"a gofmt batch was stopped by signal {-code}, so not every file is known to be checked"
+            elif tool == "gofmt" and status == "pass" and output.strip():
                 status, exit_code = "blocked", None
                 note = "gofmt listed files to reformat but exited 0, so the result cannot be recorded"
                 shown_output = base.tail(text, folders)
-            elif tool == "go" and "matched no packages" in plain:
+            elif tool == "go" and not failed and "matched no packages" in own:
                 status, exit_code = "blocked", None
                 note = "./... matched no packages, so the go command checked nothing"
             elif problem and status == "fail":
                 status, exit_code, note = "blocked", None, f"{problem}; {note}"
-            elif name == "tests" and status == "pass" and not test_report(output)[1]:
+            elif name == "tests" and status == "pass" and not report.ran:
                 status, exit_code = "blocked", None
                 note = "no test ran: every test was skipped, or left out by build constraints such as //go:build tags"
             elif tool == "gitleaks" and int((base.SCANNED.search(output) or [0, b"0"])[1]) < len(stream):
