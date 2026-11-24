@@ -40,6 +40,8 @@ PROFILE_VALUE = re.compile(r"profile:[ \t]*(?:\"([\w-]+)\"|'([\w-]+)'|([\w-]+))[
 
 
 def copies(host, profile="python"):
+    if profile not in PROFILES:
+        raise ValueError(f"unknown profile {profile!r}")
     wanted = {**SETTINGS, **CI[host]}
     return {rel: GO[rel] for rel in wanted} if profile == "go" else wanted
 

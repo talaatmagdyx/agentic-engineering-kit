@@ -503,6 +503,18 @@ def run(root):
     return 1 if failed else 0
 
 
+def profile_module(name):
+    """The module of a language profile: python when none is named. An unknown name is refused, never run as python."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    if name == "go":
+        import go_profile  # pyright: ignore[reportMissingImports]
+        return go_profile
+    if name in (None, "python"):
+        import python_profile  # pyright: ignore[reportMissingImports]
+        return python_profile
+    raise ValueError(f"unknown profile {name!r}")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Deterministic checks for the kit repository.")
     parser.add_argument("--root", type=pathlib.Path, default=pathlib.Path(__file__).resolve().parent.parent)
@@ -535,14 +547,6 @@ if __name__ == "__main__":
     parser.add_argument("--preflight", action="store_true",
                         help="report whether the profile's PATH tools are the pinned versions; installs nothing")
     args = parser.parse_args()
-
-    def profile_module(name):
-        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-        if name == "go":
-            import go_profile  # pyright: ignore[reportMissingImports]
-            return go_profile
-        import python_profile  # pyright: ignore[reportMissingImports]
-        return python_profile
 
     def installed_profile(repo, flag):
         """The profile aek.yaml names for `repo` (python when it names none); exits when `flag` disagrees (ADR-016)."""
