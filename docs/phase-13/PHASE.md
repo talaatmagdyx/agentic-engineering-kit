@@ -108,3 +108,18 @@ After R3 round 1 (amendment 2 and the review's in-scope findings):
 - **`vendor/` on the risk floor applies to every profile**: a Python repository's `vendor/` folder is now High too.
 - **Environment messages are matched by text** (`ENVIRONMENT` in `scripts/go_profile.py`). A test of the code that prints one of them, a TLS error for example, would be recorded `blocked` instead of `fail`; either way the run fails. `-race requires cgo` was not seen here: on macOS the race detector runs without cgo, so only the message match is tested. The unwritable-cache test needs a non-root user.
 - **`.golangci.toml` and `.golangci.json`** were added to the risk floor on the coordinator's list; ADR-016 §3 names only the YAML files.
+
+After R3 round 2 ("Fix mediums, round 3"):
+
+- **Module downloads.** Amendment 2 and ADR-016 §3 said a download "runs after a prompt, outside the sandbox". With `allowUnsandboxedCommands: false` an `ask` prompt does not take a command out of the sandbox, so the agent cannot download modules at all; a human runs `GOENV=off GOFLAGS= go mod download`. ADR-016 §3's wording is corrected; amendment 2's text, an approved record, is left as it was. The `go mod download` ask rule stays, as a speed bump.
+- **Sandboxed Go caches, not verified.** Whether `go` inside the sandbox can read a module cache it may not write, and whether the default `GOCACHE` is writable there, was not tried; `docs/07` tells a sandboxed session to point `GOCACHE` at its temporary folder.
+- **The tests gate reads `go test -json` events:** a test-level `fail` fails the gate whatever the exit code, a run counts as having tested something only when a test without subtests passed or failed, and the environment messages are matched only against the go command's own output (lines that are not events, and events of no test).
+
+Deferred to a later task, at the owner's direction:
+
+- Package folders whose names start with `_` (and `.`), and go.mod's `ignore` directive: the go command skips them, so their code is formatted but neither vetted nor tested.
+- Vetting and testing for other platforms (the darwin vet, `GOOS`/`GOARCH` matrices).
+- `*.syso` files on the risk floor (linked into the binary as they are).
+- OSV-Scanner's audit of the Go standard library version.
+- Per-gate wall-clock timeouts.
+- A separate CI step for `go mod download`, with retry, before the gates.

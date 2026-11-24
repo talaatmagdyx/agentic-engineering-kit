@@ -22,7 +22,7 @@ For an engineer in the two-week pilot (`docs/17`). The full detail is in `docs/1
    ```
 
    The repository's `.claude/settings.json` already names the marketplace, but the CLI does not register a marketplace from project settings alone, so the first command is needed once per clone. The install rewrites `.claude/settings.json` with its keys reordered; `git restore` puts the committed file back and the plugin stays installed. Committing the rewrite would make your first task a policy change. The first command writes `.claude/settings.local.json`, which is yours and is never committed. Restart Claude Code. After a kit upgrade, run `claude plugin marketplace update aek` instead. If you work in VS Code, add the three settings in `docs/16`.
-3. Run the gates once on the repository as it is, before any task: `uv run --locked --project <kit> python -I <kit>/scripts/verify.py --profile python --target . --evidence /tmp/first.json`. In a Go repository (its `aek.yaml` says `profile: go`) use `--profile go`, with `go` on your `PATH`; download its modules first, outside the sandbox (`go mod download`, which asks). Tell the maintainer about anything `blocked`.
+3. Run the gates once on the repository as it is, before any task: `uv run --locked --project <kit> python -I <kit>/scripts/verify.py --profile python --target . --evidence /tmp/first.json`. In a Go repository (its `aek.yaml` says `profile: go`) use `--profile go`, with `go` on your `PATH`; first download its modules yourself, in your own terminal: `GOENV=off GOFLAGS= go mod download` (the agent cannot, `docs/07`). Tell the maintainer about anything `blocked`.
 
 ## Every task
 
