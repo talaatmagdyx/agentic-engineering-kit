@@ -44,11 +44,11 @@ Never impose a Repository or Factory when one clear query function suffices. Avo
 
 **Python:** Python 3.12+, `uv` lock, Ruff format/lint, Pyright (or approved equivalent) on a supported Node LTS, pytest, Hypothesis, Testcontainers where applicable, import-linter contracts for architecture boundaries, OSV-Scanner on `uv.lock` for dependency audit, Gitleaks for secrets; async cancellation and pool ownership verified. Python tools are pinned in the consumer's lockfile and uv's `required-version` is set. Semgrep is a Python package and is locked with them. Tools that are not Python packages, such as Gitleaks and OSV-Scanner, are pinned by version and by the `sha256` of their release archive (`docs/03`), and `verify` checks both. CI runs `uv sync --locked`. Prefer `Protocol` for small ports, dataclasses/Pydantic only where they earn their complexity. One SQL transaction owns one business atomicity boundary. Tests that need Docker, including Testcontainers, run in CI: Docker does not work inside the agent's sandbox.
 
-The three profiles below are planned, not built: only the Python profile exists (`docs/08`), and a repository with no Python files has its code gates blocked.
+**Go** (built, ADR-016): `gofmt -l -d` on every `.go` file in scope outside `vendor/` and `testdata/` (which the go command skips too), `go vet ./...`, `go test -race -count=1 -json ./...`, Gitleaks for secrets and OSV-Scanner on `go.mod` for dependency audit, with the same evidence and the same rules as Python: a missing tool, nothing to check (no test that ran, no package matched) or an environment that stopped the gate (a Go older than `go.mod` needs, no cgo for the race detector, no network for a module, an unwritable cache) is `blocked`. The consumer's `go.mod` decides the Go toolchain: its `go` line is a floor, and a `toolchain` line pins the version CI installs; the gates run the `go` on `PATH` and the `gofmt` of its `GOROOT` with `GOTOOLCHAIN=local`, `GOENV=off`, `GOWORK=off` and `GOFLAGS` cleared, so neither `go.mod` nor the environment can make them fetch another toolchain or change their flags, and record `GOVERSION` and `GOROOT`. golangci-lint, staticcheck and govulncheck are not part of it yet: each needs its own owner decision. Prefer table tests and context propagation.
+
+The two profiles below are planned, not built: a repository whose language has no profile has its code gates blocked.
 
 **Ruby/Rails:** RuboCop, RSpec/Minitest, Brakeman, Bundler audit, service-specific test/contracts. Avoid importing Python conventions as rules.
-
-**Go:** gofmt, go vet, golangci-lint when approved, go test -race, table tests, context propagation.
 
 **TypeScript:** ESLint, typecheck, test runner, dependency checks. Run Code Simplifier with stack-aware guidance.
 

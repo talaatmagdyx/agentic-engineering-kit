@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "extraKnownMarketplaces": {
+    "aek": {
+      "source": {
+        "source": "github",
+        "repo": "OWNER/agentic-engineering-kit",
+        "ref": "KIT_REVISION_FULL_40_CHARACTER_SHA"
+      }
+    }
+  },
+  "enableAllProjectMcpServers": false,
+  "enabledPlugins": {
+    "aek@aek": true
+  },
+  "permissions": {
+    "defaultMode": "default",
+    "disableAutoMode": "disable",
+    "disableBypassPermissionsMode": "disable",
+    "allow": [
+      "Bash(go build)",
+      "Bash(go build *)",
+      "Bash(go test)",
+      "Bash(go test *)",
+      "Bash(go vet)",
+      "Bash(go vet *)",
+      "Bash(gofmt *)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(git push)",
+      "Bash(git -C * push *)",
+      "Bash(git -* push*)",
+      "Bash(git send-pack*)",
+      "Bash(git -* send-pack*)",
+      "Bash(sh -c *)",
+      "Bash(bash -c *)",
+      "Bash(gh pr merge *)",
+      "Bash(gh api *)",
+      "Bash(go mod download)",
+      "Bash(go mod download *)",
+      "Bash(*go *-toolexec*)",
+      "Bash(*go *-exec*)",
+      "Bash(*go *-vettool*)",
+      "Bash(*go *-overlay*)",
+      "Bash(*GOFLAGS=*)"
+    ],
+    "deny": [
+      "Edit(/.github/**)",
+      "Edit(/bitbucket-pipelines.yml)",
+      "Edit(/.claude/**)",
+      "Edit(/.mcp.json)",
+      "Edit(/AGENTS.md)",
+      "Edit(/CLAUDE.md)",
+      "Edit(/CODEOWNERS)",
+      "Edit(/docs/CODEOWNERS)",
+      "Edit(/aek.yaml)",
+      "Edit(/aek.copies.json)",
+      "Edit(~/.claude/**)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.git-credentials)",
+      "Read(~/.netrc)",
+      "Read(~/.pypirc)",
+      "Read(~/.npmrc)",
+      "Read(**/.env)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git push --force)",
+      "Bash(git push -f)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
+      "Bash(git push * +*)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "network": {
+      "allowedDomains": [
+        "github.com",
+        "api.github.com",
+        "*.githubusercontent.com",
+        "pypi.org",
+        "files.pythonhosted.org",
+        "api.osv.dev"
+      ]
+    },
+    "filesystem": {
+      "denyRead": [
+        "~/.ssh",
+        "~/.aws",
+        "~/.gnupg",
+        "~/.config/gh",
+        "~/.git-credentials",
+        "~/.netrc",
+        "~/.pypirc",
+        "~/.npmrc",
+        "./.env"
+      ],
+      "denyWrite": [
+        "./.github",
+        "./bitbucket-pipelines.yml",
+        "./.claude",
+        "./.mcp.json",
+        "./AGENTS.md",
+        "./CLAUDE.md",
+        "./CODEOWNERS",
+        "./docs/CODEOWNERS",
+        "./aek.yaml",
+        "./aek.copies.json",
+        "~/.claude"
+      ]
+    }
+  },
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  }
+}

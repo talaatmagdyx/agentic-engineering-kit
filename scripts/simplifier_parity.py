@@ -13,7 +13,7 @@ HEAD. The run:
    send a read or a write outside the repository or leave a revert half done;
 3. checks scope: the simplification may only modify files the task changed, never a test file, and
    may not add, delete or change the type or mode of a file;
-4. runs the Python profile on HEAD's files and on HEAD's files with the simplification's files laid
+4. runs the language profile (Python, or Go for a Go consumer) on HEAD's files and on HEAD's files with the simplification's files laid
    over them, each written from git's object store into a fresh temporary folder;
 5. passes only when the scope is clean and both runs pass every gate. Otherwise, if HEAD passed, the
    simplification is reverted: each changed file is first saved as a git blob, then HEAD's bytes are
@@ -36,8 +36,9 @@ import jsonschema
 
 import python_profile as profile
 
-# A path is a test file when it sits under a tests/, test/ or testing/ folder or is named like one.
-TEST_FILE = re.compile(r"(^|/)(tests?/|testing/|tests?\.py$|test_[^/]*\.py$|[^/]*_tests?\.py$|conftest\.py$)")
+# A path is a test file when it sits under a tests/, test/, testing/ or Go testdata/ folder or is named like one.
+TEST_FILE = re.compile(r"(^|/)(tests?/|testing/|testdata/|tests?\.py$|test_[^/]*\.py$|[^/]*_tests?\.py$|conftest\.py$"
+                       r"|[^/]*_test\.go$)")
 SAFE = [*profile.NO_HOOKS, "--literal-pathspecs"]
 
 
@@ -188,10 +189,10 @@ def scope_problems(changed_by_task, tracked, added):
     return problems
 
 
-def profile_records(target, tools_project, label):
+def profile_records(target, tools_project, label, language=profile):
     with tempfile.TemporaryDirectory() as tmp:
         evidence = pathlib.Path(tmp) / "evidence.json"
-        profile.run(target, evidence, tools_project)
+        language.run(target, evidence, tools_project)
         records = json.loads(evidence.read_text())["records"]
     for record in records:
         record["notes"] = "; ".join(filter(None, [label, record["notes"]]))
@@ -238,12 +239,18 @@ def write_evidence(evidence_file, records):
     evidence_file.write_text(json.dumps(evidence, indent=2) + "\n")
 
 
-def run(target, task_base, evidence_file, tools_project=profile.KIT):
+def run(target, task_base, evidence_file, tools_project=profile.KIT, profile_name="python"):
+    if profile_name == "go":
+        import go_profile as language  # pyright: ignore[reportMissingImports]
+    elif profile_name == "python":
+        language = profile
+    else:
+        raise ValueError(f"unknown profile {profile_name!r}")
     target, tools_project = target.resolve(), tools_project.resolve()
     repo = pathlib.Path(git(target, "rev-parse", "--show-toplevel").strip())
     inner = target.relative_to(repo)
     prefix = "" if str(inner) == "." else f"{inner.as_posix()}/"
-    shared = profile.context(target, None)
+    shared = {**profile.context(target, None), "profile": profile_name}
     host = shutil.which("claude")
     version = subprocess.run([host, "--version"], capture_output=True, text=True).stdout.strip() if host else "absent"
     started = profile.now()
@@ -297,8 +304,8 @@ def run(target, task_base, evidence_file, tools_project=profile.KIT):
         for status, path in tracked:
             if status == "M":
                 (trees["simplified"] / path).write_bytes((repo / path).read_bytes())
-        before = profile_records(trees["head"] / inner, tools_project, "before simplification")
-        after = profile_records(trees["simplified"] / inner, tools_project, "after simplification")
+        before = profile_records(trees["head"] / inner, tools_project, "before simplification", language)
+        after = profile_records(trees["simplified"] / inner, tools_project, "after simplification", language)
 
     head_passed = all(r["status"] in profile.OK for r in before)
     passed = not problems and head_passed and all(r["status"] in profile.OK for r in after)

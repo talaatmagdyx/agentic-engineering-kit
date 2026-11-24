@@ -1,6 +1,7 @@
 """Consumer install, upgrade, rollback and uninstall (docs/09 "Adoption model", ADR-009; B11-1 to B11-4).
 
-    verify.py --install REV [--owner OWNER] [--host github|bitbucket] --target DIR   install, upgrade or roll back to REV
+    verify.py --install REV [--owner OWNER] [--host github|bitbucket] [--profile python|go] --target DIR
+                                                           install, upgrade or roll back to REV
     verify.py --consumer-check --target DIR                channels agree and no copy has drifted
     verify.py --uninstall --target DIR                     remove the kit's files, keep modified copies
 
@@ -8,7 +9,9 @@ Templates are read from the kit's git objects at REV, never its working tree, so
 that revision ships. Each copy is stamped in `aek.copies.json` with the revision, the template and the
 SHA-256 of what was written. A file that exists and is not a stamped copy is skipped; a stamped copy the
 consumer has changed is reported and left for a human. `aek.yaml` gets `aek_revision` and `profile`; the
-adoption grade is a human attestation and is never written here.
+adoption grade is a human attestation and is never written here. A consumer whose `aek.yaml` names no profile is
+`python`. The `go` profile (ADR-016) has its own GitHub stub and settings templates and no Bitbucket stub; the
+profile is fixed at the first install, and changing it is a separate upgrade task.
 """
 import hashlib
 import json
@@ -28,10 +31,41 @@ COPIES = {**SETTINGS, **CI["github"]}  # the copies of a consumer with no record
 STARTERS = {"AGENTS.md": "templates/consumer/AGENTS.md", "CLAUDE.md": "templates/consumer/CLAUDE.md",
             "docs/tasks/README.md": "templates/consumer/tasks-README.md", ".gitignore": "templates/consumer/gitignore"}
 KNOWN = {**SETTINGS, **{rel: template for host in CI.values() for rel, template in host.items()}}
+# The go profile's own templates, for the same paths (ADR-016). It has no Bitbucket stub.
+GO = {".claude/settings.json": "templates/claude-settings-go.json", ".github/workflows/aek-verify.yml": "templates/ci/github-verify-go.yml"}
+PROFILES = ("python", "go")
+PROFILE = re.compile(r"^profile:.*$", re.M)  # every profile line, read or not
+# One profile line: a plain, single- or double-quoted name, an optional comment, and a CR from a CRLF file.
+PROFILE_VALUE = re.compile(r"profile:[ \t]*(?:\"([\w-]+)\"|'([\w-]+)'|([\w-]+))[ \t]*(?:#.*)?\r?")
 
 
-def copies(host):
-    return {**SETTINGS, **CI[host]}
+def copies(host, profile="python"):
+    if profile not in PROFILES:
+        raise ValueError(f"unknown profile {profile!r}")
+    wanted = {**SETTINGS, **CI[host]}
+    return {rel: GO[rel] for rel in wanted} if profile == "go" else wanted
+
+
+def profile_in(text):
+    """(profile, problem) from an aek.yaml's text: python when it names none; a problem when a profile line cannot
+    be read, or names a profile more than once or one the kit does not have."""
+    lines = PROFILE.findall(text)
+    if not lines:
+        return "python", None
+    read = [PROFILE_VALUE.fullmatch(line) for line in lines]
+    found = [next(filter(None, m.groups())) if m else line.strip() for m, line in zip(read, lines)]
+    if len(lines) > 1 or not all(read) or found[0] not in PROFILES:
+        return "python", f"{MANIFEST} must name the profile once as {' or '.join(PROFILES)}, found {found}"
+    return found[0], None
+
+
+def manifest_profile(target):
+    """(profile, problem) for the consumer's aek.yaml (`profile_in`); python when there is none."""
+    try:
+        text = (target / MANIFEST).read_bytes().decode(errors="replace")
+    except OSError:
+        text = ""
+    return profile_in(text)
 STAMPS, MANIFEST = "aek.copies.json", "aek.yaml"
 OWNER, SHA, FULL = re.compile(r"[A-Za-z0-9-]+"), re.compile(r"[0-9a-f]{64}"), re.compile(r"[0-9a-f]{40}")
 REVISION = re.compile(r"^aek_revision:\s*\"?([0-9a-f]{40})\"?\s*(?:#.*)?$", re.M)
@@ -155,30 +189,47 @@ def load_stamps(target):
                                        and isinstance(s.get("revision"), str) and FULL.fullmatch(s["revision"])}}
 
 
-def write_manifest(target, rev):
+def write_manifest(target, rev, profile="python"):
     path = target / MANIFEST
     if not path.exists():
-        path.write_text(f"aek_revision: {rev}\nprofile: python\n"
+        path.write_text(f"aek_revision: {rev}\nprofile: {profile}\n"
                         "# adoption_grade: enforced | advisory, declared by a human (docs/09), never by the agent\n")
         return f"{MANIFEST}: written"
     text = path.read_text()
     new = REVISION.sub(f"aek_revision: {rev}", text) if REVISION.search(text) else f"aek_revision: {rev}\n{text}"
+    if profile != "python" and not PROFILE.search(new):  # a python manifest is left as it was
+        new = REVISION.sub(lambda found: f"{found[0]}\nprofile: {profile}", new, count=1)
     path.write_text(new)
     return f"{MANIFEST}: aek_revision set"
 
 
-def install(target, rev, owner=None, kit=KIT, host=None):
+def install(target, rev, owner=None, kit=KIT, host=None, profile=None):
     """(code, lines). Install, upgrade or roll back: the same move to one revision."""
     full = resolve(kit, rev)
     if not full:
         return 1, [f"BLOCKED {rev} is not a commit of the kit"]
     if host is not None and host not in CI:
         return 1, [f"BLOCKED --host must be one of {', '.join(CI)}"]
+    if profile is not None and profile not in PROFILES:
+        return 1, [f"BLOCKED --profile must be one of {', '.join(PROFILES)}"]
     stamps = load_stamps(target)
     if host and stamps["copies"] and host != stamps["host"]:
         return 1, [f"BLOCKED the consumer is installed for {stamps['host']}; uninstall before installing for {host}"]
     stamps["host"] = host or stamps["host"]
-    wanted = copies(stamps["host"])
+    declared, problem = manifest_profile(target)
+    if problem:
+        return 1, [f"BLOCKED {problem}"]
+    named = bool((target / MANIFEST).is_file() and PROFILE.search((target / MANIFEST).read_text()))
+    installed = named or stamps["copies"] or (target / MANIFEST).is_file() and REVISION.search((target / MANIFEST).read_text())
+    if profile and installed and profile != declared:
+        return 1, [f"BLOCKED {MANIFEST} says profile: {declared}; changing a consumer's profile is a separate upgrade "
+                   "task (uninstall, then install with the new profile); nothing was changed"]
+    profile = profile or declared
+    if profile == "go" and stamps["host"] != "github":
+        return 1, ["BLOCKED the go profile has no Bitbucket stub (ADR-016): install it for GitHub; nothing was changed"]
+    if profile == "go" and git_blob(kit, full, "scripts/go_profile.py") is None:
+        return 1, [f"BLOCKED the kit at {full[:12]} has no go profile; nothing was changed"]
+    wanted = copies(stamps["host"], profile)
     recorded = stamps.get("owner")  # the owner the existing copies were rendered with
     owner = owner or recorded
     if not owner or not OWNER.fullmatch(owner):
@@ -264,7 +315,7 @@ def install(target, rev, owner=None, kit=KIT, host=None):
         lines.append(f"WROTE   {rel} at {full[:12]}")
     stamps["owner"] = owner
     (target / STAMPS).write_text(json.dumps(stamps, indent=2, sort_keys=True) + "\n")
-    lines.append(f"WROTE   {write_manifest(target, full)}")
+    lines.append(f"WROTE   {write_manifest(target, full, profile)}")
     for rel, template in STARTERS.items():
         source = git_blob(kit, full, template)  # absent from an older kit: nothing to write
         if source is not None and not (target / rel).exists() and not unsafe(target, rel):
@@ -297,7 +348,12 @@ def check(target, kit=KIT):
     owner = stamps["owner"]
     if not owner:
         problems.append(f"{STAMPS} names no owner")
-    for rel, template in copies(stamps["host"]).items():
+    profile, problem = manifest_profile(target)
+    problems += [problem] if problem else []
+    if profile == "go" and stamps["host"] != "github":
+        problems.append(f"the go profile has no Bitbucket stub (ADR-016), but {STAMPS} records {stamps['host']}")
+        profile = None
+    for rel, template in (copies(stamps["host"], profile) if profile else {}).items():
         path, source = target / rel, git_blob(kit, revision, template) if revision else None
         if unsafe(target, rel) or not path.is_file():
             problems.append(f"{rel}: missing or not a plain file")
@@ -352,7 +408,7 @@ def base_problems(target, base_ref, kit=KIT):
         # a commit on another kit branch, or a downgrade that restores a host the kit later removed, waives nothing.
         released = bool(rev and released_commit(kit, rev) and len(before_rev) == 1
                         and resolve(kit, before_rev[0]) and is_ancestor(kit, before_rev[0], rev))
-        template = git_blob(kit, rev, SETTINGS[rel]) if released else None
+        template = git_blob(kit, rev, copies("github", manifest_profile(target)[0])[rel]) if released else None
         kit_hosts = set(domains(template)) if template else set()
         new = sorted(set(domains((target / rel).read_bytes())) - set(domains(settings)) - kit_hosts)
         if new:

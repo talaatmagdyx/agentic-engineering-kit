@@ -1,0 +1,24 @@
+# The external binaries the Go profile runs from PATH besides the Go toolchain, and the one version of each
+# it accepts (ADR-016). The same pins as profiles/python/tools.toml: tests/test_ci_templates.py fails when the
+# two files disagree. The Go toolchain is not pinned here: the consumer's go.mod decides it (its `go` line is a
+# floor, a `toolchain` line pins the version CI installs), and the evidence records the version that ran.
+
+[[tool]]
+name = "gitleaks"
+version = "8.30.1"
+version_args = ["version"]
+releases = "https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1"
+
+[tool.linux_x64]
+url = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz"
+sha256 = "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+
+[[tool]]
+name = "osv-scanner"
+version = "2.7.0"
+version_args = ["--version"]
+releases = "https://github.com/google/osv-scanner/releases/tag/v2.7.0"
+
+[tool.linux_x64]
+url = "https://github.com/google/osv-scanner/releases/download/v2.7.0/osv-scanner_linux_amd64"
+sha256 = "160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b"
