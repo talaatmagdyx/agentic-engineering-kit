@@ -135,6 +135,38 @@ def exit_zero_after_a_failed_test(target):
         "package orders\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestMain(m *testing.M) {\n\tm.Run()\n\tos.Exit(0)\n}\n")
 
 
+def use_an_undefined_name_like_a_network_error(target):
+    # A compiler diagnostic is the code's problem, whatever words it holds.
+    append(target / "orders" / "orders.go", "\nvar _ = ErrForbidden\n")
+
+
+def fail_in_testmain_with_a_network_message(target):
+    (target / "orders" / "main_test.go").write_text(
+        "package orders\n\nimport (\n\t\"log\"\n\t\"testing\"\n)\n\nfunc TestMain(m *testing.M) {\n"
+        "\tlog.Fatalf(\"dial tcp 192.0.2.1:443: connect: no such host\")\n\tm.Run()\n}\n")
+
+
+def add_a_package_whose_tests_never_run(target):
+    # Another package's tests run; this one's TestMain exits before m.Run, so its test never runs.
+    (target / "extra").mkdir()
+    (target / "extra" / "extra_test.go").write_text(
+        "package extra\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestMain(m *testing.M) { os.Exit(0) }\n\n"
+        "func TestNothing(t *testing.T) {}\n")
+
+
+def skip_a_slashed_subtest(target):
+    # t.Run("a/b", ...) names the subtest TestSuite/a/b: TestSuite is still its parent.
+    (target / "orders" / "orders_test.go").write_text(
+        "package orders\n\nimport \"testing\"\n\nfunc TestSuite(t *testing.T) {\n"
+        "\tt.Run(\"a/b\", func(t *testing.T) { t.Skip(\"later\") })\n}\n")
+
+
+def log_a_next_line_character(target):
+    # U+0085 is a line break to str.splitlines, not to go test -json, which ends its events with "\n" only.
+    (target / "orders" / "nel_test.go").write_text(
+        "package orders\n\nimport \"testing\"\n\nfunc TestNEL(t *testing.T) {\n\tt.Log(\"a\\u0085b\")\n}\n")
+
+
 def hide_unformatted_code_where_go_does_not_look(target):
     # The go command skips vendor/ and testdata/, so the format gate leaves them out too.
     for folder in ("vendor/example.com/dep", "orders/testdata"):
@@ -159,7 +191,10 @@ EXTRA = {"no go.mod": remove_go_mod, "no tests": remove_tests, "nested module": 
          "newer go": require_a_newer_go, "tagged tests": tag_the_only_tests, "skipped tests": skip_every_test,
          "vendor and testdata": hide_unformatted_code_where_go_does_not_look,
          "no packages": put_every_package_under_testdata, "skipped subtests": skip_every_subtest,
-         "logged network error": log_a_network_error_beside_a_failure, "TestMain exits 0": exit_zero_after_a_failed_test}
+         "logged network error": log_a_network_error_beside_a_failure, "TestMain exits 0": exit_zero_after_a_failed_test,
+         "undefined ErrForbidden": use_an_undefined_name_like_a_network_error,
+         "TestMain fatal": fail_in_testmain_with_a_network_message, "idle package": add_a_package_whose_tests_never_run,
+         "slashed subtest": skip_a_slashed_subtest, "next line": log_a_next_line_character}
 
 
 def run_profile(target, evidence, *extra, env=None):
@@ -249,7 +284,7 @@ class GoProfile(unittest.TestCase):
         self.assertIn("GOTOOLCHAIN=local", records[1]["notes"])
 
     def test_a_run_in_which_no_test_ran_is_blocked_never_pass(self):
-        for case in ("tagged tests", "skipped tests", "skipped subtests"):
+        for case in ("tagged tests", "skipped tests", "skipped subtests", "slashed subtest"):
             with self.subTest(case=case):
                 result, statuses, records = self.runs[case]
                 self.assertEqual(statuses, {**CLEAN, "tests": "blocked"}, result.stdout + result.stderr)
@@ -265,6 +300,33 @@ class GoProfile(unittest.TestCase):
         self.assertEqual(statuses, {**CLEAN, "tests": "fail"}, result.stdout + result.stderr)
         self.assertEqual(result.returncode, 1)
         self.assertEqual(records[4]["exit_code"], 1)
+        self.assertIn("go exited 0", records[4]["notes"])
+
+    def test_a_compiler_diagnostic_is_the_codes_failure_whatever_it_says(self):
+        result, statuses, records = self.runs["undefined ErrForbidden"]
+        self.assertEqual(statuses, {**CLEAN, "vet": "fail", "tests": "fail"}, result.stdout + result.stderr)
+        self.assertIn("ErrForbidden", records[1]["notes"] + result.stdout)
+
+    def test_a_package_that_fails_with_no_failed_test_fails_and_is_named(self):
+        # The test binary's own output (a TestMain that dies before m.Run) is the code's, not the go command's.
+        result, statuses, records = self.runs["TestMain fatal"]
+        self.assertEqual(statuses, {**CLEAN, "tests": "fail"}, result.stdout + result.stderr)
+        self.assertIn("example.com/goservice/orders", records[4]["notes"])
+        self.assertIn("dial tcp 192.0.2.1:443", result.stdout)
+
+    def test_a_package_whose_tests_never_ran_blocks_the_tests_even_when_others_ran(self):
+        result, statuses, records = self.runs["idle package"]
+        self.assertEqual(statuses, {**CLEAN, "tests": "blocked"}, result.stdout + result.stderr)
+        self.assertIn("example.com/goservice/extra", records[4]["notes"])
+        self.assertNotIn("example.com/goservice/orders", records[4]["notes"])
+
+    def test_go_test_json_is_split_on_newlines_only(self):
+        result, statuses, _ = self.runs["next line"]
+        self.assertEqual(statuses, CLEAN, result.stdout + result.stderr)
+        report = go_profile.TestReport(b'{"Action":"output","Package":"p","Test":"T","Output":"a\xc2\x85b\\n"}\n'
+                                       b'{"Action":"pass","Package":"p","Test":"T"}\n{"Action":"pass","Package":"p"}\n')
+        self.assertTrue(report.ran)
+        self.assertEqual(report.idle, [])
 
     def test_the_failure_shown_is_the_failing_tests_and_the_note_names_them(self):
         result, _, records = self.runs["test"]
@@ -415,6 +477,20 @@ class GateEnvironment(unittest.TestCase):
         self.assertIn("zz_last.go", result.stdout)
         self.assertEqual(records[0]["command"], "gofmt -l -d <3003 files>")
 
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root can read a file whatever its mode")
+    def test_an_unreadable_go_mod_is_blocked_and_the_evidence_is_written(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = copy_service(pathlib.Path(tmp) / "svc")
+            append(target / "go.mod", "\nrequire example.com/dep v1.0.0\n")
+            (target / "go.mod").chmod(0)
+            try:
+                result, statuses, records = run_profile(target, pathlib.Path(tmp) / "e.json")
+            finally:
+                (target / "go.mod").chmod(0o644)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(statuses["dependency audit"], "blocked", result.stdout + result.stderr)
+        self.assertIn("go.mod cannot be read", records[3]["notes"])
+
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root can write a folder whatever its mode")
     def test_an_unwritable_build_cache_blocks_vet_and_tests(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -433,7 +509,7 @@ class GateEnvironment(unittest.TestCase):
                      "go: -race requires cgo; enable cgo by setting CGO_ENABLED=1",
                      "go: example.com/dep@v1.0.0: Get \"https://proxy.golang.org/x\": dial tcp: lookup proxy.golang.org: no such host",
                      "go: example.com/dep@v1.0.0: module lookup disabled by GOPROXY=off",
-                     "tls: failed to verify certificate: x509: certificate signed by unknown authority",
+                     "go: example.com/dep@v1.0.0: tls: failed to verify certificate: x509: certificate signed by unknown authority",
                      "go: failed to initialize build cache at /c: mkdir /c: permission denied",
                      "go: could not create module cache: mkdir /m: read-only file system",
                      "go: writing stat cache: open /c/x: operation not permitted",
@@ -442,7 +518,10 @@ class GateEnvironment(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertIsNotNone(go_profile.environment_problem(line))
         for line in ("--- FAIL: TestTotalCents (0.00s)", "orders.go:3:2: self-assignment of n to n",
-                     "missing go.sum entry for module providing package example.com/dep"):
+                     "missing go.sum entry for module providing package example.com/dep",
+                     "orders/orders.go:16:9: undefined: ErrForbidden", "vet: orders/x.go:1:1: dial tcp is not a type",
+                     "    orders_test.go:5: x509: certificate signed by unknown authority",
+                     "go: open /x/orders.go: operation not permitted", "Forbidden"):
             with self.subTest(line=line):
                 self.assertIsNone(go_profile.environment_problem(line))
 
@@ -661,6 +740,13 @@ class ProfileFlag(unittest.TestCase):
             self.assertIn("--profile go disagrees with aek.yaml", result.stdout + result.stderr)
 
     def test_an_unknown_profile_name_is_refused_not_run_as_python(self):
+        import verify  # pyright: ignore[reportMissingImports]
+
+        for unknown in (lambda: consumer.copies("github", "rust"), lambda: verify.profile_module("rust")):
+            with self.assertRaises(ValueError):
+                unknown()
+        self.assertEqual(verify.profile_module(None).__name__, "python_profile")
+        self.assertEqual(verify.profile_module("go").__name__, "go_profile")
         with tempfile.TemporaryDirectory() as tmp, mock.patch("python_profile.run") as python:
             with self.assertRaises(ValueError):
                 ci_checks.run_ci(pathlib.Path(tmp), "main", pathlib.Path(tmp) / "e.json", pathlib.Path(tmp), "rust")
