@@ -42,7 +42,7 @@ A Go fixture, `examples/go-service`, and `tests/test_go_profile.py`: the fixture
 
 ## 5. Amendment (phase 15, `docs/phase-15/PHASE.md`): the tests gate's timeout
 
-The owner approved this section at commit `d12bf11`. The agent edited it after approval: `a6393ca` replaced one consequence without saying so. `1f6535b`, `97941a6` and the commit after R3 round 3 corrected it. The owner approved the corrected text at `8a642fb`; see the phase record. At the owner's request, the commit after `0491a72` fixes low review findings in the hung binary's margin. R3 round 5 approved it at `2bae20f`; it awaits the owner's approval.
+The owner approved this section at commit `d12bf11`. The agent edited it after approval: `a6393ca` replaced one consequence without saying so. `1f6535b`, `97941a6` and the commit after R3 round 3 corrected it. The owner approved the corrected text at `8a642fb`; see the phase record. At the owner's request, the commit after `0491a72` fixes low review findings in the hung binary's margin. R3 round 5 approved it at `2bae20f`, and the owner approved the text at `6ac7424`.
 
 - **Context.**
   - The gates clear `GOFLAGS`, so a consumer cannot pass `-timeout`, and `go test`'s default applies. The go command passes `-test.timeout=10m0s` to each test binary, which panics with a stack dump 10 minutes after its tests start (`m.Run`). The go command's backup counts from the binary's launch instead. It sends SIGQUIT at the timeout plus a tenth of it (at least one minute), which is 11 minutes. It force-closes the binary a tenth of the timeout later, which is 12.

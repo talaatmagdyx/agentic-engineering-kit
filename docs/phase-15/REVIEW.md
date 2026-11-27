@@ -15,7 +15,7 @@
 | 4 | `8a642fb` | approve | approve | approve | None above low; the owner asked for the lows to be fixed |
 | 5 | `2bae20f` | **approve** | **approve** | **approve** | None above low; the lows were fixed in the next commit |
 
-The owner approved the corrections and accepted the corrected exception at `8a642fb` (`PHASE.md`, owner decisions). The round 5 fixes await the owner's approval.
+The owner approved the corrections and accepted the corrected exception at `8a642fb` (`PHASE.md`, owner decisions). The owner approved the round 5 fixes and accepted the edited margins at `6ac7424`, which adds only wording fixes to `2bae20f` (`PHASE.md`, owner decisions).
 
 ## Deferred findings (a follow-up phase)
 
