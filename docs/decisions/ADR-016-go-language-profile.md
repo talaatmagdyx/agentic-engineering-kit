@@ -16,7 +16,7 @@
 |---|---|---|
 | format | `gofmt -l <every tracked .go file>` | any file is listed |
 | vet | `go vet ./...` | non-zero exit |
-| test | `go test -race -count=1 -timeout=15m ./...` (`-timeout` since §5) | non-zero exit (a failing test or a detected data race) |
+| test | `go test -race -count=1 -timeout=15m -json ./...` (`-json` since phase 13's round 2, `-timeout` since §5) | a failed test in the `-json` events whatever the exit code, or a non-zero exit (a failing test, a detected data race, a timeout) |
 | secrets | Gitleaks, as the Python profile | a finding |
 | dependency audit | OSV-Scanner on `go.mod` / `go.sum` | an advisory; `nothing_to_audit` when `go.mod` names no requirement |
 
@@ -40,13 +40,16 @@
 
 A Go fixture, `examples/go-service`, and `tests/test_go_profile.py`: the fixture passes; one negative fixture per gate fails it (an unformatted file, a vet error, a failing test, a data race, a planted secret); no `go.mod` → `blocked`; `go` missing from `PATH` → `blocked`; the evidence validates against the schema. The existing Python tests run unchanged and must still pass.
 
-## 5. Amendment (phase 15, accepted 2026-11-27 by the owner, `docs/phase-15/PHASE.md`): the tests gate's timeout
+## 5. Amendment (phase 15, `docs/phase-15/PHASE.md`): the tests gate's timeout
+
+The owner approved this section at commit `d12bf11`. The agent corrected it after R3 round 1, and the corrected text awaits the owner's acceptance; see the phase record.
 
 - **Context.**
-  - The gates clear `GOFLAGS`, so a consumer cannot pass `-timeout`, and `go test`'s default applies. The go command passes `-test.timeout=10m0s` to each test binary, which panics with a stack dump at 10 minutes. The go command's own kill is a backup, at the timeout plus a tenth of it, at least one minute: 11 minutes.
+  - The gates clear `GOFLAGS`, so a consumer cannot pass `-timeout`, and `go test`'s default applies. The go command passes `-test.timeout=10m0s` to each test binary, which panics with a stack dump 10 minutes after its tests start (`m.Run`). The go command's backup sends SIGQUIT at the timeout plus a tenth of it, at least one minute, which is 11 minutes, and force-closes the binary one more such interval later, which is 12.
   - LoopNook's largest package, end-to-end tests under the race detector, grew past 10 minutes. Its verify failed with no failing test.
-- **Decision.** The tests gate passes `-timeout=15m`. The binary's panic and its evidence then still come before the kit's CI stub cancels its job at 20 minutes.
+- **Decision.** The tests gate passes `-timeout=15m`.
 - **Consequences.**
   - A healthy package that takes 10 to 15 minutes passes.
-  - A hung test panics at 15 minutes instead of 10, per package, and the backup kill comes at 16.5 minutes instead of 11.
-  - A package that needs more than 15 minutes still fails, and the whole tests gate, with the other gates, must still fit in the stub's 20-minute job. Raising that limit would be a change to a CI template, a separate decision.
+  - **A hung test.** It panics at 15 minutes instead of 10, per binary, counted from `m.Run`. The backup's SIGQUIT comes at 16.5 minutes, and the force-close at about 18, instead of 11 and 12. A hang in `TestMain` before `m.Run` is stopped only by the backup.
+  - **The stub's 20-minute job.** The panic comes before the job is cancelled only if everything before the hung binary's tests start takes under about 5 minutes. That covers the checkouts, setup, the earlier gates, the race build, the wait for a `-p` slot and `TestMain` setup. It was about 10 minutes before. Past that, the job is cancelled with no evidence. A cancelled required check does not pass. A test checks that the worst case per binary fits inside the stub's limit.
+  - **A package that needs more than 15 minutes** still fails. Raising the stub's limit would be a change to a CI template, a separate decision.

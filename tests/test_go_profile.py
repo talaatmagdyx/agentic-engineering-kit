@@ -241,6 +241,17 @@ class GoProfile(unittest.TestCase):
         for record in (records[0], records[1], records[4]):
             self.assertRegex(record["notes"], r"GOVERSION=go1\.\d+.*, GOROOT=\S+", record["tool"])
 
+    def test_the_tests_gate_timeout_fits_inside_the_go_stubs_job(self):
+        # Phase 15: the go command's backup signals at timeout + max(1m, timeout/10) and force-closes one such delay
+        # later. That worst case per binary must fit inside the stub's job, or a hung test ends as a cancelled job.
+        argv = dict((name, argv) for name, _, argv in go_profile.gates(ROOT, []))["tests"]
+        (flag,) = [a for a in argv if a.startswith("-timeout=")]
+        self.assertRegex(flag, r"^-timeout=\d+m$")
+        timeout = int(flag[len("-timeout="):-1])
+        stub = (ROOT / "templates" / "ci" / "github-verify-go.yml").read_text(encoding="utf-8")
+        (limit,) = [int(line.split(":")[1]) for line in stub.splitlines() if line.strip().startswith("timeout-minutes:")]
+        self.assertLess(timeout + 2 * max(1, timeout / 10), limit)
+
     def test_each_broken_copy_fails_its_own_gate_only(self):
         for name, (_, gate) in CASES.items():
             if gate is None:
