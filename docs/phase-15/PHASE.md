@@ -1,6 +1,6 @@
 # Phase 15 — The Go tests gate passes its own timeout
 
-- **Status:** proposed 2026-11-27. Not approved yet: the owner decisions below are empty until the owner answers. Work happens on the branch `go-test-timeout`, and reaches `main` only through a pull request the owner merges.
+- **Status:** approved 2026-11-27 (the owner decisions below). Work happens on the branch `go-test-timeout`, and reaches `main` only through a pull request the owner merges.
 - **Requested by:** the owner, 2026-11-27, in the chat answer "Please fix all".
   - **What happened.** LoopNook's verify failed twice at 601 s with no failing test. The tests gate runs `go test -race -count=1 -json ./...` with `GOFLAGS` cleared and no `-timeout`. The go command therefore passes `-test.timeout=10m0s` to each test binary, and the binary panics at 10 minutes. The go command's own kill is only a backup, at 11 minutes.
   - **The two halves.** LoopNook moved a slow test out of its largest package (its LN-029), which is its half. This phase is the kit's.
@@ -16,10 +16,10 @@ Normally written by the owner in an editor. When the owner answers in chat, the 
 
 | Decision | Token | By | At | Evidence |
 |---|---|---|---|---|
-| (pending) Design approval of this phase and its ADR-016 amendment | `design_approved` | | | |
-| (pending) Security exception for a High-risk change on an advisory repository (`docs/07`) | `risk_accepted` | | | |
+| Design approval of this phase and its ADR-016 amendment | `design_approved` | owner (recorded by the agent from the owner's chat answer: "Yes", given to "Do you approve kit phase 15 as proposed at `d12bf11`, and accept its security exception, or leave it for now?") | 2026-11-27 | This file and the ADR-016 §5 amendment at commit `d12bf11` |
+| Security exception for a High-risk change on an advisory repository (`docs/07`) | `risk_accepted` | owner (recorded by the agent from the same answer) | 2026-11-27 | The risk, scope, expiry and mitigating controls exactly as proposed below, at commit `d12bf11` |
 
-**Proposed for the security exception:**
+**The security exception, as proposed and accepted:**
 - **Risk.** A hung test is stopped later: the test binary panics, with its stack dump, at 15 minutes instead of 10. The go command's backup kill comes at 16.5 minutes instead of 11. This applies per package, and `go test ./...` runs at most `-p` packages at once. Every repository that uses the Go profile is affected. Within the kit's CI stub, whose job limit is 20 minutes, the panic and its evidence still come before the job is cancelled.
 - **Scope.** The files below.
 - **Expiry.** When this phase closes.
