@@ -243,8 +243,9 @@ class GoProfile(unittest.TestCase):
 
     def test_the_tests_gate_timeout_fits_inside_the_go_stubs_job(self):
         # Phase 15: with wd = max(5s, timeout/10), the go command's backup signals at timeout + max(1m, wd) and
-        # force-closes wd later; 2 * max(1, timeout/10) is exact from 10m and an overestimate below. That worst case per binary must leave a margin inside the stub's job for checkout, setup and the
-        # earlier gates, or a hung test ends as a cancelled job with no evidence.
+        # force-closes wd later; 2 * max(1, timeout/10) is exact from 10m and an overestimate below. That worst
+        # case per binary must leave a margin inside the stub's job for checkout, setup and the earlier gates, or
+        # a hung test ends as a cancelled job with no evidence.
         argv = dict((name, argv) for name, _, argv in go_profile.gates(ROOT, []))["tests"]
         (flag,) = [a for a in argv if a.startswith("-timeout=")]
         self.assertRegex(flag, r"^-timeout=\d+m$")
