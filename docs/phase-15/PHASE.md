@@ -18,9 +18,10 @@ Normally written by the owner in an editor. When the owner answers in chat, the 
 
 | Decision | Token | By | At | Evidence |
 |---|---|---|---|---|
-| Design approval of this phase and its ADR-016 amendment | `design_approved` | owner (recorded by the agent from the owner's chat answer: "Yes", given to "Do you approve kit phase 15 as proposed at `d12bf11`, and accept its security exception, or leave it for now?") | 2026-11-27 | This file and the ADR-016 §5 amendment at commit `d12bf11` |
+| Design approval of this phase and its ADR-016 amendment | `design_approved` | owner (recorded by the agent from the owner's chat answer: "Yes", given to "Do you approve kit phase 15 as proposed at `d12bf11`, and accept its security exception, or leave it for now?") | 2026-11-27 | This file and the ADR-016 §5 amendment at commit `d12bf11`. SUPERSEDED in part: the approved text overstated the same guarantee in §5's Decision line, and misstated the first version's history (it said no decision had been recorded for it). The agent corrected both after approval, in `a6393ca` and `1f6535b` |
 | Security exception for a High-risk change on an advisory repository (`docs/07`) | `risk_accepted` | owner (recorded by the agent from the same answer) | 2026-11-27 | The risk, scope, expiry and mitigating controls as proposed at commit `d12bf11`. SUPERSEDED in part: R3 round 1 found its last sentence of the risk overstated (below) |
-| (pending) Acceptance of the corrected risk below, and of the ADR-016 §5 text as corrected after approval | `risk_accepted` | | | |
+| (pending) Approval of the corrections made after approval: the proposal history above, and the ADR-016 §5 text as of the commit put to the owner | `design_approved` | | | |
+| (pending) Acceptance of the corrected security exception below. It includes a new mitigating test that is already committed, in `1f6535b`, ahead of this acceptance; it only adds a check | `risk_accepted` | | | |
 
 **The security exception, as accepted at `d12bf11`.** Kept verbatim. Its last sentence is what R3 round 1 found overstated:
 
@@ -29,17 +30,22 @@ Normally written by the owner in an editor. When the owner answers in chat, the 
 **The corrected security exception (proposed after R3 round 1; scope, expiry and controls unchanged, plus a test):**
 
 - **Risk.**
-  - **How long a hung test runs.** It runs longer than before. The 15 minutes count from the moment the test binary starts its tests, `m.Run`; they do not count from the start of the job, or even of the binary.
-    - The binary then panics, with its stack dump. That is at 15 minutes instead of 10.
-    - The go command's backup sends SIGQUIT at 16.5 minutes instead of 11. It force-closes the binary up to 1.5 minutes later, so the worst case is about 18 minutes per binary, against 12 before.
-    - A hang in `TestMain` before `m.Run` never panics, and only the backup stops it.
+  - **How long a hung test runs.** It runs longer than before, and two clocks stop it.
+    - *The binary's own panic,* with its stack dump: 15 minutes after the binary starts its tests (`m.Run`), instead of 10. A hang in `TestMain` before `m.Run` never panics.
+    - *The go command's backup,* counted from the binary's launch, before package init and `TestMain`. It sends SIGQUIT at 16.5 minutes instead of 11, and force-closes the binary 1.5 minutes later. The worst case is therefore about 18 minutes per binary, against 12 before.
+    - *Which one ends the test:* when `TestMain` takes more than 1.5 minutes before `m.Run`, the backup's SIGQUIT comes first and the panic never does. Go still prints a stack dump on SIGQUIT, and the result is the same failure.
     - This applies per package, and `go test ./...` runs at most `-p` packages at once. Every repository that uses the Go profile is affected.
   - **What the stub's 20-minute job leaves.**
-    - *Before:* about 10 minutes for everything before the hung binary's tests start: the checkouts, the setup, the earlier gates, the race build, the wait for a `-p` slot and any `TestMain` setup.
-    - *After:* about 5 minutes, or about 2 if the binary ignores the panic and runs to the force-close.
+    - *What the budget covers.* Evidence is written only after the whole tests gate ends, and `go test ./...` ends only when every package has finished. So a hung test's failure reaches the evidence only if, within the 20 minutes, these all finish:
+      - the checkouts, the setup and the earlier gates;
+      - the race build;
+      - every package, the hung one included.
+    - *For the hung binary:* it must launch within about 2 minutes of the job's start if it runs to the force-close (when its alarm is turned off, or it wedges), or within about 5 minutes if it panics. Before this phase, the margins were about 8 and 10 minutes.
+    - *Packages that run alongside it or after it,* in other `-p` slots, must also finish by the job's end.
+    - *A slow but healthy package* that now passes locally in 10 to 15 minutes has the same limit in the stub: it must start and finish within the job. Before this phase it failed at 10 minutes, with evidence.
     - *Unmeasured:* nobody has measured how long the stub takes to reach `go test`.
-    - *When the budget runs out:* the job is cancelled with no evidence at all, since evidence is written after every gate. The cancelled required check does not pass, so this fails closed and loses only the diagnosis.
-  - **What reaches the reader.** The panic's stack dump is not shown in the evidence yet: the gate drops it (the follow-up C04 below). The evidence records the package as failed with no failed test.
+    - *When the job runs out of time:* it is cancelled with no evidence at all. A cancelled required check does not pass, so this fails closed and loses only the diagnosis.
+  - **What reaches the reader.** The panic's stack dump is not shown in the evidence yet: the gate drops it (the follow-up from the first version's review, C04, below). The evidence records the package as failed with no failed test.
   - **Test code can opt out of the panic.** A `TestMain` can turn the panic off with `flag.Set("test.timeout", "0")`; it cannot change the go command's backup. That was already true before this phase.
 - **Scope.** The files below.
 - **Expiry.** When this phase closes.
@@ -47,7 +53,7 @@ Normally written by the owner in an editor. When the owner answers in chat, the 
   - an R3 review;
   - the existing test suite unchanged;
   - the CI stub's 20-minute job limit unchanged;
-  - a new test that fails if the tests gate's worst case per binary (timeout plus twice the go command's wait delay) no longer fits inside the Go stub's `timeout-minutes`.
+  - a new test, already committed in `1f6535b` and tightened after R3 round 2, that fails unless the tests gate's worst case per binary leaves a 2-minute margin inside the Go stub's `timeout-minutes`. The worst case is the timeout plus twice the go command's wait delay. The test guards the per-binary bound only, not the whole job.
 
 ## Scope (one small deliverable)
 
@@ -58,8 +64,9 @@ The Go profile's tests gate becomes `go test -race -count=1 -timeout=15m -json .
 - The Python profile, the CI stubs, and any other gate or its result rules.
 - A per-repository timeout setting.
 - A release tag.
-- That the evidence of a timed-out package drops Go's "test timed out" panic line and its stack dump. test2json gives them to the running test, which never gets a `fail` event. This is older than this phase, and is a follow-up (finding C04 of the first version's review, R03 of round 1).
+- That the evidence of a timed-out package drops Go's "test timed out" panic line and its stack dump. test2json gives them to the running test, which never gets a `fail` event. This is older than this phase, and is a follow-up (the first version's review, finding C04; this version's round 1, R03).
 - Writing partial evidence when a job is cancelled, measuring the stub's time to reach `go test`, and adding the kit's own gate code (`scripts/*_profile.py`, `profiles/**`, `templates/ci/**`) to the risk floor, which rates this change medium today (R3 round 1, S03). Follow-ups.
+- A wall-clock limit for the tests gate itself. A local agent's tool call stops at 10 minutes, so a hung test run locally ends as a killed command, not as `fail` with evidence (R3 round 1 R04, round 2 R04). Follow-up.
 
 ## File/module ownership
 
@@ -73,7 +80,7 @@ The tests gate's command, which evidence records as `command`, gains `-timeout=1
 
 ## Tests
 
-`tests/test_go_profile.py` expects the new command, and checks that the gate's worst case per binary fits inside the Go stub's job limit. The whole existing suite must pass unchanged.
+`tests/test_go_profile.py` expects the new command, and checks that the gate's worst case per binary leaves a 2-minute margin inside the Go stub's job limit. The whole existing suite must pass unchanged.
 
 ## Rollback / revert
 

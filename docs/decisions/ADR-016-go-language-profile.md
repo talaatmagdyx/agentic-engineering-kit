@@ -42,14 +42,18 @@ A Go fixture, `examples/go-service`, and `tests/test_go_profile.py`: the fixture
 
 ## 5. Amendment (phase 15, `docs/phase-15/PHASE.md`): the tests gate's timeout
 
-The owner approved this section at commit `d12bf11`. The agent corrected it after R3 round 1, and the corrected text awaits the owner's acceptance; see the phase record.
+The owner approved this section at commit `d12bf11`. The agent corrected it after approval, in `a6393ca` and after R3 rounds 1 and 2. The corrected text awaits the owner's approval; see the phase record.
 
 - **Context.**
-  - The gates clear `GOFLAGS`, so a consumer cannot pass `-timeout`, and `go test`'s default applies. The go command passes `-test.timeout=10m0s` to each test binary, which panics with a stack dump 10 minutes after its tests start (`m.Run`). The go command's backup sends SIGQUIT at the timeout plus a tenth of it, at least one minute, which is 11 minutes, and force-closes the binary one more such interval later, which is 12.
+  - The gates clear `GOFLAGS`, so a consumer cannot pass `-timeout`, and `go test`'s default applies. The go command passes `-test.timeout=10m0s` to each test binary, which panics with a stack dump 10 minutes after its tests start (`m.Run`). The go command's backup counts from the binary's launch instead. It sends SIGQUIT at the timeout plus a tenth of it (at least one minute), which is 11 minutes. It force-closes the binary a tenth of the timeout later, which is 12.
   - LoopNook's largest package, end-to-end tests under the race detector, grew past 10 minutes. Its verify failed with no failing test.
 - **Decision.** The tests gate passes `-timeout=15m`.
 - **Consequences.**
-  - A healthy package that takes 10 to 15 minutes passes.
-  - **A hung test.** It panics at 15 minutes instead of 10, per binary, counted from `m.Run`. The backup's SIGQUIT comes at 16.5 minutes, and the force-close at about 18, instead of 11 and 12. A hang in `TestMain` before `m.Run` is stopped only by the backup.
-  - **The stub's 20-minute job.** The panic comes before the job is cancelled only if everything before the hung binary's tests start takes under about 5 minutes. That covers the checkouts, setup, the earlier gates, the race build, the wait for a `-p` slot and `TestMain` setup. It was about 10 minutes before. Past that, the job is cancelled with no evidence. A cancelled required check does not pass. A test checks that the worst case per binary fits inside the stub's limit.
+  - **A healthy package that takes 10 to 15 minutes** passes when run locally. In the stub it must also start and finish within the 20-minute job, as below.
+  - **A hung test.** It panics 15 minutes after `m.Run`, instead of 10. The backup, counted from the binary's launch, sends SIGQUIT at 16.5 minutes and force-closes at about 18, instead of 11 and 12. A hang in `TestMain` before `m.Run`, or a `TestMain` setup longer than 1.5 minutes, is stopped by the backup's SIGQUIT, which also prints a stack dump.
+  - **The stub's 20-minute job.**
+    - *Evidence is written only after the whole tests gate ends.* So a failure reaches the evidence only if the setup, the earlier gates, the race build and every package all finish within the job.
+    - *The hung binary's margin.* It must launch within about 5 minutes of the job's start if it panics, or about 2 if it runs to the force-close. Before this phase the margins were about 10 and 8 minutes.
+    - *Past that,* the job is cancelled with no evidence. A cancelled required check does not pass.
+    - *A test checks* that the worst case per binary leaves 2 minutes inside the stub's limit.
   - **A package that needs more than 15 minutes** still fails. Raising the stub's limit would be a change to a CI template, a separate decision.
