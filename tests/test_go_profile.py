@@ -236,7 +236,7 @@ class GoProfile(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertEqual([r["tool"] for r in records], TOOLS)
         self.assertEqual({r["profile"] for r in records}, {"go"})
-        self.assertEqual(records[4]["command"], "go test -race -count=1 -json ./...")
+        self.assertEqual(records[4]["command"], "go test -race -count=1 -timeout=15m -json ./...")
         self.assertRegex(records[0]["environment"], r"; go1\.\d+")
         for record in (records[0], records[1], records[4]):
             self.assertRegex(record["notes"], r"GOVERSION=go1\.\d+.*, GOROOT=\S+", record["tool"])

@@ -8,7 +8,7 @@
   - the kit's Go CI stub ends the job at 20 minutes, before a 30-minute timeout, so a hung test would end as a cancelled job with no evidence;
   - the stated bound was wrong: the backup kill for 30 minutes is at 33.
 
-  This version takes 15 minutes. It was never committed to the branch; it is kept as a patch.
+  This version takes 15 minutes. The first version was taken off the branch before any decision was recorded; it is kept as a patch.
 
 ## Owner decisions
 
@@ -20,6 +20,7 @@ Normally written by the owner in an editor. When the owner answers in chat, the 
 | Security exception for a High-risk change on an advisory repository (`docs/07`) | `risk_accepted` | owner (recorded by the agent from the same answer) | 2026-11-27 | The risk, scope, expiry and mitigating controls exactly as proposed below, at commit `d12bf11` |
 
 **The security exception, as proposed and accepted:**
+
 - **Risk.** A hung test is stopped later: the test binary panics, with its stack dump, at 15 minutes instead of 10. The go command's backup kill comes at 16.5 minutes instead of 11. This applies per package, and `go test ./...` runs at most `-p` packages at once. Every repository that uses the Go profile is affected. Within the kit's CI stub, whose job limit is 20 minutes, the panic and its evidence still come before the job is cancelled.
 - **Scope.** The files below.
 - **Expiry.** When this phase closes.

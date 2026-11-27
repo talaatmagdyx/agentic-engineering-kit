@@ -216,7 +216,9 @@ def gates(target, files):
         ("vet", "go", ["go", "vet", "./..."]),
         ("secrets", "gitleaks", ["gitleaks", "stdin", "--no-banner", "--no-color", "--redact", "--exit-code", "1"]),
         ("dependency audit", "osv-scanner", ["osv-scanner", "scan", "source", "--lockfile", str(target / "go.mod")]),
-        ("tests", "go", ["go", "test", "-race", "-count=1", "-json", "./..."]),
+        # -timeout: GOFLAGS is cleared, so without it go test's 10-minute default per package would apply; 15m
+        # keeps the binary's panic, with its stack dump, inside the CI stub's 20-minute job (phase 15, ADR-016 §5).
+        ("tests", "go", ["go", "test", "-race", "-count=1", "-timeout=15m", "-json", "./..."]),
     ]
 
 

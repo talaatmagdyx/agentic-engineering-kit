@@ -16,7 +16,7 @@
 |---|---|---|
 | format | `gofmt -l <every tracked .go file>` | any file is listed |
 | vet | `go vet ./...` | non-zero exit |
-| test | `go test -race -count=1 ./...` | non-zero exit (a failing test or a detected data race) |
+| test | `go test -race -count=1 -timeout=15m ./...` (`-timeout` since §5) | non-zero exit (a failing test or a detected data race) |
 | secrets | Gitleaks, as the Python profile | a finding |
 | dependency audit | OSV-Scanner on `go.mod` / `go.sum` | an advisory; `nothing_to_audit` when `go.mod` names no requirement |
 
@@ -40,13 +40,13 @@
 
 A Go fixture, `examples/go-service`, and `tests/test_go_profile.py`: the fixture passes; one negative fixture per gate fails it (an unformatted file, a vet error, a failing test, a data race, a planted secret); no `go.mod` → `blocked`; `go` missing from `PATH` → `blocked`; the evidence validates against the schema. The existing Python tests run unchanged and must still pass.
 
-## 5. Amendment (phase 15, proposed 2026-11-27): the tests gate's timeout
+## 5. Amendment (phase 15, accepted 2026-11-27 by the owner, `docs/phase-15/PHASE.md`): the tests gate's timeout
 
 - **Context.**
   - The gates clear `GOFLAGS`, so a consumer cannot pass `-timeout`, and `go test`'s default applies. The go command passes `-test.timeout=10m0s` to each test binary, which panics with a stack dump at 10 minutes. The go command's own kill is a backup, at the timeout plus a tenth of it, at least one minute: 11 minutes.
   - LoopNook's largest package, end-to-end tests under the race detector, grew past 10 minutes. Its verify failed with no failing test.
-- **Decision (proposed).** The tests gate passes `-timeout=15m`. The binary's panic and its evidence then still come before the kit's CI stub cancels its job at 20 minutes.
+- **Decision.** The tests gate passes `-timeout=15m`. The binary's panic and its evidence then still come before the kit's CI stub cancels its job at 20 minutes.
 - **Consequences.**
   - A healthy package that takes 10 to 15 minutes passes.
   - A hung test panics at 15 minutes instead of 10, per package, and the backup kill comes at 16.5 minutes instead of 11.
-  - A package that needs more than about 17 minutes cannot pass in the stub's CI. Raising the stub's job limit would be a change to a CI template, a separate decision.
+  - A package that needs more than 15 minutes still fails, and the whole tests gate, with the other gates, must still fit in the stub's 20-minute job. Raising that limit would be a change to a CI template, a separate decision.
