@@ -1,6 +1,6 @@
 # Phase 15 — The Go tests gate passes its own timeout
 
-- **Status:** approved 2026-11-27, then reopened by R3 round 1: the accepted risk overstated a guarantee, and its corrected text awaits the owner (below). Work happens on the branch `go-test-timeout`, and reaches `main` only through a pull request the owner merges.
+- **Status:** approved 2026-11-27, then reopened by R3 round 1. The accepted risk overstated a guarantee, and the approved text misstated the first version's history. The corrected exception and the corrected design text both await the owner (the two pending rows below). Work happens on the branch `go-test-timeout`, and reaches `main` only through a pull request the owner merges.
 - **Requested by:** the owner, 2026-11-27, in the chat answer "Please fix all".
   - **What happened.** LoopNook's verify failed twice at 601 s with no failing test. The tests gate runs `go test -race -count=1 -json ./...` with `GOFLAGS` cleared and no `-timeout`. The go command therefore passes `-test.timeout=10m0s` to each test binary, and the binary panics at 10 minutes. The go command's own kill is only a backup, at 11 minutes.
   - **The two halves.** LoopNook moved a slow test out of its largest package (its LN-029), which is its half. This phase is the kit's.
@@ -18,7 +18,7 @@ Normally written by the owner in an editor. When the owner answers in chat, the 
 
 | Decision | Token | By | At | Evidence |
 |---|---|---|---|---|
-| Design approval of this phase and its ADR-016 amendment | `design_approved` | owner (recorded by the agent from the owner's chat answer: "Yes", given to "Do you approve kit phase 15 as proposed at `d12bf11`, and accept its security exception, or leave it for now?") | 2026-11-27 | This file and the ADR-016 §5 amendment at commit `d12bf11`. SUPERSEDED in part: the approved text overstated the same guarantee in §5's Decision line, and misstated the first version's history (it said no decision had been recorded for it). The agent corrected both after approval, in `a6393ca` and `1f6535b` |
+| Design approval of this phase and its ADR-016 amendment | `design_approved` | owner (recorded by the agent from the owner's chat answer: "Yes", given to "Do you approve kit phase 15 as proposed at `d12bf11`, and accept its security exception, or leave it for now?") | 2026-11-27 | This file and the ADR-016 §5 amendment at commit `d12bf11`. SUPERSEDED in part: the approved text overstated the same guarantee in §5's Decision line, and misstated the first version's history. It said no decision had been recorded for the first version, and that the first version was never committed and was kept as a patch. In fact it was commit `669e9de`, kept as a local branch. The agent edited this text after approval: `a6393ca`, the implementation, repeated the misstatement and replaced one approved §5 consequence without saying so; `1f6535b`, `97941a6` and the commit after R3 round 3 corrected it |
 | Security exception for a High-risk change on an advisory repository (`docs/07`) | `risk_accepted` | owner (recorded by the agent from the same answer) | 2026-11-27 | The risk, scope, expiry and mitigating controls as proposed at commit `d12bf11`. SUPERSEDED in part: R3 round 1 found its last sentence of the risk overstated (below) |
 | (pending) Approval of the corrections made after approval: the proposal history above, and the ADR-016 §5 text as of the commit put to the owner | `design_approved` | | | |
 | (pending) Acceptance of the corrected security exception below. It includes a new mitigating test that is already committed, in `1f6535b`, ahead of this acceptance; it only adds a check | `risk_accepted` | | | |
@@ -40,7 +40,7 @@ Normally written by the owner in an editor. When the owner answers in chat, the 
       - the checkouts, the setup and the earlier gates;
       - the race build;
       - every package, the hung one included.
-    - *For the hung binary:* it must launch within about 2 minutes of the job's start if it runs to the force-close (when its alarm is turned off, or it wedges), or within about 5 minutes if it panics. Before this phase, the margins were about 8 and 10 minutes.
+    - *For the hung binary:* it must launch within about 5 minutes of the job's start if it panics. A binary whose alarm is off, or that is stuck, dies at the backup's SIGQUIT (16.5 minutes): Go's default SIGQUIT handler dumps the stacks and exits. That case allows about 3.5 minutes. The force-close at 18 minutes is reached only when the binary catches or ignores SIGQUIT, or when a child process the test started keeps the output pipe open. A leaked subprocess in an end-to-end test is the likely case. That case allows about 2 minutes. Before this phase, the margins were about 8 and 10 minutes.
     - *Packages that run alongside it or after it,* in other `-p` slots, must also finish by the job's end.
     - *A slow but healthy package* that now passes locally in 10 to 15 minutes has the same limit in the stub: it must start and finish within the job. Before this phase it failed at 10 minutes, with evidence.
     - *Unmeasured:* nobody has measured how long the stub takes to reach `go test`.
