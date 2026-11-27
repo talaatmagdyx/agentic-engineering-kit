@@ -236,10 +236,24 @@ class GoProfile(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertEqual([r["tool"] for r in records], TOOLS)
         self.assertEqual({r["profile"] for r in records}, {"go"})
-        self.assertEqual(records[4]["command"], "go test -race -count=1 -json ./...")
+        self.assertEqual(records[4]["command"], "go test -race -count=1 -timeout=15m -json ./...")
         self.assertRegex(records[0]["environment"], r"; go1\.\d+")
         for record in (records[0], records[1], records[4]):
             self.assertRegex(record["notes"], r"GOVERSION=go1\.\d+.*, GOROOT=\S+", record["tool"])
+
+    def test_the_tests_gate_timeout_fits_inside_the_go_stubs_job(self):
+        # Phase 15: with wd = max(5s, timeout/10), the go command's backup signals at timeout + max(1m, wd) and
+        # force-closes wd later; 2 * max(1, timeout/10) is exact from 10m and an overestimate below. That worst
+        # case per binary must leave a margin inside the stub's job for checkout, setup and the earlier gates, or
+        # a hung test ends as a cancelled job with no evidence.
+        argv = dict((name, argv) for name, _, argv in go_profile.gates(ROOT, []))["tests"]
+        (flag,) = [a for a in argv if a.startswith("-timeout=")]
+        self.assertRegex(flag, r"^-timeout=\d+m$")
+        timeout = int(flag[len("-timeout="):-1])
+        stub = (ROOT / "templates" / "ci" / "github-verify-go.yml").read_text(encoding="utf-8")
+        (limit,) = [int(line.split(":")[1]) for line in stub.splitlines() if line.strip().startswith("timeout-minutes:")]
+        margin = 2  # minutes; 16m would leave 0.8 and fail
+        self.assertLessEqual(timeout + 2 * max(1, timeout / 10), limit - margin)
 
     def test_each_broken_copy_fails_its_own_gate_only(self):
         for name, (_, gate) in CASES.items():
