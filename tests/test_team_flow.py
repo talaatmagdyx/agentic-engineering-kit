@@ -341,6 +341,12 @@ class TeamFlow(unittest.TestCase):
         row = {row["task"]: row for row in ci_checks.task_metrics(self.repo)}["T-8"]
         self.assertEqual((row["review_cost_usd"], row["review_tokens"], row["review_rounds_measured"], row["review_rounds"]),
                          (0.75, 103, 2, 3))
+        # A hand-edited ledger cannot break the metrics or count what is not a usable number.
+        (self.repo / "docs/tasks/T-8/FINDINGS-R2-3.json").write_text(
+            '{"round": 3, "findings": [], "usage": {"cost_usd": 1' + "0" * 400 + ', "input_tokens": true, "output_tokens": 2.5, '
+            '"cache_read_tokens": -4, "cache_creation_tokens": NaN}}')
+        row = {row["task"]: row for row in ci_checks.task_metrics(self.repo)}["T-8"]
+        self.assertEqual((row["review_cost_usd"], row["review_tokens"]), (0.25, 100))
 
 
 class ProjectDependencies(unittest.TestCase):

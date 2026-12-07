@@ -432,6 +432,8 @@ def task_metrics(repo):
     dates are the ones people and the agent wrote."""
     import datetime
 
+    import review  # pyright: ignore[reportMissingImports]
+
     rows = []
     for dossier in sorted(p for p in (repo / "docs" / "tasks").glob("*") if p.is_dir()):
         try:
@@ -451,10 +453,11 @@ def task_metrics(repo):
                 continue
             spent = written.get("usage") if isinstance(written, dict) else None
             if isinstance(spent, dict):  # ADR-018: what each review cost, where the ledger records it
+                # The ledger is the author's file: only usable numbers count, so a hand edit cannot break the metrics.
                 measured += 1
-                cost += spent.get("cost_usd", 0) if isinstance(spent.get("cost_usd"), (int, float)) else 0
-                tokens += sum(spent.get(k, 0) for k in ("input_tokens", "output_tokens", "cache_creation_tokens",
-                                                       "cache_read_tokens") if isinstance(spent.get(k), int))
+                cost += review.measure(spent.get("cost_usd")) or 0
+                tokens += sum(review.measure(spent.get(k), int) or 0 for k in ("input_tokens", "output_tokens",
+                                                                               "cache_creation_tokens", "cache_read_tokens"))
         steps = [step.get("to") for step in history if isinstance(step, dict)]
         rows.append({"task": dossier.name, "state": state.get("state"),
                      "risk": (DECLARED.search((dossier / "TASK.md").read_text(errors="replace")) or [None, None])[1] if (dossier / "TASK.md").is_file() else None,

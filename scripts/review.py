@@ -18,6 +18,7 @@ ancestor of it with only this task's ledgers changed since, and, from round 3 on
 records a human `escalation` (B09-5, B09-6).
 """
 import json
+import math
 import os
 import pathlib
 import re
@@ -35,9 +36,21 @@ SCHEMA = json.loads((KIT / "schemas" / "findings.schema.json").read_text())
 REVIEW = tomllib.loads((KIT / "profiles" / "review.toml").read_text())
 DECLARED = re.compile(r"^- Risk:\s*(low|medium|high|critical)\s*$", re.M | re.I)
 # The reviewer reply's fields copied into a ledger's `usage` (ADR-018): (ledger key, where it sits in the reply).
-USAGE = (("cost_usd", ("total_cost_usd",)), ("input_tokens", ("usage", "input_tokens")),
-         ("output_tokens", ("usage", "output_tokens")), ("cache_creation_tokens", ("usage", "cache_creation_input_tokens")),
-         ("cache_read_tokens", ("usage", "cache_read_input_tokens")), ("turns", ("num_turns",)), ("duration_ms", ("duration_ms",)))
+USAGE = (("cost_usd", ("total_cost_usd",), float), ("input_tokens", ("usage", "input_tokens"), int),
+         ("output_tokens", ("usage", "output_tokens"), int), ("cache_creation_tokens", ("usage", "cache_creation_input_tokens"), int),
+         ("cache_read_tokens", ("usage", "cache_read_input_tokens"), int), ("turns", ("num_turns",), int),
+         ("duration_ms", ("duration_ms",), int))
+
+
+def measure(value, kind=float):
+    """A usable non-negative, finite number of `kind` (an int also counts as a float), else None: never a
+    bool, a string, NaN, infinity, or an integer too large for a float. Shared with `ci_checks.task_metrics`."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or (kind is int and not isinstance(value, int)):
+        return None
+    try:
+        return value if math.isfinite(float(value)) and value >= 0 else None
+    except OverflowError:
+        return None
 NO_HOOKS = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"]
 DOSSIERS = "docs/tasks/"
 TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -190,11 +203,11 @@ def usage_of(reply, model):
     """What the reviewer's session cost, from its JSON reply: a dict for the ledger's `usage`, or None when the
     reply reports none of it. Numbers that are not numbers are left out rather than trusted."""
     found = {}
-    for key, path in USAGE:
+    for key, path, kind in USAGE:
         value = reply
         for part in path:
             value = value.get(part) if isinstance(value, dict) else None
-        if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0:
+        if measure(value, kind) is not None:
             found[key] = value
     return {"model": model, **found} if found else None
 

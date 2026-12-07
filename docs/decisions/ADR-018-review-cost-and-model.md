@@ -36,7 +36,7 @@ The reviewer's isolation flags, its read-only tools, the brief, the ledger's bin
 
 ## 4. Tests
 
-In `tests/test_review.py`, with a stub in place of `claude` (no real model call):
+In `tests/test_review.py` and, for item 6, `tests/test_team_flow.py`, with a stub in place of `claude` (no real model call):
 
 1. A reply carrying cost, tokens, turns, duration and model writes them into `usage`, and the ledger validates.
 2. A reply with none of them writes no `usage`, and the ledger validates; an older ledger without `usage` still validates.
@@ -44,6 +44,8 @@ In `tests/test_review.py`, with a stub in place of `claude` (no real model call)
 4. A task with no `TASK.md`, no `- Risk:` line, or an unknown class gets the High row.
 5. The model appears in `reviewer` and `usage.model`.
 6. `--task-metrics` sums cost and tokens over a task's measured ledgers and counts them.
+
+Added after the independent review of the implementation: a number the reviewer reports badly (infinite, a bool, a float where a count belongs, negative, a string) is left out rather than written or fatal; a hand-edited ledger with an enormous, boolean or non-finite number cannot break `--task-metrics`; and item 7 runs the real command through a stub `claude` on `PATH`.
 7. The isolation flags and tool list in the command are unchanged.
 
 ## 5. Rollback

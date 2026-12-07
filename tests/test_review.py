@@ -151,7 +151,7 @@ class Review(unittest.TestCase):
 
     def costed_reviewer(self, extra):
         fake = self.repo.parent / "fake-costed.py"
-        fake.write_text("import json, sys\n"
+        fake.write_text("import json, sys\ninf = float('inf')\n"
                         f"json.dump(sys.argv[1:], open({str(self.repo.parent / 'argv.json')!r}, 'w'))\n"
                         f"print(json.dumps({{'structured_output': {OUTPUT!r}, 'permission_denials': [], **{extra!r}}}))\n")
         return [sys.executable, str(fake)]
@@ -196,6 +196,32 @@ class Review(unittest.TestCase):
         self.assertEqual(review.reviewer_model(self.repo, self.head, "T-404")[0], "claude-opus-5-5")
         self.assertEqual(review.reviewer_model(self.repo, self.risk("- Risk: low\n"), "T-1")[0], "claude-opus-5-5")
         self.assertEqual(review.reviewer_model(self.repo, self.risk("- Risk: enormous\n"), "T-1")[0], "claude-opus-5-5")
+
+    def test_a_number_the_reviewer_reports_badly_is_left_out_not_fatal(self):
+        bad = {"total_cost_usd": float("inf"), "num_turns": True, "duration_ms": 61234.7,
+               "usage": {"input_tokens": 12.5, "output_tokens": -1, "cache_read_input_tokens": "9"}}
+        ledger_file = self.repo.parent / "bad.json"
+        self.assertEqual(review.run_r2(self.repo, self.base, self.head, ledger_file, "T-1", command=self.costed_reviewer(bad)), 0)
+        self.assertNotIn("usage", json.loads(ledger_file.read_text()))
+
+    def test_7_the_real_command_keeps_its_isolation_flags_with_the_model_after_them(self):
+        head = self.risk("- Risk: medium\n")
+        seen = self.repo.parent / "real-argv.json"
+        stub = self.repo.parent / "claude"
+        stub.write_text("#!" + sys.executable + "\nimport json, sys\n"
+                        "if sys.argv[1:] == ['--version']:\n    print('stub'); sys.exit(0)\n"
+                        f"json.dump(sys.argv[1:], open({str(seen)!r}, 'w'))\n"
+                        f"print(json.dumps({{'structured_output': {OUTPUT!r}, 'permission_denials': []}}))\n")
+        stub.chmod(0o755)
+        old = os.environ["PATH"]
+        os.environ["PATH"] = f"{stub.parent}{os.pathsep}{old}"
+        try:
+            self.assertEqual(review.run_r2(self.repo, self.base, head, self.repo.parent / "real.json", "T-1"), 0)
+        finally:
+            os.environ["PATH"] = old
+        argv = json.loads(seen.read_text())
+        self.assertEqual(argv[:-2], review.r2_command(str(stub))[1:])
+        self.assertEqual(argv[-2:], ["--model", "claude-sonnet-5-5"])
 
     def test_5_the_model_is_named_in_the_reviewer_text(self):
         head = self.risk("- Risk: medium\n")
