@@ -1,0 +1,16 @@
+# The R2 reviewer's model and effort by the task's declared risk class (ADR-018).
+# Kit-owned. Full model IDs, never aliases, so a review is reproducible and an alias that moves to a new
+# model cannot change cost or behaviour unnoticed. `effort` is optional; when left out the reviewer runs
+# at Claude Code's default effort. A class this file does not name, or a task with no readable class,
+# gets `fallback`: when in doubt, the stronger model.
+
+fallback = "high"
+
+[class.medium]
+model = "claude-sonnet-5-5"
+
+[class.high]
+model = "claude-opus-5-5"
+
+[class.critical]
+model = "claude-opus-5-5"

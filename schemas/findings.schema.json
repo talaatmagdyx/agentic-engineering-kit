@@ -4,69 +4,312 @@
   "title": "AEK review ledger",
   "description": "One review's findings (docs/08-quality-gates.md, Finding format), bound to the commit reviewed. Written by the caller from the reviewer's structured output; a ledger is never proof that a human reviewed the change.",
   "type": "object",
-  "required": ["schema_version", "task_id", "base_sha", "reviewed_sha", "level", "round", "reviewer", "verdict", "findings"],
+  "required": [
+    "schema_version",
+    "task_id",
+    "base_sha",
+    "reviewed_sha",
+    "level",
+    "round",
+    "reviewer",
+    "verdict",
+    "findings"
+  ],
   "additionalProperties": false,
   "properties": {
-    "schema_version": {"const": 1},
-    "task_id": {"type": ["string", "null"]},
-    "base_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
-    "reviewed_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$", "description": "The head commit the reviewer was given. CI accepts the ledger only if every later commit touches dossier paths alone."},
-    "level": {"enum": ["R1", "R2", "R3"]},
-    "round": {"type": "integer", "minimum": 1},
-    "reviewer": {"type": "string", "minLength": 1, "description": "Role and host, for example code-reviewer on Claude Code 2.1.326."},
-    "verdict": {"enum": ["approve", "request_changes"]},
-    "escalation": {"type": "string", "minLength": 1, "description": "The human decision taken when rounds did not converge (docs/08: after three rounds)."},
-    "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}}
+    "schema_version": {
+      "const": 1
+    },
+    "task_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "base_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "reviewed_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "description": "The head commit the reviewer was given. CI accepts the ledger only if every later commit touches dossier paths alone."
+    },
+    "level": {
+      "enum": [
+        "R1",
+        "R2",
+        "R3"
+      ]
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "reviewer": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Role and host, for example code-reviewer on Claude Code 2.1.326."
+    },
+    "verdict": {
+      "enum": [
+        "approve",
+        "request_changes"
+      ]
+    },
+    "escalation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The human decision taken when rounds did not converge (docs/08: after three rounds)."
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "usage": {
+      "description": "What the reviewer's session cost, as Claude Code reported it (ADR-018). A record, not evidence: the author may edit the ledger after the review.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cost_usd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "input_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cache_creation_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cache_read_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "turns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
   },
   "$defs": {
     "finding": {
       "type": "object",
-      "required": ["finding_id", "source_review", "revision", "severity", "category", "file", "line", "assertion",
-                   "reproduction", "confidence", "disposition", "fix_sha", "reviewer_evidence", "risk_acceptance"],
+      "required": [
+        "finding_id",
+        "source_review",
+        "revision",
+        "severity",
+        "category",
+        "file",
+        "line",
+        "assertion",
+        "reproduction",
+        "confidence",
+        "disposition",
+        "fix_sha",
+        "reviewer_evidence",
+        "risk_acceptance"
+      ],
       "additionalProperties": false,
       "properties": {
-        "finding_id": {"type": "string", "pattern": "^[A-Za-z0-9._-]+$"},
-        "source_review": {"type": "string", "minLength": 1},
-        "revision": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
-        "severity": {"enum": ["blocker", "high", "medium", "low"]},
-        "category": {"type": "string", "minLength": 1},
-        "file": {"type": "string", "minLength": 1},
-        "line": {"type": ["integer", "null"], "minimum": 1},
-        "assertion": {"type": "string", "minLength": 1},
-        "reproduction": {"type": "string", "minLength": 1},
-        "confidence": {"enum": ["high", "medium", "low"]},
-        "disposition": {"enum": ["open", "fixed", "disputed", "deferred", "risk_accepted"], "description": "There is no 'resolved': a finding is fixed (with fix_sha), disputed, deferred or risk-accepted."},
-        "fix_sha": {"type": ["string", "null"], "pattern": "^[0-9a-f]{40}$"},
-        "reviewer_evidence": {"type": "string"},
-        "risk_acceptance": {"type": ["string", "null"], "minLength": 1}
+        "finding_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]+$"
+        },
+        "source_review": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "severity": {
+          "enum": [
+            "blocker",
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "assertion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reproduction": {
+          "type": "string",
+          "minLength": 1
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "disposition": {
+          "enum": [
+            "open",
+            "fixed",
+            "disputed",
+            "deferred",
+            "risk_accepted"
+          ],
+          "description": "There is no 'resolved': a finding is fixed (with fix_sha), disputed, deferred or risk-accepted."
+        },
+        "fix_sha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "reviewer_evidence": {
+          "type": "string"
+        },
+        "risk_acceptance": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
       },
       "allOf": [
-        {"if": {"properties": {"disposition": {"const": "fixed"}}}, "then": {"properties": {"fix_sha": {"type": "string"}}}},
-        {"if": {"properties": {"disposition": {"const": "risk_accepted"}}}, "then": {"properties": {"risk_acceptance": {"type": "string"}}}}
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "const": "fixed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "fix_sha": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "const": "risk_accepted"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "risk_acceptance": {
+                "type": "string"
+              }
+            }
+          }
+        }
       ]
     },
     "reviewer_output": {
       "description": "What a reviewer returns; the caller adds the SHAs, level, round and dispositions.",
       "type": "object",
-      "required": ["verdict", "findings"],
+      "required": [
+        "verdict",
+        "findings"
+      ],
       "additionalProperties": false,
       "properties": {
-        "verdict": {"enum": ["approve", "request_changes"]},
+        "verdict": {
+          "enum": [
+            "approve",
+            "request_changes"
+          ]
+        },
         "findings": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["finding_id", "severity", "category", "file", "line", "assertion", "reproduction", "confidence"],
+            "required": [
+              "finding_id",
+              "severity",
+              "category",
+              "file",
+              "line",
+              "assertion",
+              "reproduction",
+              "confidence"
+            ],
             "additionalProperties": false,
             "properties": {
-              "finding_id": {"type": "string", "pattern": "^[A-Za-z0-9._-]+$"},
-              "severity": {"enum": ["blocker", "high", "medium", "low"]},
-              "category": {"type": "string"},
-              "file": {"type": "string"},
-              "line": {"type": ["integer", "null"]},
-              "assertion": {"type": "string"},
-              "reproduction": {"type": "string"},
-              "confidence": {"enum": ["high", "medium", "low"]}
+              "finding_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9._-]+$"
+              },
+              "severity": {
+                "enum": [
+                  "blocker",
+                  "high",
+                  "medium",
+                  "low"
+                ]
+              },
+              "category": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              },
+              "line": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "assertion": {
+                "type": "string"
+              },
+              "reproduction": {
+                "type": "string"
+              },
+              "confidence": {
+                "enum": [
+                  "high",
+                  "medium",
+                  "low"
+                ]
+              }
             }
           }
         }

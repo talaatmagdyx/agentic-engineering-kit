@@ -441,18 +441,27 @@ def task_metrics(repo):
         except (OSError, ValueError, KeyError, TypeError, IndexError, RecursionError):
             rows.append({"task": dossier.name, "problem": "STATE.json cannot be read"})
             continue
-        findings, rounds = [], 0
+        findings, rounds, cost, tokens, measured = [], 0, 0.0, 0, 0
         for ledger in sorted(dossier.glob("FINDINGS*.json")):
             try:
-                findings += json.loads(ledger.read_text())["findings"]
+                written = json.loads(ledger.read_text())
+                findings += written["findings"]
                 rounds += 1
             except (OSError, ValueError, KeyError, TypeError, RecursionError):
-                pass
+                continue
+            spent = written.get("usage") if isinstance(written, dict) else None
+            if isinstance(spent, dict):  # ADR-018: what each review cost, where the ledger records it
+                measured += 1
+                cost += spent.get("cost_usd", 0) if isinstance(spent.get("cost_usd"), (int, float)) else 0
+                tokens += sum(spent.get(k, 0) for k in ("input_tokens", "output_tokens", "cache_creation_tokens",
+                                                       "cache_read_tokens") if isinstance(spent.get(k), int))
         steps = [step.get("to") for step in history if isinstance(step, dict)]
         rows.append({"task": dossier.name, "state": state.get("state"),
                      "risk": (DECLARED.search((dossier / "TASK.md").read_text(errors="replace")) or [None, None])[1] if (dossier / "TASK.md").is_file() else None,
                      "lane": "light" if (dossier / "TASK.md").is_file() and LANE.search((dossier / "TASK.md").read_text(errors="replace")) else None,
                      "days": days, "review_rounds": rounds, "findings": len(findings),
+                     "review_cost_usd": round(cost, 4) if measured else None, "review_tokens": tokens if measured else None,
+                     "review_rounds_measured": measured,
                      "findings_open": sum(1 for f in findings if isinstance(f, dict) and f.get("disposition") == "open"),
                      "blocked": steps.count("blocked"), "changes_requested": steps.count("changes_requested"),
                      "escalated": steps.count("escalated")})

@@ -332,6 +332,15 @@ class TeamFlow(unittest.TestCase):
         self.assertEqual({k: rows["T-8"][k] for k in ("risk", "review_rounds", "findings", "findings_open", "blocked", "days")},
                          {"risk": "medium", "review_rounds": 1, "findings": 1, "findings_open": 1, "blocked": 1, "days": 0})
         self.assertIn("problem", rows["T-9"])
+        self.assertEqual((rows["T-8"]["review_cost_usd"], rows["T-8"]["review_tokens"], rows["T-8"]["review_rounds_measured"]),
+                         (None, None, 0))
+        costed = {**asks, "round": 2, "usage": {"model": "m", "cost_usd": 0.25, "input_tokens": 10, "output_tokens": 20,
+                                                "cache_creation_tokens": 30, "cache_read_tokens": 40}}
+        again = {**asks, "round": 3, "usage": {"cost_usd": 0.5, "input_tokens": 1, "output_tokens": 2}}
+        commit(self.repo, {"docs/tasks/T-8/FINDINGS-R2-2.json": json.dumps(costed), "docs/tasks/T-8/FINDINGS-R2-3.json": json.dumps(again)})
+        row = {row["task"]: row for row in ci_checks.task_metrics(self.repo)}["T-8"]
+        self.assertEqual((row["review_cost_usd"], row["review_tokens"], row["review_rounds_measured"], row["review_rounds"]),
+                         (0.75, 103, 2, 3))
 
 
 class ProjectDependencies(unittest.TestCase):

@@ -24,6 +24,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import tomllib
 
 import jsonschema
 
@@ -31,6 +32,12 @@ import simplifier_parity as tree
 
 KIT = pathlib.Path(__file__).resolve().parent.parent
 SCHEMA = json.loads((KIT / "schemas" / "findings.schema.json").read_text())
+REVIEW = tomllib.loads((KIT / "profiles" / "review.toml").read_text())
+DECLARED = re.compile(r"^- Risk:\s*(low|medium|high|critical)\s*$", re.M | re.I)
+# The reviewer reply's fields copied into a ledger's `usage` (ADR-018): (ledger key, where it sits in the reply).
+USAGE = (("cost_usd", ("total_cost_usd",)), ("input_tokens", ("usage", "input_tokens")),
+         ("output_tokens", ("usage", "output_tokens")), ("cache_creation_tokens", ("usage", "cache_creation_input_tokens")),
+         ("cache_read_tokens", ("usage", "cache_read_input_tokens")), ("turns", ("num_turns",)), ("duration_ms", ("duration_ms",)))
 NO_HOOKS = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"]
 DOSSIERS = "docs/tasks/"
 TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -169,6 +176,29 @@ def r2_command(claude):
             "--json-schema", json.dumps(output_schema)]
 
 
+def reviewer_model(repo, head, task_id):
+    """(model, effort or None) for the R2 reviewer of this task, from its risk class at the reviewed commit
+    (`profiles/review.toml`). No task, no readable class, or a class the file does not name: the fallback."""
+    text = git(repo, "cat-file", "blob", f"{head}:docs/tasks/{task_id}/TASK.md", check=False) if task_id else None
+    found = DECLARED.search(text or "")
+    rows = REVIEW["class"]
+    row = rows.get(found[1].lower() if found else "") or rows[REVIEW["fallback"]]
+    return row["model"], row.get("effort")
+
+
+def usage_of(reply, model):
+    """What the reviewer's session cost, from its JSON reply: a dict for the ledger's `usage`, or None when the
+    reply reports none of it. Numbers that are not numbers are left out rather than trusted."""
+    found = {}
+    for key, path in USAGE:
+        value = reply
+        for part in path:
+            value = value.get(part) if isinstance(value, dict) else None
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0:
+            found[key] = value
+    return {"model": model, **found} if found else None
+
+
 def reviewed_tree(repo, head, folder):
     """The reviewed commit's files, written from the object store, so the reviewer reads exactly what it
     reviews and nothing the working tree adds. Blocks (raises) on what simplifier_parity cannot write safely."""
@@ -192,12 +222,15 @@ def run_r2(repo, base, head, ledger_file, task_id=None, round_=1, command=None):
         return 1
     base, head = commit(repo, base), commit(repo, head)
     version = subprocess.run([claude, "--version"], capture_output=True, text=True).stdout.strip()
+    model, effort = reviewer_model(repo, head, task_id)
+    # The model flags go after the isolation flags and change none of them (ADR-018).
+    command = [*(command or r2_command(claude)), "--model", model, *(["--effort", effort] if effort else [])]
     env = {k: v for k, v in os.environ.items() if k in ENV_ALLOWED}
     with tempfile.TemporaryDirectory() as tmp:
         folder = pathlib.Path(tmp) / "reviewed"
         try:
             reviewed_tree(repo, head, folder)
-            result = subprocess.run(command or r2_command(claude), input=text, cwd=folder, env=env,
+            result = subprocess.run(command, input=text, cwd=folder, env=env,
                                     capture_output=True, text=True, timeout=TIMEOUT)
         except (ValueError, subprocess.TimeoutExpired) as error:
             print(f"BLOCKED review r2: {error}")
@@ -214,12 +247,16 @@ def run_r2(repo, base, head, ledger_file, task_id=None, round_=1, command=None):
     if len(ids) != len(set(ids)):
         print("BLOCKED review r2: the reviewer returned duplicate finding IDs")
         return 1
-    written = ledger(output, base, head, "R2", round_, f"independent-review R2 on Claude Code {version}", task_id)
+    written = ledger(output, base, head, "R2", round_, f"independent-review R2 on Claude Code {version}, model {model}", task_id)
+    spent = usage_of(reply, model)
+    if spent:
+        written["usage"] = spent
     jsonschema.validate(written, SCHEMA)
     ledger_file.write_text(json.dumps(written, indent=2) + "\n")
     # A denial means the reviewer tried something its reading tools may not do; it is reported, not hidden.
+    cost = f", cost ${spent['cost_usd']:.2f}" if spent and "cost_usd" in spent else ""
     print(f"PASS    review r2: {written['verdict']}, {len(written['findings'])} findings, reviewed {head[:12]}, "
-          f"permission denials: {len(denials)} {sorted(set(denials))}")
+          f"model {model}{cost}, permission denials: {len(denials)} {sorted(set(denials))}")
     return 0
 
 
