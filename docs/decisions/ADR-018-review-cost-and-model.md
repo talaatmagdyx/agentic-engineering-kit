@@ -1,6 +1,6 @@
 # ADR-018: Measure what a review costs, and review medium tasks on a cheaper model
 
-- **Status:** proposed 2026-12-08. Not accepted: the owner's decisions go in `docs/phase-16/PHASE.md`.
+- **Status:** accepted 2026-12-08 by the owner (`docs/phase-16/PHASE.md`, owner decisions).
 - **Date / owner / approver:** 2026-12-08 / project owner / project owner.
 - **Context and hard constraints:**
   - The team reports that the flow uses too many tokens and too much of its usage quota. The kit cannot confirm or refute this: nothing it writes records a cost.
