@@ -62,6 +62,8 @@ Two engineers, one real repository, two weeks, at the team level above.
 | Stops that were wrong (false alarms) | A control that cries wolf gets switched off |
 | Defects found after merge that the flow missed | The reason for the whole kit |
 | Minutes of human time per task: design approval, review, merge | The cost |
+| Review cost and tokens per task and per round (`review_cost_usd`, `review_tokens` in `--task-metrics`; ADR-018) | Whether the review is where the money goes, and whether the Medium reviewer's cheaper model still finds real problems |
+| Each engineer's own session cost (Claude Code's `/cost` and `/usage`, or the organisation's usage page) | The rest of the cost, which the kit cannot see |
 | Tasks abandoned or done outside the flow | Where the flow does not fit |
 
 ### After

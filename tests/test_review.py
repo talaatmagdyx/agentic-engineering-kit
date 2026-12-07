@@ -144,12 +144,98 @@ class Review(unittest.TestCase):
         git(self.repo, "config", "diff.external", "false")
         self.assertIn("+    return price * quantity", review.brief(self.repo, self.base, self.head))
 
+    REPLY_COST = {"total_cost_usd": 0.4213, "num_turns": 7, "duration_ms": 61234,
+                  "usage": {"input_tokens": 1200, "output_tokens": 3400, "cache_creation_input_tokens": 5600,
+                            "cache_read_input_tokens": 78900},
+                  "modelUsage": {"claude-sonnet-5-5": {"costUSD": 0.40}, "claude-haiku-5-5": {"costUSD": 0.0213}}}
+
+    def costed_reviewer(self, extra):
+        fake = self.repo.parent / "fake-costed.py"
+        fake.write_text("import json, sys\ninf = float('inf')\n"
+                        f"json.dump(sys.argv[1:], open({str(self.repo.parent / 'argv.json')!r}, 'w'))\n"
+                        f"print(json.dumps({{'structured_output': {OUTPUT!r}, 'permission_denials': [], **{extra!r}}}))\n")
+        return [sys.executable, str(fake)]
+
+    def risk(self, line):
+        return commit(self.repo, "risk", {"docs/tasks/T-1/TASK.md": f"# T-1\n\nMultiply.\n{line}"})
+
+    def test_1_a_reply_with_cost_writes_it_into_usage(self):
+        head = self.risk("- Risk: medium\n")
+        ledger_file = self.repo.parent / "costed.json"
+        self.assertEqual(review.run_r2(self.repo, self.base, head, ledger_file, "T-1",
+                                       command=self.costed_reviewer(self.REPLY_COST)), 0)
+        written = json.loads(ledger_file.read_text())
+        jsonschema.validate(written, review.SCHEMA)
+        self.assertEqual(written["usage"], {"model": "claude-sonnet-5-5", "cost_usd": 0.4213, "input_tokens": 1200,
+                                            "output_tokens": 3400, "cache_creation_tokens": 5600,
+                                            "cache_read_tokens": 78900, "turns": 7, "duration_ms": 61234})
+
+    def test_2_a_reply_without_cost_writes_no_usage_and_old_ledgers_stay_valid(self):
+        ledger_file = self.repo.parent / "plain.json"
+        self.assertEqual(review.run_r2(self.repo, self.base, self.head, ledger_file, "T-1", command=self.costed_reviewer({})), 0)
+        written = json.loads(ledger_file.read_text())
+        self.assertNotIn("usage", written)
+        jsonschema.validate(written, review.SCHEMA)
+        jsonschema.validate(self.written(), review.SCHEMA)
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.validate(self.written(usage={"cost_usd": "a lot"}), review.SCHEMA)
+
+    def test_3_the_reviewer_model_follows_the_tasks_risk(self):
+        for line, model in (("- Risk: medium\n", "claude-sonnet-5-5"), ("- Risk: high\n", "claude-opus-5-5"),
+                            ("- Risk: critical\n", "claude-opus-5-5")):
+            head = self.risk(line)
+            self.assertEqual(review.reviewer_model(self.repo, head, "T-1")[0], model, line)
+            ledger_file = self.repo.parent / "m.json"
+            review.run_r2(self.repo, self.base, head, ledger_file, "T-1", command=self.costed_reviewer({}))
+            argv = json.loads((self.repo.parent / "argv.json").read_text())
+            self.assertEqual(argv[argv.index("--model") + 1], model, line)
+
+    def test_4_an_unreadable_or_unknown_class_gets_the_strongest_model(self):
+        self.assertEqual(review.reviewer_model(self.repo, self.head, "T-1")[0], "claude-opus-5-5")  # no Risk line
+        self.assertEqual(review.reviewer_model(self.repo, self.head, None)[0], "claude-opus-5-5")
+        self.assertEqual(review.reviewer_model(self.repo, self.head, "T-404")[0], "claude-opus-5-5")
+        self.assertEqual(review.reviewer_model(self.repo, self.risk("- Risk: low\n"), "T-1")[0], "claude-opus-5-5")
+        self.assertEqual(review.reviewer_model(self.repo, self.risk("- Risk: enormous\n"), "T-1")[0], "claude-opus-5-5")
+
+    def test_a_number_the_reviewer_reports_badly_is_left_out_not_fatal(self):
+        bad = {"total_cost_usd": float("inf"), "num_turns": True, "duration_ms": 61234.7,
+               "usage": {"input_tokens": 12.5, "output_tokens": -1, "cache_read_input_tokens": "9"}}
+        ledger_file = self.repo.parent / "bad.json"
+        self.assertEqual(review.run_r2(self.repo, self.base, self.head, ledger_file, "T-1", command=self.costed_reviewer(bad)), 0)
+        self.assertNotIn("usage", json.loads(ledger_file.read_text()))
+
+    def test_7_the_real_command_keeps_its_isolation_flags_with_the_model_after_them(self):
+        head = self.risk("- Risk: medium\n")
+        seen = self.repo.parent / "real-argv.json"
+        stub = self.repo.parent / "claude"
+        stub.write_text("#!" + sys.executable + "\nimport json, sys\n"
+                        "if sys.argv[1:] == ['--version']:\n    print('stub'); sys.exit(0)\n"
+                        f"json.dump(sys.argv[1:], open({str(seen)!r}, 'w'))\n"
+                        f"print(json.dumps({{'structured_output': {OUTPUT!r}, 'permission_denials': []}}))\n")
+        stub.chmod(0o755)
+        old = os.environ["PATH"]
+        os.environ["PATH"] = f"{stub.parent}{os.pathsep}{old}"
+        try:
+            self.assertEqual(review.run_r2(self.repo, self.base, head, self.repo.parent / "real.json", "T-1"), 0)
+        finally:
+            os.environ["PATH"] = old
+        argv = json.loads(seen.read_text())
+        self.assertEqual(argv[:-2], review.r2_command(str(stub))[1:])
+        self.assertEqual(argv[-2:], ["--model", "claude-sonnet-5-5"])
+
+    def test_5_the_model_is_named_in_the_reviewer_text(self):
+        head = self.risk("- Risk: medium\n")
+        ledger_file = self.repo.parent / "named.json"
+        review.run_r2(self.repo, self.base, head, ledger_file, "T-1", command=self.costed_reviewer({}))
+        self.assertIn("model claude-sonnet-5-5", json.loads(ledger_file.read_text())["reviewer"])
+
     def test_the_r2_command_turns_every_customisation_off(self):
         command = review.r2_command("claude")
         for flag in ("--safe-mode", "--restricted", "--strict-mcp-config", "--no-session-persistence"):
             self.assertIn(flag, command)
         self.assertEqual(command[command.index("--tools") + 1], "Read,Grep,Glob")
         self.assertEqual(command[command.index("--permission-mode") + 1], "dontAsk")
+        self.assertNotIn("--model", command)  # the model is added per task, after the isolation flags
 
     def test_a_written_ledger_is_schema_valid_and_bound_to_the_head(self):
         written = self.written()

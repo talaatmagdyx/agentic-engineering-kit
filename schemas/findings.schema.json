@@ -16,7 +16,12 @@
     "reviewer": {"type": "string", "minLength": 1, "description": "Role and host, for example code-reviewer on Claude Code 2.1.326."},
     "verdict": {"enum": ["approve", "request_changes"]},
     "escalation": {"type": "string", "minLength": 1, "description": "The human decision taken when rounds did not converge (docs/08: after three rounds)."},
-    "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}}
+    "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
+    "usage": {"type": "object", "additionalProperties": false, "description": "What the reviewer's session cost, as it reported it (ADR-018). A record, not evidence: the author may edit the ledger after the review.",
+              "properties": {"model": {"type": "string", "minLength": 1}, "cost_usd": {"type": "number", "minimum": 0},
+                             "input_tokens": {"type": "integer", "minimum": 0}, "output_tokens": {"type": "integer", "minimum": 0},
+                             "cache_creation_tokens": {"type": "integer", "minimum": 0}, "cache_read_tokens": {"type": "integer", "minimum": 0},
+                             "turns": {"type": "integer", "minimum": 0}, "duration_ms": {"type": "integer", "minimum": 0}}}
   },
   "$defs": {
     "finding": {

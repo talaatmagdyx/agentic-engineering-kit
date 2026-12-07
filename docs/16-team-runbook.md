@@ -101,6 +101,13 @@ Adding a dependency is therefore a High task. On an advisory repository a High t
 - **Fast feedback:** once the active task's design is approved, the kit's Stop hook runs `ruff check` and `ruff format --check` on the repository's uncommitted Python files under the project, once per stop. Those files may include your own work in progress. Set `AEK_KIT` to your kit checkout: the hook uses only the pinned ruff there or in the plugin's own environment, never one from `PATH`, and does nothing without one. It is feedback, not a gate.
 - **Numbers:** `verify.py --task-metrics --target <repo>` prints one record per task (`docs/17-adoption-levels-and-pilot.md`).
 
+## What a task costs
+
+- The independent review is the one session the kit starts, and the one it measures: each ledger's `usage` holds its model, cost and tokens, and `verify.py --task-metrics --target .` totals them per task (ADR-018). On a subscription the dollar figure is what the same tokens would cost through the API, not a charge.
+- A Medium task is reviewed on `claude-sonnet-5-5`; a High or Critical one, a Low one sent to R2, or one whose class cannot be read, on `claude-opus-5-5` (`profiles/review.toml`).
+- Your own session is not in those numbers. In Claude Code, `/cost` shows the session's cost and `/usage` your plan's limits; an administrator sees the organisation's usage page.
+- To spend less: one task per session (`/clear` between tasks), the light lane for small code changes, and no request to read every document: the agent loads what it needs.
+
 ## Limits to know
 
 - The design gate is local and best effort (L2): a shell write, a local settings file, or an MCP tool the hook does not recognise gets past it. The human approval on the pull request is the control.
