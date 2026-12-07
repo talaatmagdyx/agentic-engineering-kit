@@ -347,6 +347,11 @@ class TeamFlow(unittest.TestCase):
             '"cache_read_tokens": -4, "cache_creation_tokens": NaN}}')
         row = {row["task"]: row for row in ci_checks.task_metrics(self.repo)}["T-8"]
         self.assertEqual((row["review_cost_usd"], row["review_tokens"]), (0.25, 100))
+        (self.repo / "docs/tasks/T-8/FINDINGS-R2-3.json").write_text('{"round": 3, "findings": [], "usage": {}}')
+        self.assertEqual({row["task"]: row for row in ci_checks.task_metrics(self.repo)}["T-8"]["review_rounds_measured"], 1)
+        (self.repo / "docs/tasks/T-8/FINDINGS-R2-3.json").write_text('{"round": 3, "findings": [], "usage": {"cost_usd": 1.7e308}}')
+        (self.repo / "docs/tasks/T-8/FINDINGS-R2-4.json").write_text('{"round": 4, "findings": [], "usage": {"cost_usd": 1.7e308}}')
+        self.assertIsNone({row["task"]: row for row in ci_checks.task_metrics(self.repo)}["T-8"]["review_cost_usd"])
 
 
 class ProjectDependencies(unittest.TestCase):

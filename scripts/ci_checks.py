@@ -11,6 +11,7 @@ grade on GitHub, fails when the default branch's rules lack what that grade need
 import fnmatch
 import importlib.util
 import json
+import math
 import os
 import pathlib
 import re
@@ -452,7 +453,7 @@ def task_metrics(repo):
             except (OSError, ValueError, KeyError, TypeError, RecursionError):
                 continue
             spent = written.get("usage") if isinstance(written, dict) else None
-            if isinstance(spent, dict):  # ADR-018: what each review cost, where the ledger records it
+            if isinstance(spent, dict) and spent:  # ADR-018: what each review cost, where the ledger records it
                 # The ledger is the author's file: only usable numbers count, so a hand edit cannot break the metrics.
                 measured += 1
                 cost += review.measure(spent.get("cost_usd")) or 0
@@ -463,7 +464,7 @@ def task_metrics(repo):
                      "risk": (DECLARED.search((dossier / "TASK.md").read_text(errors="replace")) or [None, None])[1] if (dossier / "TASK.md").is_file() else None,
                      "lane": "light" if (dossier / "TASK.md").is_file() and LANE.search((dossier / "TASK.md").read_text(errors="replace")) else None,
                      "days": days, "review_rounds": rounds, "findings": len(findings),
-                     "review_cost_usd": round(cost, 4) if measured else None, "review_tokens": tokens if measured else None,
+                     "review_cost_usd": round(cost, 4) if measured and math.isfinite(cost) else None, "review_tokens": tokens if measured else None,
                      "review_rounds_measured": measured,
                      "findings_open": sum(1 for f in findings if isinstance(f, dict) and f.get("disposition") == "open"),
                      "blocked": steps.count("blocked"), "changes_requested": steps.count("changes_requested"),

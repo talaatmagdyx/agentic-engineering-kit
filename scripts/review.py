@@ -42,6 +42,7 @@ USAGE = (("cost_usd", ("total_cost_usd",), float), ("input_tokens", ("usage", "i
          ("duration_ms", ("duration_ms",), int))
 
 
+
 def measure(value, kind=float):
     """A usable non-negative, finite number of `kind` (an int also counts as a float), else None: never a
     bool, a string, NaN, infinity, or an integer too large for a float. Shared with `ci_checks.task_metrics`."""
@@ -51,6 +52,8 @@ def measure(value, kind=float):
         return value if math.isfinite(float(value)) and value >= 0 else None
     except OverflowError:
         return None
+
+
 NO_HOOKS = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"]
 DOSSIERS = "docs/tasks/"
 TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
